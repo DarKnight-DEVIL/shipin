@@ -321,6 +321,20 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
        * the credit's result rather than predicted before it.
        */
 
+      const buildResponse = (balances: {
+        previousBalance: number;
+        balance: number;
+      }): CreditResponse => ({
+        success: true,
+        customerId,
+        previousBalance: balances.previousBalance,
+        creditAdded: creditAmount,
+        newBalance: balances.balance,
+        transactionId: transactionRef.id,
+        type: isRefund ? "refund" : "admin_credit",
+        ...(pendingRefundWarning ? { warning: pendingRefundWarning } : {}),
+      });
+
       let replayResponse: CreditResponse | undefined;
 
       const change = await creditWallet({
@@ -337,18 +351,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         ...(idempotencyKey
           ? {
               ledgerExtras: (credited) => {
-                replayResponse = {
-                  success: true,
-                  customerId,
-                  previousBalance: credited.previousBalance,
-                  creditAdded: creditAmount,
-                  newBalance: credited.balance,
-                  transactionId: transactionRef.id,
-                  type: isRefund ? "refund" : "admin_credit",
-                  ...(pendingRefundWarning
-                    ? { warning: pendingRefundWarning }
-                    : {}),
-                };
+                replayResponse = buildResponse(credited);
 
                 return { replayResponse };
               },
@@ -356,16 +359,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           : {}),
       });
 
-      const response: CreditResponse = replayResponse ?? {
-        success: true,
-        customerId,
-        previousBalance: change.previousBalance,
-        creditAdded: creditAmount,
-        newBalance: change.balance,
-        transactionId: transactionRef.id,
-        type: isRefund ? "refund" : "admin_credit",
-        ...(pendingRefundWarning ? { warning: pendingRefundWarning } : {}),
-      };
+      const response: CreditResponse = replayResponse ?? buildResponse(change);
 
       /*
        * ====================================
