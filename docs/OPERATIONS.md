@@ -532,7 +532,10 @@ Nothing in MFA needs re-enrolling, and `/api/health` has no passkey field to wat
 
 **Symptom.** On `https://shipin-psi.vercel.app` the client mints a reCAPTCHA
 Enterprise token (2.2–2.3 KB, `enterprise.js` and `api.js` both load and run)
-and then the exchange rejects it:
+and then the exchange rejects it (re-checked 2026-11-28 after a key rotation:
+unchanged, and the probe now mints with the key the deployed bundle ships,
+read out of the chunks, rather than the one in `.env.local` - those diverged
+mid-rotation, and probing with the wrong key would fail for the wrong reason):
 
 ```
 POST content-firebaseappcheck.googleapis.com/v1/projects/shipin-9576a/apps/<appId>:exchangeRecaptchaEnterpriseToken
