@@ -52,7 +52,7 @@ clients branch on it rather than on the status alone.
 
 ## Routes
 
-81 route handlers:
+82 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -97,6 +97,7 @@ clients branch on it rather than on the status alone.
 | `/api/auth/mfa/totp/verify` | customer |
 | `/api/auth/password-leak-check` | public |
 | `/api/auth/resend-verification` | customer |
+| `/api/auth/session` | customer |
 | `/api/auth/verify-email-link` | public |
 | `/api/client-errors` | public |
 | `/api/compliance/breach` | admin |

@@ -32,6 +32,7 @@ import {
 import { SHARED_INLINE_SCRIPT_HASHES } from "@/config/dynamicRoutes.generated";
 import { PAYPAL_SCRIPT_ROUTES } from "@/config/paypalScriptRoutes";
 import { getCorsHeaders, isAllowedOrigin } from "@/lib/cors";
+import { PAGE_SESSION_COOKIE } from "@/config/pageSessionCookie";
 import { classifyRoute } from "@/config/routeAuth";
 import { isIndexableRoute } from "@/config/seo";
 import { isInsecureRequest, isLoopbackHost } from "@/lib/https";
@@ -249,6 +250,35 @@ export default async function proxy(request: NextRequest) {
       }
     }
     // "public" routes need no auth check here.
+  }
+
+  // --- Admin pages: refuse a visitor with no page session before rendering ---
+  //
+  // `app/admin/layout` is the authority: it verifies the cookie's signature and
+  // re-reads the role from Firestore. But `admin/loading.tsx` opens a Suspense
+  // boundary, so by the time that layout runs Next has already begun streaming
+  // and its redirect arrives as a 200 with a client-side navigation. Turning
+  // the unambiguous case away here makes "no page session" a real 307, before
+  // any admin document is generated.
+  //
+  // Presence only, deliberately: this check can never grant access, and a
+  // forged or stale cookie still has to satisfy the layout's signature and
+  // role check. `lib/pageSession` is server-only and uses node:crypto, so only
+  // the cookie name is imported.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const hasPageSession = request.headers
+      .get("cookie")
+      ?.includes(`${PAGE_SESSION_COOKIE}=`);
+
+    if (!hasPageSession) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.search = `?next=${encodeURIComponent("/admin/dashboard")}`;
+
+      const redirect = NextResponse.redirect(loginUrl, 307);
+      redirect.headers.set("X-Request-Id", requestId);
+      return redirect;
+    }
   }
 
   const isDev = process.env.NODE_ENV === "development";

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getRedirectResult } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { startPageSession } from "@/lib/pageSessionClient";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import SigningInOverlay from "@/components/SigningInOverlay";
@@ -121,6 +122,15 @@ export default function AuthRedirectHandler() {
           safeRequestedNext && !safeRequestedNext.startsWith("/admin")
             ? safeRequestedNext
             : "/dashboard";
+      }
+
+      // The server gate on /admin needs the page-session cookie on the first
+      // request, so mint it before navigating. Best effort: a failure must not
+      // stop a completed sign-in, and the admin layout re-mints via /login.
+      try {
+        await startPageSession();
+      } catch {
+        // Deliberately swallowed — see above.
       }
 
       if (mounted) {

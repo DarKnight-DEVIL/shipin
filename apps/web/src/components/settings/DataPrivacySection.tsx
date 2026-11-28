@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { CustomerApiError, customerApi } from "@/lib/customerApiClient";
+import { endPageSession } from "@/lib/pageSessionClient";
 
 /**
  * Data deletion request, in the customer's own hands.
@@ -37,6 +38,16 @@ export default function DataPrivacySection() {
         setError("You are not signed in. Refresh the page and try again.");
         return;
       }
+
+      /*
+       * Clear the page session before the erase: DELETE /api/auth/session
+       * verifies the caller's token, and after the Auth user is deleted there
+       * is nothing left to verify against. A failure here is harmless — the
+       * cookie expires on its own — so it must not block the erasure.
+       */
+      const idToken = await user.getIdToken().catch(() => null);
+
+      if (idToken) await endPageSession(idToken);
 
       await customerApi("/api/user/erase", { method: "POST" });
 

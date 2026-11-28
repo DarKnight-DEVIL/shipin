@@ -9,6 +9,7 @@ import { useUnreadNotifications } from "@/hooks/useUnreadNotifications";
 import Sidebar from "./Sidebar";
 import { auth } from "@/lib/firebase";
 import { endMfaSession } from "@/lib/mfaSessionClient";
+import { endPageSession } from "@/lib/pageSessionClient";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -52,6 +53,15 @@ export default function PlatformShell({
         } catch (error) {
           // Never let the elevation clear block the actual sign-out.
           console.error("Ending MFA session failed:", error);
+        }
+
+        try {
+          // Same reason: the admin page session must not outlive the sign-out,
+          // or the next person on this browser would still be handed admin
+          // HTML before the client-side guard could react.
+          await endPageSession(idToken);
+        } catch (error) {
+          console.error("Ending page session failed:", error);
         }
       }
 

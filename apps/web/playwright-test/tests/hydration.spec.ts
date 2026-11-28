@@ -357,29 +357,30 @@ test.describe("Production hydration", () => {
     });
   }
 
-  // Policy only for the admin dashboard: signed out it renders the dashboard's HTML
-  // and then the guard navigates to /login, so a hydration assertion here would be
-  // measuring the login page. The header is still the dashboard's own policy, and
-  // the dashboard is the page most likely to be confused for a dynamic route.
-  test("/admin/dashboard is served the nonce-free policy", async ({ page }) => {
+  // The admin segment is no longer prerendered: `app/admin/layout` verifies the
+  // signed page session and re-reads the role from Firestore, so a signed-out
+  // visitor is redirected to /login before any admin HTML is produced. This
+  // used to assert the opposite — the dashboard's HTML was served and the
+  // client-side guard redirected afterwards — which is the behaviour a
+  // server-side gate exists to remove.
+  test("/admin/dashboard never serves admin HTML to a signed-out visitor", async ({
+    page,
+  }) => {
     const response = await page.goto("/admin/dashboard", {
       waitUntil: "domcontentloaded",
     });
 
-    const csp = response?.headers()["content-security-policy"] ?? "";
-    const scriptSrc = csp.match(/script-src [^;]+/)?.[0] ?? "";
-
-    expect(scriptSrc, "/admin/dashboard: no script-src in the policy").not.toBe(
-      ""
+    // Playwright follows the redirect, so the settled URL is the login page.
+    expect(new URL(page.url()).pathname, "admin did not redirect away").toBe(
+      "/login"
     );
-    expect(
-      scriptSrc,
-      "/admin/dashboard: a prerendered page was given a nonce policy"
-    ).not.toContain("'nonce-");
-    expect(
-      scriptSrc,
-      "/admin/dashboard: a prerendered page needs 'unsafe-inline' to hydrate"
-    ).toContain("'unsafe-inline'");
+    expect(response?.status(), "the redirect chain failed").toBeLessThan(400);
+
+    // The gate's purpose, asserted directly: no admin shell in the response.
+    await expect(
+      page.locator("text=ShipIN Admin"),
+      "admin shell HTML was served to a signed-out visitor"
+    ).toHaveCount(0);
   });
 
   // The PayPal allowlists in the policy are asserted in

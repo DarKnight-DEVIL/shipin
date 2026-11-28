@@ -27,6 +27,7 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { auth, getAppCheckToken } from "@/lib/firebase";
+import { startPageSession } from "@/lib/pageSessionClient";
 import { verificationEmailOptions } from "@/lib/emailVerification";
 import {
   clearAuthRedirectPending,
@@ -133,6 +134,45 @@ export default function LoginClient() {
       ? requestedNext
       : null;
 
+  /**
+   * Restore the page session for a user who was already signed in.
+   *
+   * A page session lasts an hour, and the server gate in `app/admin/layout`
+   * redirects to `/login?next=…` when it is missing or stale. The Firebase
+   * session is still valid at that point, so asking an administrator to sign in
+   * again would be wrong — this mints a fresh cookie and continues instead.
+   *
+   * Only a user who was ALREADY signed in at mount takes this path: a fresh
+   * interactive sign-in is routed by `finishSignIn`, and letting both run would
+   * race two different destinations.
+   */
+  const [signedInAtMount] = useState(() => auth.currentUser);
+
+  useEffect(() => {
+    if (!signedInAtMount?.emailVerified) return;
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        await startPageSession();
+      } catch {
+        // Stay on the form. Minting can fail (blocked App Check, offline), and
+        // bouncing back to /login would loop; the form is the honest fallback.
+        return;
+      }
+
+      if (cancelled) return;
+
+      router.replace(safeRequestedNext ?? "/dashboard");
+      router.refresh();
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [signedInAtMount, router, safeRequestedNext]);
+
   /** Post-authentication routing, shared by every sign-in path. */
   async function finishSignIn(user: User) {
     if (!user.emailVerified) {
@@ -173,6 +213,17 @@ export default function LoginClient() {
         safeRequestedNext && !safeRequestedNext.startsWith("/admin")
           ? safeRequestedNext
           : "/dashboard";
+    }
+
+    // Mint the page session before navigating: the server gate on /admin
+    // verifies this cookie on the very first request, so an administrator who
+    // lands on /admin directly must already have it.
+    try {
+      await startPageSession();
+    } catch {
+      // Best effort. The admin layout will redirect to /login once, which
+      // re-mints for the already-signed-in user; blocking sign-in here would
+      // turn a gate problem into an outage.
     }
 
     toast.success(`Welcome${user.displayName ? `, ${user.displayName}` : ""}!`);

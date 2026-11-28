@@ -87,11 +87,21 @@ describe("applyNonceToCsp", () => {
 
 describe("isDynamicallyRendered", () => {
   it("says no for a prerendered route", () => {
-    // Measured against this app's build: /admin/dashboard is prerendered and its
-    // HTML carries four inline scripts with no nonce. A nonce here would block
+    // Measured against this app's build: these pages are prerendered and their
+    // HTML carries inline scripts with no nonce. A nonce here would block
     // hydration, so this case is the guard against that.
-    expect(isDynamicallyRendered("/admin/dashboard")).toBe(false);
     expect(isDynamicallyRendered("/")).toBe(false);
+    expect(isDynamicallyRendered("/dashboard")).toBe(false);
+  });
+
+  it("says yes for the admin segment, which is rendered per request", () => {
+    // `app/admin/layout` reads the page-session cookie and checks the role, so
+    // Next cannot prerender anything under /admin. That is what stops admin
+    // HTML being served without a check, and the CSP follows the build: these
+    // routes take a per-request nonce instead of a static hash.
+    expect(isDynamicallyRendered("/admin")).toBe(true);
+    expect(isDynamicallyRendered("/admin/dashboard")).toBe(true);
+    expect(isDynamicallyRendered("/admin/users")).toBe(true);
   });
 
   it("does not leak a pattern onto its prerendered parent", () => {
@@ -119,7 +129,7 @@ describe("isDynamicallyRendered", () => {
     }
 
     if (DYNAMIC_APP_ROUTES.length === 0) {
-      expect(isDynamicallyRendered("/admin/dashboard")).toBe(false);
+      expect(isDynamicallyRendered("/")).toBe(false);
     }
   });
 });

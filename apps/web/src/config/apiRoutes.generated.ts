@@ -49,6 +49,7 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/auth/mfa/totp/verify",
   "/api/auth/password-leak-check",
   "/api/auth/resend-verification",
+  "/api/auth/session",
   "/api/auth/verify-email-link",
   "/api/client-errors",
   "/api/compliance/breach",

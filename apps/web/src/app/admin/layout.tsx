@@ -1,330 +1,63 @@
-"use client";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
-import Link from "next/link";
-import {
-  LogOut,
-  LayoutDashboard,
-  Wallet,
-  Inbox,
-  MessageCircle,
-  ShieldCheck,
-  KeyRound,
-  ShoppingCart,
-  UserCog,
-} from "lucide-react";
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import { endMfaSession } from "@/lib/mfaSessionClient";
-import { useState } from "react";
+import { getAccountBlock } from "@/lib/accountStatus";
+import { adminDb } from "@/lib/firebaseAdmin";
+import { PAGE_SESSION_COOKIE, verifyPageSessionToken } from "@/lib/pageSession";
 
-import AdminGuard from "./AdminGuard";
-import AdminMfaGate from "@/components/admin/AdminMfaGate";
-import { AppCheckBanner, ErrorBoundary, RetryNotice } from "@/components/ui";
+import AdminShell from "./AdminShell";
 
-export default function AdminLayout({
+/**
+ * Server-side gate for every /admin page.
+ *
+ * This used to be a client component that rendered the whole admin shell and
+ * let `AdminGuard` redirect afterwards. The admin API routes and
+ * `firestore.rules` were never reachable by a visitor who failed that check,
+ * but the page HTML itself was served to anyone who asked for it.
+ *
+ * Now the decision happens before any of that HTML exists:
+ *
+ *  1. Verify the signed page-session cookie (`POST /api/auth/session` mints it
+ *     for a signed-in user after the standard App Check + token + verified
+ *     email + account-state gate). No cookie -> no render.
+ *  2. Re-read `users/{uid}` from Firestore and require `role === "admin"` with
+ *     no disabled/suspended/banned/deleted flag. The role is deliberately not
+ *     carried in the cookie, so a demotion or ban takes effect on the very next
+ *     navigation rather than whenever a cookie expires.
+ *
+ * Reading cookies makes this segment dynamically rendered, which is the point:
+ * a statically prerendered admin shell is exactly what could be served without
+ * a check. `AdminGuard` stays in `AdminShell` as the client-side counterpart
+ * (it owns the UX redirect and the post-hydration role read), not as the
+ * security boundary.
+ */
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [loggingOut, setLoggingOut] = useState(false);
+  const cookieStore = await cookies();
+  const session = verifyPageSessionToken(
+    cookieStore.get(PAGE_SESSION_COOKIE)?.value
+  );
 
-  async function handleLogout() {
-    if (loggingOut) return;
-
-    setLoggingOut(true);
-
-    try {
-      // Drop the elevation before the token is gone: DELETE needs the bearer
-      // token, and an elevation left behind lets this account walk back into
-      // /admin without a fresh MFA challenge for the rest of its window.
-      const idToken = await auth.currentUser?.getIdToken().catch(() => null);
-
-      if (idToken) {
-        try {
-          await endMfaSession(idToken);
-        } catch (error) {
-          // Signing out must win over a failed elevation clear: a stuck
-          // logout leaves the user with no way out, while a leftover cookie
-          // still expires on its own.
-          console.error("Ending MFA session failed:", error);
-        }
-      }
-
-      await signOut(auth);
-
-      window.location.replace("/login");
-    } catch (error) {
-      console.error("Admin logout failed:", error);
-
-      setLoggingOut(false);
-    }
+  if (!session) {
+    // The login page mints a page session for a user who is already signed in
+    // and then returns them here, so a cold deep link costs one redirect.
+    redirect(`/login?next=${encodeURIComponent("/admin/dashboard")}`);
   }
 
-  return (
-    <ErrorBoundary title="Admin dashboard unavailable">
-      <AdminGuard>
-        <AppCheckBanner supportHref="/admin/support" />
-        <RetryNotice />
-        <main className="h-screen overflow-hidden bg-slate-950 text-white">
-          <div className="flex h-full">
-            {/* =========================================
-              SIDEBAR
-          ========================================= */}
-            <aside
-              className="
-              fixed
-              left-0
-              top-0
-              z-40
-              flex
-              h-screen
-              w-72
-              flex-col
-              border-r
-              border-slate-800
-              bg-slate-900
-              p-6
-            "
-            >
-              {/* LOGO */}
-              <div>
-                <h1 className="text-3xl font-bold text-red-400">
-                  ShipIN Admin
-                </h1>
-              </div>
+  const snapshot = await adminDb.collection("users").doc(session.uid).get();
+  const profile = snapshot.exists
+    ? ((snapshot.data() ?? {}) as Record<string, unknown>)
+    : null;
 
-              {/* =========================================
-                NAVIGATION
-            ========================================= */}
-              <nav className="mt-10 flex-1 space-y-2">
-                {/* DASHBOARD */}
-                <Link
-                  href="/admin/dashboard"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <LayoutDashboard size={19} />
+  if (!profile || profile.role !== "admin" || getAccountBlock(profile)) {
+    // Signed in but not an administrator: send them to the customer app. The
+    // same answer for "no profile" and "wrong role" keeps this from reporting
+    // which accounts exist.
+    redirect("/dashboard");
+  }
 
-                  <span>Dashboard</span>
-                </Link>
-
-                {/* REQUESTS */}
-                <Link
-                  href="/admin/requests"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <Inbox size={19} />
-
-                  <span>Requests</span>
-                </Link>
-
-                {/* PURCHASING */}
-                <Link
-                  href="/admin/purchasing"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <ShoppingCart size={19} />
-
-                  <span>Purchasing</span>
-                </Link>
-
-                {/* WALLET CREDITS */}
-                <Link
-                  href="/admin/wallet"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <Wallet size={19} />
-
-                  <span>Wallet Credits</span>
-                </Link>
-
-                {/* AUDIT */}
-                <div className="pt-6">
-                  <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Audit
-                  </p>
-
-                  <Link
-                    href="/admin/audit"
-                    className="
-                    flex
-                    items-center
-                    gap-3
-                    rounded-xl
-                    px-4
-                    py-3
-                    text-slate-300
-                    transition
-                    hover:bg-slate-800
-                    hover:text-white
-                  "
-                  >
-                    <ShieldCheck size={19} />
-
-                    <span>Audit</span>
-                  </Link>
-                </div>
-
-                {/* SECURITY */}
-                <Link
-                  href="/admin/security"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <KeyRound size={19} />
-
-                  <span>Security</span>
-                </Link>
-
-                {/* USERS */}
-                <Link
-                  href="/admin/users"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <UserCog size={19} />
-
-                  <span>Users</span>
-                </Link>
-
-                {/* SUPPORT */}
-                <Link
-                  href="/admin/support"
-                  className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-slate-300
-                  transition
-                  hover:bg-slate-800
-                  hover:text-white
-                "
-                >
-                  <MessageCircle size={19} />
-
-                  <span>Support</span>
-                </Link>
-              </nav>
-
-              {/* =========================================
-                LOGOUT
-            ========================================= */}
-              <div className="border-t border-slate-800 pt-5">
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="
-                  flex
-                  w-full
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-sm
-                  font-medium
-                  text-slate-300
-                  transition
-                  hover:bg-red-500/10
-                  hover:text-red-400
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                "
-                >
-                  <LogOut size={19} />
-
-                  <span>{loggingOut ? "Logging out..." : "Logout"}</span>
-                </button>
-              </div>
-            </aside>
-
-            {/* =========================================
-              SCROLLABLE CONTENT
-          ========================================= */}
-            <section
-              className="
-              ml-72
-              h-screen
-              flex-1
-              overflow-y-auto
-            "
-            >
-              <div className="min-h-full p-8">
-                {/* Non-blocking MFA banner: admin pages stay usable while it
-                  offers to elevate the session. */}
-                <AdminMfaGate>{children}</AdminMfaGate>
-              </div>
-            </section>
-          </div>
-        </main>
-      </AdminGuard>
-    </ErrorBoundary>
-  );
+  return <AdminShell>{children}</AdminShell>;
 }
