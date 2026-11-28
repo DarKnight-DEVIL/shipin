@@ -1,0 +1,86 @@
+name: Notification Outbox Hourly Cron
+
+on:
+  schedule:
+    # Runs at minute 20 of every hour (UTC), offset from the quote sweep so the
+    # two jobs do not queue behind each other.
+    - cron: "20 * * * *"
+  # Allows manual trigger from the GitHub Actions tab for testing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-outbox-drain:
+    name: Drain Notification Outbox
+    runs-on: ubuntu-latest
+    # A hung request must not hold the job for the default six hours.
+    timeout-minutes: 5
+    steps:
+      # A missing secret made the quote sweep a no-op that looked healthy, so the
+      # configuration is checked before anything else runs.
+      - name: Verify required secrets
+        env:
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          missing=""
+
+          if [ -z "$PRODUCTION_URL" ]; then missing="$missing PRODUCTION_URL"; fi
+          if [ -z "$CRON_SECRET" ]; then missing="$missing CRON_SECRET"; fi
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. The hourly notification drain cannot run. Configure them per DEPLOYMENT.md -> Cron alerting."
+            exit 1
+          fi
+
+          case "$PRODUCTION_URL" in
+            https://*) ;;
+            *)
+              echo "::error::PRODUCTION_URL must be an https:// URL (got a value without that scheme)."
+              exit 1
+              ;;
+          esac
+
+      - name: Call Next.js Outbox Drain Endpoint
+        id: cron
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          TIMESTAMP=$(date +%s%3N)  # milliseconds since epoch
+          PAYLOAD=""  # empty body for this endpoint
+          SIGNATURE=$(echo -n "${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "$CRON_SECRET" | sed "s/^.* //")
+          # Only the timestamp and its HMAC are sent: the route rejects any
+          # request without a valid signature, so the raw secret never travels.
+          #
+          # 503 means a delivery failed and its entry is still queued for the
+          # next run; --fail-with-body prints the counts and fails the job, which
+          # is what makes a stuck outbox visible instead of a quiet success.
+          curl --fail-with-body -sS -X POST \
+            -H "x-cron-timestamp: $TIMESTAMP" \
+            -H "x-cron-signature: $SIGNATURE" \
+            "${{ secrets.PRODUCTION_URL }}/api/admin/notifications/outbox/drain"
+
+      # GitHub schedules are best-effort: a delayed or skipped run only delays a
+      # retry, but it must not look like "no notifications ever fail".
+      - name: Report a failed run
+        if: failure()
+        run: |
+          {
+            echo "### Notification outbox drain failed"
+            echo ""
+            echo "Payment notifications queued by the webhook were not delivered by"
+            echo "this run. They are still stored in \`notificationOutbox\` and the"
+            echo "next hourly run retries them, so this is a backlog, not data loss."
+            echo "Scheduled runs can also be delayed or skipped by GitHub."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
+            curl --fail-with-body -sS -X POST \
+              -H 'Content-Type: application/json' \
+              -d '{"text":"ShipIN: the hourly notification outbox drain failed; entries remain queued."}' \
+              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+          else
+            echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
+          fi

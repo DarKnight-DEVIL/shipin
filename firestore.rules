@@ -388,6 +388,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /notificationOutbox/{docId} {
+      allow read, write: if false;
+    }
+
     match /parentalConsents/{docId} {
       allow read, write: if false;
     }

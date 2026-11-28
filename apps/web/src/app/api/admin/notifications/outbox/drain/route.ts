@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { withErrorHandler } from "@/utils/errors";
+import { verifyCronRequest } from "@/lib/cronAuth";
+import { drainNotificationOutbox } from "@/lib/notifications/outbox";
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+/**
+ * POST /api/admin/notifications/outbox/drain
+ *
+ * Cron-triggered drain of `notificationOutbox`. The webhook writes a
+ * notification into the settlement transaction; this is what guarantees it is
+ * eventually sent when the immediate attempt failed.
+ *
+ * Authenticated like the other scheduled jobs: a timestamp plus an HMAC signed
+ * with CRON_SECRET, verified by `@/lib/cronAuth`. GitHub Actions has no Firebase
+ * session, so the route is classified `public` and the signature is the gate.
+ *
+ * A failed delivery returns 503 so the scheduled run goes red and the optional
+ * alert webhook fires. The entry is still in Firestore — the next hourly run
+ * retries it — so the non-2xx reports a backlog, not data loss.
+ */
+export const POST = withErrorHandler(async (request: NextRequest) => {
+  const cronSecret = process.env.CRON_SECRET;
+
+  if (!cronSecret) {
+    console.error("[Cron] CRON_SECRET not configured");
+    return NextResponse.json(
+      { success: false, error: "Cron not configured.", code: "CONFIG_ERROR" },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+
+  if (!(await verifyCronRequest(request, cronSecret))) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized.", code: "UNAUTHORIZED" },
+      { status: 401, headers: NO_STORE }
+    );
+  }
+
+  const now = Date.now();
+  const result = await drainNotificationOutbox({ now });
+
+  if (result.failed > 0) {
+    console.error("[Cron] Notification outbox drain left entries queued", result);
+
+    return NextResponse.json(
+      {
+        success: false,
+        ...result,
+        code: "OUTBOX_DRAIN_INCOMPLETE",
+        timestamp: new Date(now).toISOString(),
+      },
+      { status: 503, headers: NO_STORE }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      success: true,
+      ...result,
+      timestamp: new Date(now).toISOString(),
+    },
+    { status: 200, headers: NO_STORE }
+  );
+});

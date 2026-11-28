@@ -56,6 +56,14 @@ describe("the real route tree", () => {
     expect(classifyRoute("/api/admin/requests/quotes/expire/extra")).toBe(
       "admin"
     );
+    // Same contract for the notification outbox drain: the HMAC is the gate,
+    // and the carve-out must not cover anything below the exact path.
+    expect(classifyRoute("/api/admin/notifications/outbox/drain")).toBe(
+      "public"
+    );
+    expect(classifyRoute("/api/admin/notifications/outbox/drain/extra")).toBe(
+      "admin"
+    );
   });
 
   it("keeps the rest of the surface where it was", () => {

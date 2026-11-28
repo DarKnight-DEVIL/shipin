@@ -13,8 +13,13 @@ import {
 } from "@/lib/rateLimiter";
 import { verifyPayPalWebhook } from "@/lib/paypal";
 import { captureServerError } from "@/lib/errorTracking";
-import { sendNotification } from "@/features/notifications/services/notificationService";
 import { buildPaymentReceivedNotification } from "@/lib/paypal/paymentReceivedNotification";
+import {
+  deliverNotificationOutboxEntry,
+  enqueueNotification,
+  NOTIFICATION_OUTBOX_COLLECTION,
+  paymentReceivedOutboxId,
+} from "@/lib/notifications/outbox";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
 import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
 import { settleAdditionalItemPayment } from "@/lib/paypal/settlement";
@@ -527,6 +532,17 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
     .collection("walletTransactions")
     .doc(`paypal_${captureId}`);
 
+  /*
+   * Where this settlement's "payment received" notification is queued.
+   *
+   * The id is derived from PayPal's capture id, so a delivery that took over a
+   * stale claim settles once and writes the same outbox document instead of
+   * queueing a second notification for the same money.
+   */
+  const outboxRef = adminDb
+    .collection(NOTIFICATION_OUTBOX_COLLECTION)
+    .doc(paymentReceivedOutboxId(String(captureId)));
+
   const walletApplied = roundMoney(toNumber(paymentOrder.walletApplied));
   const totalRequired = roundMoney(
     toNumber(paymentOrder.totalRequired) || capturedAmount + walletApplied
@@ -534,7 +550,7 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
   const baseAmount = roundMoney(toNumber(paymentOrder.baseAmount));
   const paymentMethod = walletApplied > 0 ? "wallet_and_paypal" : "paypal";
 
-  const customerName = await adminDb.runTransaction(async (transaction) => {
+  await adminDb.runTransaction(async (transaction) => {
     // ---- Reads first ----
     const requestSnapshot = await transaction.get(requestRef);
     const currentOrderSnapshot = await transaction.get(paymentOrderRef);
@@ -669,26 +685,33 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
       completedAt: FieldValue.serverTimestamp(),
     });
 
-    deleteConsumedWalletHold(transaction, holdRef, holdSnapshot);
-
     // The payment order never stores a name; the request does.
-    return (
+    const customerName =
       (requestData.customerName as string | undefined) ||
       requestData.shippingAddress?.firstName ||
-      "Customer"
+      "Customer";
+
+    /*
+     * Queue the notification in the same transaction as the money movement,
+     * not after it. A send awaited outside the transaction can fail with the
+     * payment already committed, which is exactly how a customer pays and is
+     * never told; here the row commits or aborts with the settlement.
+     */
+    enqueueNotification(
+      transaction,
+      outboxRef,
+      buildPaymentReceivedNotification({ userId, requestId, customerName })
     );
+
+    deleteConsumedWalletHold(transaction, holdRef, holdSnapshot);
   });
 
-  // Send notification (outside transaction)
-  try {
-    await sendNotification(
-      buildPaymentReceivedNotification({
-        userId,
-        requestId,
-        customerName: customerName || "Customer",
-      })
-    );
-  } catch (error) {
-    console.error("Webhook notification failed:", error);
-  }
+  /*
+   * Deliver it now so the customer is not waiting for the hourly drain, but only
+   * as an optimisation: the row is already committed, and a failed send leaves
+   * it queued for the cron instead of losing it. `deliverNotificationOutboxEntry`
+   * never throws, so a mail outage cannot turn a settled payment into a 500 that
+   * makes PayPal redeliver the event.
+   */
+  await deliverNotificationOutboxEntry(outboxRef);
 }

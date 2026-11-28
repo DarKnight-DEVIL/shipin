@@ -63,6 +63,15 @@ vi.mock("@/lib/firebaseAdmin", () => ({
           set: async (data: Record<string, unknown>) => {
             mocks.docs[path] = data;
           },
+          // The notification outbox delivers through the ordinary document
+          // API, not a transaction: a send that fails records the attempt and a
+          // send that succeeds deletes the row.
+          update: async (data: Record<string, unknown>) => {
+            mocks.docs[path] = { ...(mocks.docs[path] ?? {}), ...data };
+          },
+          delete: async () => {
+            delete mocks.docs[path];
+          },
         };
       },
     }),
@@ -885,20 +894,60 @@ describe("POST /api/webhook", () => {
     });
   });
 
-  it("keeps a 200 when the notification fails (non-critical, outside transaction)", async () => {
+  it("queues the payment notification inside the settlement transaction", async () => {
+    seedOrder();
+    seedRequest();
+
+    await POST(request(captureEvent()));
+
+    // Written with the money movement, not after it: the settlement and its
+    // notification commit or abort together, so a mail outage cannot leave a
+    // paid request with no notification and no record of one.
+    const queued = mocks.txSet.mock.calls.find(
+      ([ref]) =>
+        (ref as { path?: string }).path ===
+        "notificationOutbox/payment-received_CAPTURE-1"
+    );
+
+    expect(queued?.[1]).toMatchObject({
+      notification: {
+        userId: "user-1",
+        requestId: "req-1",
+        type: "payment_received",
+        customerName: "Ada",
+      },
+      attempts: 0,
+    });
+  });
+
+  it("keeps the queued notification and acknowledges when the immediate send fails", async () => {
     seedOrder();
     seedRequest();
     mocks.sendNotification.mockRejectedValue(new Error("mail down"));
 
     const response = await POST(request(captureEvent()));
 
-    // Notification failure is logged but doesn't fail the webhook -
-    // the payment was already committed in the transaction.
+    // A 500 here would make PayPal redeliver a payment that already settled;
+    // the row is durable, so the hourly drain retries the notification instead.
     expect(response.status).toBe(200);
-    expect(console.error).toHaveBeenCalledWith(
-      "Webhook notification failed:",
-      expect.any(Error)
-    );
+    expect(
+      mocks.docs["notificationOutbox/payment-received_CAPTURE-1"]
+    ).toMatchObject({ attempts: 1, lastError: "mail down" });
+    expect(
+      mocks.docs["notificationOutbox/payment-received_CAPTURE-1"]?.nextAttemptAt
+    ).toBeGreaterThan(Date.now());
+  });
+
+  it("clears the queued notification once it has been sent", async () => {
+    seedOrder();
+    seedRequest();
+
+    await POST(request(captureEvent()));
+
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
+    expect(
+      mocks.docs["notificationOutbox/payment-received_CAPTURE-1"]
+    ).toBeUndefined();
   });
 
   it("rejects a flood with 429 before spending a PayPal verification call", async () => {

@@ -84,6 +84,11 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // Firebase session, so the admin prefix would answer 401 before the signature
   // was checked. The handler still refuses an unsigned caller.
   "/api/admin/payments/sweep": "public",
+  // Hourly notification outbox drain. Same HMAC contract as the sweeps above:
+  // GitHub Actions has no Firebase session, so under the admin prefix the proxy
+  // would answer 401 before `verifyCronRequest` could look at the signature. The
+  // handler still refuses an unsigned caller.
+  "/api/admin/notifications/outbox/drain": "public",
 
   // --- Customer ---
   "/api/profile": "customer",
@@ -134,6 +139,7 @@ const EXACT_ONLY: ReadonlySet<string> = new Set([
   "/api/admin/payments/reconcile",
   "/api/admin/wallet/invariants",
   "/api/admin/payments/sweep",
+  "/api/admin/notifications/outbox/drain",
   "/api/notifications/unsubscribe",
 ]);
 

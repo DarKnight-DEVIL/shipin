@@ -1371,6 +1371,7 @@ describe("admin-SDK-only collections", () => {
     "consentLogs/entry-1",
     "dataBreaches/breach-1",
     "migrations/0001-example",
+    "notificationOutbox/entry-1",
     "parentalConsents/consent-1",
     "paypalWebhookEvents/event-1",
     "rightsEscalations/escalation-1",

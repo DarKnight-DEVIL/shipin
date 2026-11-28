@@ -419,6 +419,7 @@ must inspect the body — alert when `status !== "healthy"`.
 | Job | Schedule | Failure signal |
 |---|---|---|
 | Quote expiry (`expire-quotes-cron.yml` → `POST /api/admin/requests/quotes/expire`) | hourly, GitHub Actions | the run goes red; it posts to the optional `ALERT_WEBHOOK_URL` secret and writes a job summary |
+| Notification outbox (`notification-outbox-cron.yml` → `POST /api/admin/notifications/outbox/drain`) | hourly, GitHub Actions | 503 `OUTBOX_DRAIN_INCOMPLETE` when an entry could not be delivered; the row stays queued for the next run, so the red run marks a backlog rather than lost mail. Posts to `ALERT_WEBHOOK_URL` and writes a job summary |
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 
 GitHub schedules are best-effort: a run can be delayed or skipped under load, so

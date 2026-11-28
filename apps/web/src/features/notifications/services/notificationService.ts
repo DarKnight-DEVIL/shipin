@@ -43,7 +43,8 @@ interface WhatsAppTemplate {
   }>;
 }
 
-interface SendNotificationParams {
+/** Also the shape the notification outbox stores and replays. */
+export interface SendNotificationParams {
   userId: string;
   requestId: string;
 

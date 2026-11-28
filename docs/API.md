@@ -52,7 +52,7 @@ clients branch on it rather than on the status alone.
 
 ## Routes
 
-82 route handlers:
+83 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -62,6 +62,7 @@ clients branch on it rather than on the status alone.
 | `/api/admin/analytics` | admin |
 | `/api/admin/compliance/retention/purge` | public |
 | `/api/admin/customers` | admin |
+| `/api/admin/notifications/outbox/drain` | public |
 | `/api/admin/payments/reconcile` | public |
 | `/api/admin/payments/sweep` | public |
 | `/api/admin/requests` | admin |
