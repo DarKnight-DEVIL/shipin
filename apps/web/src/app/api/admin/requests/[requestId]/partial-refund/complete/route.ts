@@ -12,13 +12,13 @@ import {
 } from "@/lib/validation";
 
 import { withErrorHandler, createShipINError } from "@/utils/errors";
-import { minorFromStored, storedMinor } from "@/lib/money";
-import { balanceFields, ledgerFields } from "@/lib/moneyMode";
+import {
+  appendPartialRefund,
+  creditWalletRefund,
+  roundMoney,
+  splitRefundSources,
+} from "@/lib/paypal/refundSettlement";
 import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
-
-function roundMoney(value: number) {
-  return Number(value.toFixed(2));
-}
 
 /** Turn a requireAdmin rejection into the 401/403 the admin client expects. */
 async function requireAdminOrThrow(request: NextRequest) {
@@ -136,9 +136,11 @@ export const POST = withErrorHandler(
         Number(payment.paypalAmount ?? 0)
       );
 
-      const walletRefund = Math.min(amount, Math.max(0, originalWalletAmount));
-
-      const paypalRefund = roundMoney(amount - walletRefund);
+      const { walletAmount: walletRefund, paypalAmount: paypalRefund } =
+        splitRefundSources(amount, "original_payment", {
+          wallet: Math.max(0, originalWalletAmount),
+          paypal: Math.max(0, originalPaypalAmount),
+        });
 
       if (paypalRefund > originalPaypalAmount + 0.01) {
         throw createShipINError(
@@ -180,58 +182,20 @@ export const POST = withErrorHandler(
       let walletTransactionId: string | null = null;
 
       if (walletRefund > 0) {
-        const walletRef = adminDb.collection("wallets").doc(data.userId);
-
-        const walletSnapshot = await transaction.get(walletRef);
-
-        /*
-         * Minor units (ADR-0008, phase 2): read whichever representation the
-         * wallet holds and add in cents, so a refund cannot land a float tail in
-         * a balance that later arithmetic reads back.
-         */
-        const currentBalanceMinor = walletSnapshot.exists
-          ? storedMinor(walletSnapshot.data(), "balance")
-          : 0;
-
-        const newWalletBalanceMinor =
-          currentBalanceMinor + minorFromStored(walletRefund);
-
-        transaction.set(
-          walletRef,
-          {
-            ...balanceFields(newWalletBalanceMinor),
-            currency: walletSnapshot.exists
-              ? walletSnapshot.data()?.currency || "USD"
-              : "USD",
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
-
-        transaction.set(walletTransactionRef, {
+        await creditWalletRefund({
+          transaction,
+          walletRef: adminDb.collection("wallets").doc(data.userId),
+          walletTransactionRef,
           userId: data.userId,
-          type: "refund",
-          ...ledgerFields(
-            minorFromStored(walletRefund),
-            newWalletBalanceMinor
-          ),
-          description: offer.reason || "Partial refund",
           requestId,
-          createdAt: FieldValue.serverTimestamp(),
+          amount: walletRefund,
+          description: offer.reason || "Partial refund",
           createdBy: admin.uid,
           createdByEmail: admin.email || null,
         });
 
         walletTransactionId = walletTransactionRef.id;
       }
-
-      const existingRefunds = Array.isArray(data.partialRefunds)
-        ? data.partialRefunds
-        : [];
-
-      const previousRefundedAmount = roundMoney(
-        Number(data.totalRefundedAmount ?? 0)
-      );
 
       const partialRefund = {
         id: partialRefundId,
@@ -246,10 +210,16 @@ export const POST = withErrorHandler(
         createdByEmail: admin.email || null,
       };
 
-      transaction.update(requestRef, {
-        partialRefunds: [...existingRefunds, partialRefund],
+      const { partialRefunds, totalRefundedAmount } = appendPartialRefund(
+        data.partialRefunds,
+        partialRefund,
+        data.totalRefundedAmount
+      );
 
-        totalRefundedAmount: roundMoney(previousRefundedAmount + amount),
+      transaction.update(requestRef, {
+        partialRefunds,
+
+        totalRefundedAmount,
 
         "partialRefundOffer.status": "completed",
         "partialRefundOffer.completedAt": FieldValue.serverTimestamp(),

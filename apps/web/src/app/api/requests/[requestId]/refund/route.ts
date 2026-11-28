@@ -10,6 +10,10 @@ import {
   validateBody,
 } from "@/lib/validation";
 import { createShipINError, withErrorHandler } from "@/utils/errors";
+import {
+  remainingRefundable,
+  splitRefundSources,
+} from "@/lib/paypal/refundSettlement";
 
 type RefundOutcome =
   | {
@@ -210,16 +214,11 @@ export const POST = withErrorHandler(
          * storing the full payment breakdown here would refund those portions
          * a second time when the admin card renders them.
          */
-        const partialRefunds = Array.isArray(data.partialRefunds)
-          ? (data.partialRefunds as Array<Record<string, unknown>>)
-          : [];
-
         const paidWallet = Math.max(0, Number(payment.walletAmount ?? 0));
         const paidPaypal = Math.max(0, Number(payment.paypalAmount ?? 0));
 
-        // A malformed breakdown must not reach the arithmetic below: `NaN`
-        // would poison both portions and be written to Firestore as the refund
-        // split.
+        // A malformed breakdown must not reach the arithmetic: `NaN` would
+        // poison both portions and be written to Firestore as the refund split.
         if (!Number.isFinite(paidWallet) || !Number.isFinite(paidPaypal)) {
           throw createShipINError(
             "Invalid payment breakdown.",
@@ -228,65 +227,28 @@ export const POST = withErrorHandler(
           );
         }
 
-        let remainingWallet = Number(paidWallet.toFixed(2));
-        let remainingPaypal = Number(paidPaypal.toFixed(2));
-
-        for (const refund of partialRefunds) {
-          const refunded = Number(Number(refund?.amount ?? 0).toFixed(2));
-
-          if (!Number.isFinite(refunded) || refunded <= 0) continue;
-
-          const walletField = Number(refund?.walletRefundAmount);
-          const paypalField = Number(refund?.paypalRefundAmount);
-          const hasRecordedSplit =
-            Number.isFinite(walletField) || Number.isFinite(paypalField);
-
-          let walletShare: number;
-          let paypalShare: number;
-
-          if (hasRecordedSplit) {
-            walletShare = Number.isFinite(walletField)
-              ? Math.max(0, walletField)
-              : 0;
-
-            paypalShare = Number.isFinite(paypalField)
-              ? Math.max(0, paypalField)
-              : Math.max(0, refunded - walletShare);
-          } else if (refund?.method === "wallet") {
-            walletShare = refunded;
-            paypalShare = 0;
-          } else {
-            /*
-             * Older entries recorded only an amount. Consume the wallet share
-             * first, exactly how a refund is split, so the remaining wallet
-             * balance is not overstated and refunded twice.
-             */
-            walletShare = Math.min(refunded, remainingWallet);
-            paypalShare = Number((refunded - walletShare).toFixed(2));
-          }
-
-          remainingWallet = Number(
-            Math.max(0, remainingWallet - walletShare).toFixed(2)
-          );
-          remainingPaypal = Number(
-            Math.max(0, remainingPaypal - paypalShare).toFixed(2)
-          );
-        }
+        /*
+         * The remainder comes from the partial refunds already recorded, not
+         * from the original payment: the share a partial refund has spent must
+         * not be returned a second time.
+         */
+        const remaining = remainingRefundable(
+          { wallet: paidWallet, paypal: paidPaypal },
+          data.partialRefunds
+        );
 
         /*
          * Wallet means the whole remainder goes to the wallet. Every other
          * preference returns money to where it came from, so the remaining
          * wallet share is used first and the rest is owed through PayPal.
          */
-        const walletAmount =
-          preference === "wallet" ? amount : Math.min(amount, remainingWallet);
+        const { walletAmount, paypalAmount } = splitRefundSources(
+          amount,
+          preference,
+          remaining
+        );
 
-        const paypalAmount =
-          preference === "wallet"
-            ? 0
-            : Number((amount - walletAmount).toFixed(2));
-
-        if (paypalAmount > remainingPaypal + 0.01) {
+        if (paypalAmount > remaining.paypal + 0.01) {
           throw createShipINError(
             "This refund cannot be covered by the remaining original payment sources.",
             "BAD_REQUEST",

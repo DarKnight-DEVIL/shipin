@@ -9,12 +9,11 @@ import {
   validateBody,
 } from "@/lib/validation";
 import { createShipINError, withErrorHandler } from "@/utils/errors";
-import { minorFromStored, storedMinor } from "@/lib/money";
-import { balanceFields, ledgerFields } from "@/lib/moneyMode";
-
-function roundMoney(value: number) {
-  return Number(value.toFixed(2));
-}
+import {
+  appendPartialRefund,
+  creditWalletRefund,
+  roundMoney,
+} from "@/lib/paypal/refundSettlement";
 
 /**
  * POST /api/requests/[requestId]/partial-refund
@@ -119,64 +118,38 @@ export const POST = withErrorHandler(
         return { status: "accepted" as const, amount };
       }
 
-      /* Wallet credit. Read the wallet before the first write. */
-      const walletRef = adminDb.collection("wallets").doc(uid);
-      const walletSnapshot = await transaction.get(walletRef);
-
-      const currentBalanceMinor = walletSnapshot.exists
-        ? storedMinor(walletSnapshot.data(), "balance")
-        : 0;
-
-      const newBalanceMinor =
-        currentBalanceMinor + minorFromStored(amount);
-
-      transaction.set(
-        walletRef,
-        {
-          ...balanceFields(newBalanceMinor),
-          currency: walletSnapshot.exists
-            ? walletSnapshot.data()?.currency || "USD"
-            : "USD",
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      transaction.set(walletTransactionRef, {
+      /* The wallet credit reads the balance, so it comes after every other read. */
+      await creditWalletRefund({
+        transaction,
+        walletRef: adminDb.collection("wallets").doc(uid),
+        walletTransactionRef,
         userId: uid,
-        type: "refund",
-        ...ledgerFields(minorFromStored(amount), newBalanceMinor),
-        description: offer.reason || "Partial refund",
         requestId,
-        createdAt: FieldValue.serverTimestamp(),
+        amount,
+        description: offer.reason || "Partial refund",
         createdBy: uid,
       });
 
-      const existingRefunds = Array.isArray(data.partialRefunds)
-        ? data.partialRefunds
-        : [];
-
-      const previousRefundedAmount = roundMoney(
-        Number(data.totalRefundedAmount ?? 0)
+      const { partialRefunds, totalRefundedAmount } = appendPartialRefund(
+        data.partialRefunds,
+        {
+          id: partialRefundId,
+          amount,
+          reason: offer.reason || "",
+          method: "wallet",
+          walletRefundAmount: amount,
+          paypalRefundAmount: 0,
+          walletTransactionId: walletTransactionRef.id,
+          createdAt: new Date(),
+          createdBy: uid,
+        },
+        data.totalRefundedAmount
       );
 
       transaction.update(requestRef, {
-        partialRefunds: [
-          ...existingRefunds,
-          {
-            id: partialRefundId,
-            amount,
-            reason: offer.reason || "",
-            method: "wallet",
-            walletRefundAmount: amount,
-            paypalRefundAmount: 0,
-            walletTransactionId: walletTransactionRef.id,
-            createdAt: new Date(),
-            createdBy: uid,
-          },
-        ],
+        partialRefunds,
 
-        totalRefundedAmount: roundMoney(previousRefundedAmount + amount),
+        totalRefundedAmount,
 
         "partialRefundOffer.status": "completed",
         "partialRefundOffer.completedAt": FieldValue.serverTimestamp(),
