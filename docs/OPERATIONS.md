@@ -528,78 +528,53 @@ Nothing in MFA needs re-enrolling, and `/api/health` has no passkey field to wat
 
 ---
 
-## 4b. App attestation failing on the current host (open, 2026-11-28)
+## 4b. "App attestation failed" is usually the bot, not the config (2026-11-28)
 
-**Symptom.** On `https://shipin-psi.vercel.app` the client mints a reCAPTCHA
-Enterprise token (2.2–2.3 KB, `enterprise.js` and `api.js` both load and run)
-and then the exchange rejects it (re-checked 2026-11-28 after a key rotation:
-unchanged, and the probe now mints with the key the deployed bundle ships,
-read out of the chunks, rather than the one in `.env.local` - those diverged
-mid-rotation, and probing with the wrong key would fail for the wrong reason):
+**Resolved.** Production App Check is healthy: reCAPTCHA Enterprise reports the key
+`6LcdOwku…dQXe9_` as *Protected* on project `shipin-9576a`, with both the front-end
+and back-end integrations set up. Nothing in the Firebase or Cloud console needs to
+change.
+
+**Why this section exists.** A probe from an automated browser minted a reCAPTCHA
+Enterprise token (2.2–2.3 KB, `enterprise.js` and `api.js` both fine) and the
+exchange refused it:
 
 ```
 POST content-firebaseappcheck.googleapis.com/v1/projects/shipin-9576a/apps/<appId>:exchangeRecaptchaEnterpriseToken
 403 { "error": { "message": "App attestation failed.", "status": "PERMISSION_DENIED" } }
 ```
 
-Reproduced from three contexts — headless Playwright Chromium, headed Playwright
-Chromium, and installed Chrome with `navigator.webdriver` masked — **and from the
-project's own Firebase hosts** (`shipin-9576a.web.app`, `shipin-9576a.firebaseapp.com`),
-so this is not the Vercel host missing from a domain allowlist: those two are
-always permitted for a Firebase-registered key.
+That looks exactly like a misconfigured key, and it is not. reCAPTCHA Enterprise's
+scores chart for the same day shows **11 high-risk scores** — those were the probes.
+High-risk tokens are refused, real browser sessions score low and pass.
 
-Which provider is registered is now settled, not assumed. The v3 endpoint answers
-with a different error than the Enterprise one:
+**How to tell the two apart.** Never diagnose App Check with a headless browser: it
+is the one client reCAPTCHA is built to refuse, and it will produce a convincing false
+positive. In order:
 
-```
-exchangeRecaptchaV3Token         400 App not registered: 1:1088532314053:web:28fb6afe...
-exchangeRecaptchaEnterpriseToken 403 App attestation failed.
-```
+1. **Scores chart**, Google Cloud → reCAPTCHA Enterprise → the key → *Scores*. High-risk
+   scores that line up with your probe times mean the probe is the problem. Real users
+   appear as low-risk.
+2. **A human session.** Sign in on the deployed host and save the settings page — that
+   `PATCH /api/profile` is one of only two App Check-verified routes (the other is
+   `POST /api/auth/mfa/session`, admin MFA elevation). No banner, no `[app-check] Could
+   not obtain a token:` line in DevTools → healthy.
+3. **`/api/health`.** A failed mint sends no header, so `appCheck.rejectionsMissingToken`
+   climbs while `rejectionsInvalidToken` stays flat. That pattern means the client could
+   not attest; a climbing `rejectionsInvalidToken` is the one that points at the key.
 
-"App not registered" means the app is **not** a v3 app; the Enterprise endpoint
-recognises it and then refuses the assessment. So the client's
-`ReCaptchaEnterpriseProvider` matches the console, and switching to
-`ReCaptchaV3Provider` would be a regression. Lighthouse recorded the same 403 on
-the landing page before App Check was made lazy (see `PERFORMANCE.md`).
+**What was ruled out doing it, so nobody repeats the work.** The failure was not the
+Vercel domain (it fails from `shipin-9576a.web.app` and `shipin-9576a.firebaseapp.com`
+too), not the provider type (the v3 endpoint answers *App not registered*, so the app
+is Enterprise and the client is right), and not one bad key (two different keys failed
+identically). All of that is consistent with the actual cause: every client that failed
+was automation.
 
-**What still works.** Sign-in, browsing, and every route that does not verify App
-Check. Only two routes verify it, and both check the session first, so a failure
-surfaces to a signed-in user as a missing-token rejection rather than a lockout:
-
-| Route | What breaks without a token |
-|---|---|
-| `PATCH /api/profile` | Saving the profile during checkout (`requests/new`) and the preferences write |
-| `POST /api/auth/mfa/session` | Admin MFA elevation — no elevation, no admin action |
-
-**Where the fix is.** Not in this repo: the token is minted, the app is registered
-as Enterprise, and the assessment is still refused. In order of likelihood:
-
-1. **The site key belongs to a different Google Cloud project.** App Check
-   assesses a token with *this* project's reCAPTCHA Enterprise; a key copied from
-   another project mints tokens happily and then fails exactly like this, from
-   every origin. Check the key's project in the Google Cloud console against
-   `shipin-9576a`.
-2. **reCAPTCHA Enterprise not enabled / not provisioned** on `shipin-9576a`
-   (App Check delegates the assessment to it). A service account in the project
-   that lacks `recaptchaenterprise.keys.get` cannot prove this either way.
-3. **Automation scoring**, now the least likely explanation: a real headed Chrome
-   with `navigator.webdriver` masked failed identically, on three origins.
-
-The one check that settles it in 20 seconds, with no console archaeology: sign in
-on the deployed host with a normal browser and save the settings page. That
-`PATCH /api/profile` is one of the only two App Check-verified routes. It works
-→ automation was the cause and production is fine. It fails with a verification
-banner → the key/project is the problem.
-
-**How to confirm in 30 seconds.** Sign in on the deployed host, open DevTools,
-and look for `[app-check] Could not obtain a token:` — the client keeps the
-reason (`getAppCheckFailureDetail`) and renders it next to the App-verification
-banner. A clean token shows no banner.
-
-**What the server will show when real users hit it.** The client sends no header
-when minting fails, so `/api/health` → `appCheck.rejectionsMissingToken` climbs
-while `rejectionsInvalidToken` stays flat. That distinction is the fastest way to
-tell a client-side attestation problem from a key mismatch.
+**Two traps worth keeping.** A freshly created site key answers `Invalid site key` from
+`enterprise.js` for a few minutes while Google propagates it — that is not a broken key,
+so don't rotate again on seeing it. And a probe must mint with the site key the deployed
+bundle ships, read from the chunks, not the one in `.env.local`: during a rotation those
+diverge and the probe then tests the wrong key.
 
 ---
 
