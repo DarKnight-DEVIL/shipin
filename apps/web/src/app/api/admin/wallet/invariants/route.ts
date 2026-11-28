@@ -41,6 +41,7 @@ import { FieldPath, type DocumentSnapshot } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { sameMinorCents } from "@/lib/paypal/amounts";
 import { storedMinor, toDecimal } from "@/lib/money";
 import { withErrorHandler } from "@/utils/errors";
@@ -232,7 +233,7 @@ function sumByUser(
   return { totals, matched };
 }
 
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     console.error("[Cron] CRON_SECRET not configured; wallet sweep refused.");
@@ -407,3 +408,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     headers: NO_STORE,
   });
 });
+
+// Drift or a truncated scan answers 409, so neither counts as fresh.
+export const POST = withCronHeartbeat(
+  "walletInvariants",
+  checkWalletInvariants
+);

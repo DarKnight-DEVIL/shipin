@@ -24,6 +24,7 @@ import type { DocumentData, DocumentReference } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { verifyPayPalOrder } from "@/lib/paypal";
 import { settleMainPayment } from "@/lib/paypal/settleMainPayment";
 import { settleAdditionalItemPayment } from "@/lib/paypal/settleAdditionalItemPayment";
@@ -67,7 +68,7 @@ interface OrderDocument extends DocumentData {
   status?: string;
 }
 
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const sweepPayments = withErrorHandler(async (request: NextRequest) => {
   // Fail closed with a config error rather than 401: a missing secret makes
   // every call look unauthorised, which hides a deployment that cannot run this
   // job at all behind what reads like a bad signature.
@@ -309,3 +310,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     { status: failures.length === 0 ? 200 : 500, headers: NO_STORE }
   );
 });
+
+// A run that ends with failures answers 500, so it does not count as fresh:
+// `/api/health` would otherwise report a sweep that never settles anything as
+// healthy.
+export const POST = withCronHeartbeat("paypalSweep", sweepPayments);

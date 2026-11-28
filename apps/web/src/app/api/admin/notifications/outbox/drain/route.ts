@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { withErrorHandler } from "@/utils/errors";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { drainNotificationOutbox } from "@/lib/notifications/outbox";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -21,7 +22,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * alert webhook fires. The entry is still in Firestore — the next hourly run
  * retries it — so the non-2xx reports a backlog, not data loss.
  */
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const drainOutbox = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
 
   if (!cronSecret) {
@@ -65,3 +66,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     { status: 200, headers: NO_STORE }
   );
 });
+
+// Only a clean drain counts as fresh; a 503 backlog is exactly the state the
+// freshness signal exists to show.
+export const POST = withCronHeartbeat("notificationOutbox", drainOutbox);

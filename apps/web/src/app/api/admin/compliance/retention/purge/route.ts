@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { withErrorHandler } from "@/utils/errors";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { deleteR2Objects } from "@/lib/r2Delete";
 import {
   PHOTO_RETENTION_MONTHS,
@@ -295,7 +296,7 @@ async function purgeExpiredSupport(
   return result;
 }
 
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const purgeRetention = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     console.error(
@@ -358,6 +359,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     { status: 200, headers: NO_STORE }
   );
 });
+
+export const POST = withCronHeartbeat("retentionPurge", purgeRetention);
 
 /**
  * Minimal shape of the fluent Firestore query used above, so the two `as` casts

@@ -673,7 +673,13 @@ describe("POST /api/admin/payments/reconcile — window and summary", () => {
 
     await POST(signedRequest());
 
-    expect(mocks.state.writes).toEqual([
+    // The run also writes its freshness heartbeat; this case is about the
+    // verdict document.
+    expect(
+      mocks.state.writes.filter(
+        (write) => write.path !== "system/cronHeartbeats"
+      )
+    ).toEqual([
       expect.objectContaining({
         path: "system/paymentReconciliation",
         value: expect.objectContaining({

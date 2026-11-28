@@ -33,6 +33,11 @@ const state = vi.hoisted(() => ({
   outboundAlerted: false,
   errors: { web: 0, api: 0, strict: 0, login: 0 } as Record<string, number>,
   rateLimitDisabled: false,
+  crons: {
+    jobs: [] as Array<Record<string, unknown>>,
+    stale: [] as string[],
+    unavailable: false,
+  },
 }));
 
 vi.mock("@/config/env", () => ({
@@ -132,6 +137,15 @@ vi.mock("@/lib/outboundMetrics", () => ({
   },
 }));
 
+/**
+ * Scheduled-job freshness: the real module reads Firestore, which this unit test
+ * has no business touching. Its own thresholds and never-run rules are covered
+ * in `cronHeartbeat.test.ts`; this file only checks how the probe reports them.
+ */
+vi.mock("@/lib/cronHeartbeat", () => ({
+  readCronFreshness: async () => state.crons,
+}));
+
 vi.mock("@/lib/rateLimiter", () => {
   const makeLimiter = (name: string) => ({
     record: vi.fn(),
@@ -196,6 +210,7 @@ beforeEach(() => {
   state.outboundAlerted = false;
   state.errors = { web: 0, api: 0, strict: 0, login: 0 };
   state.rateLimitDisabled = false;
+  state.crons = { jobs: [], stale: [], unavailable: false };
 });
 
 describe("GET /api/health", () => {
@@ -234,6 +249,71 @@ describe("GET /api/health", () => {
     expect(body.redis.configured).toBe(false);
     expect(body.redis.status).toContain("fallback");
     expect(body.checkedAt).toEqual(expect.any(String));
+  });
+
+  it("reports each scheduled job's last success", async () => {
+    state.crons = {
+      jobs: [
+        {
+          job: "quoteExpiry",
+          everyMinutes: 60,
+          lastSuccessAt: "2026-11-28T10:00:00.000Z",
+          ageMinutes: 12,
+          stale: false,
+          neverRun: false,
+        },
+      ],
+      stale: [],
+      unavailable: false,
+    };
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(body.status).toBe("healthy");
+    expect(body.crons.jobs[0]).toMatchObject({
+      job: "quoteExpiry",
+      ageMinutes: 12,
+      stale: false,
+    });
+  });
+
+  it("reports degraded when a scheduled job is overdue", async () => {
+    // A skipped run has no failed workflow to alert on, so the probe is the only
+    // thing that says the sweep is not running.
+    state.crons = {
+      jobs: [
+        {
+          job: "paypalSweep",
+          everyMinutes: 60,
+          lastSuccessAt: "2026-11-28T06:00:00.000Z",
+          ageMinutes: 400,
+          stale: true,
+          neverRun: false,
+        },
+      ],
+      stale: ["paypalSweep"],
+      unavailable: false,
+    };
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.status).toBe("degraded");
+    expect(body.crons.stale).toEqual(["paypalSweep"]);
+    expect(body.crons.warning).toContain("scheduled job");
+  });
+
+  it("reports degraded when job freshness cannot be read", async () => {
+    state.crons = { jobs: [], stale: [], unavailable: true };
+
+    const response = await GET();
+    const body = await response.json();
+
+    // Unverifiable freshness must not read as healthy.
+    expect(body.status).toBe("degraded");
+    expect(body.crons.warning).toContain("could not be read");
   });
 
   it("reports degraded with 200 when production has no shared store", async () => {

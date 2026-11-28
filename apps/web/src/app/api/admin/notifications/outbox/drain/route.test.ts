@@ -12,10 +12,27 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import crypto from "crypto";
 
-const mocks = vi.hoisted(() => ({ drainNotificationOutbox: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  drainNotificationOutbox: vi.fn(),
+  heartbeats: [] as Record<string, unknown>[],
+}));
 
 vi.mock("@/lib/notifications/outbox", () => ({
   drainNotificationOutbox: mocks.drainNotificationOutbox,
+}));
+
+// The route records a freshness heartbeat through `withCronHeartbeat`; that
+// module has its own tests, so this one only checks the route's wiring.
+vi.mock("@/lib/firebaseAdmin", () => ({
+  adminDb: {
+    collection: () => ({
+      doc: () => ({
+        set: async (value: Record<string, unknown>) => {
+          mocks.heartbeats.push(value);
+        },
+      }),
+    }),
+  },
 }));
 
 import { POST } from "./route";
@@ -42,6 +59,7 @@ beforeEach(() => {
   mocks.drainNotificationOutbox
     .mockReset()
     .mockResolvedValue({ scanned: 0, sent: 0, failed: 0 });
+  mocks.heartbeats = [];
 });
 
 afterEach(() => {
@@ -96,6 +114,10 @@ describe("POST /api/admin/notifications/outbox/drain — results", () => {
       failed: 0,
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
+    // A clean drain is a fresh run, which is what `/api/health` reports.
+    expect(mocks.heartbeats).toEqual([
+      { notificationOutbox: expect.any(Number) },
+    ]);
   });
 
   it("fails the run when an entry stays queued", async () => {
@@ -116,5 +138,7 @@ describe("POST /api/admin/notifications/outbox/drain — results", () => {
       failed: 1,
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
+    // A backlog is not a fresh run; recording it would hide a stuck drain.
+    expect(mocks.heartbeats).toEqual([]);
   });
 });

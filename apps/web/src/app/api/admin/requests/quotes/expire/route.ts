@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { withErrorHandler } from "@/utils/errors";
 import { isQuoteExpired } from "@/features/requests/services/quoteExpiry";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { createNotification } from "@/features/notifications/services/server";
 import type { Request } from "@/types/request";
 
@@ -29,7 +30,7 @@ const SWEEP_LIMIT = 200;
  * by the shared helper in `@/lib/cronAuth` (also used by the retention purge).
  * The timestamp prevents replay attacks (requests older than 5 min are rejected).
  */
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const expireQuotes = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
 
   if (!cronSecret) {
@@ -126,3 +127,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     { status: 200, headers: NO_STORE }
   );
 });
+
+// Successful runs record a freshness heartbeat: a *skipped* run has no failure
+// to alert on, so `/api/health` reports how old this one is instead.
+export const POST = withCronHeartbeat("quoteExpiry", expireQuotes);

@@ -414,6 +414,23 @@ see §5), so a missing store cannot reach this endpoint in a healthy deployment.
 `degraded` returns 200 because the site still serves traffic, but a monitor
 must inspect the body — alert when `status !== "healthy"`.
 
+### Scheduled job freshness
+
+Every scheduled HTTP job records the time it last finished with a 2xx in
+`system/cronHeartbeats`. `/api/health` reports `crons.jobs[]` with
+`lastSuccessAt` and `ageMinutes`, lists overdue jobs in `crons.stale`, and
+turns `status` to `degraded` when any job is past its interval in
+`src/lib/cronHeartbeat.ts` (three missed hourly ticks, 30 hours for the daily
+jobs). This is the only signal for a run GitHub *skipped*: a failed run turns
+its workflow red, but a schedule that never fired produces no alert at all.
+
+A job missing from a live heartbeat document counts as stale — it has not run
+since heartbeats began. Before any job has reported (a fresh deployment), the
+missing fields are reported as `neverRun` without degrading the probe, so a new
+environment does not page before its first tick. The Firestore backup is a
+script rather than a route and does not report yet; its workflow still alerts on
+failure.
+
 ### Scheduled jobs
 
 | Job | Schedule | Failure signal |

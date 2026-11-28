@@ -78,6 +78,8 @@ const mocks = vi.hoisted(() => {
                 ? undefined
                 : { userId: "u1", customerName: "C" },
           }),
+          // The freshness heartbeat written after a clean sweep.
+          set: async () => {},
         }),
       }),
     },

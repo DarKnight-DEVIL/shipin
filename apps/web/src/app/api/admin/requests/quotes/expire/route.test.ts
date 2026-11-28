@@ -83,6 +83,8 @@ interface FakeQuery {
   orderBy: (field: string, direction: string) => FakeQuery;
   limit: (size: number) => FakeQuery;
   get: () => Promise<{ docs: QuoteDoc[]; size: number }>;
+  /** The freshness heartbeat write that follows a successful run. */
+  doc: () => { set: (value: Record<string, unknown>) => Promise<void> };
 }
 
 /** What the route asked Firestore for, per test. */
@@ -121,6 +123,7 @@ function mockRequestQuery(docs: QuoteDoc[]) {
       queryCalls.reads += 1;
       return { docs, size: docs.length };
     },
+    doc: () => ({ set: async () => {} }),
   };
 
   mocks.collection.mockReturnValue(query);

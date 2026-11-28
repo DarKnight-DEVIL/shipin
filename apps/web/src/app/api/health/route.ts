@@ -45,6 +45,7 @@ import {
   readErrorCounts,
   resolveErrorAlertWebhook,
 } from "@/lib/errorTracking";
+import { readCronFreshness } from "@/lib/cronHeartbeat";
 import { mfaDenylistStatus } from "@/lib/mfaDenylist";
 import {
   apiRateLimiter,
@@ -187,6 +188,18 @@ export async function GET() {
    */
   const mfaDenylist = mfaDenylistStatus();
 
+  /*
+   * How old each scheduled job's last successful run is.
+   *
+   * This is the only signal for a run GitHub *skipped*: a failed job turns its
+   * workflow red, but a schedule that never fired leaves nothing to alert on,
+   * and a missed PayPal sweep is money sitting unsettled. A stale job degrades
+   * the probe, so the uptime monitor that already watches this endpoint covers
+   * it without new wiring. An unreadable heartbeat document counts as degraded:
+   * unverifiable freshness is the state an operator must not mistake for `ok`.
+   */
+  const cronFreshness = await readCronFreshness();
+
   const degraded =
     missingSharedStore ||
     hasRecentErrors ||
@@ -195,6 +208,8 @@ export async function GET() {
     appCheckSpike ||
     outboundSpike ||
     (isProduction && isRateLimitingDisabled()) ||
+    cronFreshness.unavailable ||
+    cronFreshness.stale.length > 0 ||
     mfaDenylist.degraded;
   const status = degraded ? "degraded" : "healthy";
 
@@ -287,6 +302,21 @@ export async function GET() {
           : {}),
       },
       mfaDenylist,
+      crons: {
+        jobs: cronFreshness.jobs,
+        stale: cronFreshness.stale,
+        ...(cronFreshness.unavailable
+          ? {
+              warning:
+                "The cron heartbeat document could not be read, so scheduled-job freshness is unverified.",
+            }
+          : cronFreshness.stale.length > 0
+            ? {
+                warning:
+                  "A scheduled job has not finished successfully within its expected interval. GitHub schedules are best-effort, so check the run history before assuming the endpoint itself is broken.",
+              }
+            : {}),
+      },
       tracking: {
         configured: indiaPostConfigured,
         status: indiaPostConfigured

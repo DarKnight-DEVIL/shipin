@@ -55,6 +55,7 @@ import type { DocumentSnapshot, Query } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyCronRequest } from "@/lib/cronAuth";
+import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { captureServerError } from "@/lib/errorTracking";
 import { withErrorHandler } from "@/utils/errors";
 
@@ -557,7 +558,7 @@ function windowDays(url: URL): number {
   return Math.min(parsed, MAX_WINDOW_DAYS);
 }
 
-export const POST = withErrorHandler(async (request: NextRequest) => {
+const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     console.error("[Cron] CRON_SECRET not configured; payment reconciliation refused.");
@@ -741,3 +742,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     headers: NO_STORE,
   });
 });
+
+// Drift answers 409, so it is not a fresh run: `/api/health` degrades until a
+// reconciliation comes back clean.
+export const POST = withCronHeartbeat("paymentReconcile", reconcilePayments);

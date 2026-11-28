@@ -303,8 +303,13 @@ describe("inspection photos", () => {
 
     await POST(signedRequest());
 
-    expect(state.sets).toHaveLength(1);
-    expect(state.sets[0].value).toMatchObject({
+    // The run also writes its freshness heartbeat; this case is about the
+    // cursor document.
+    const cursorWrites = state.sets.filter(
+      (entry) => "photosCursor" in entry.value
+    );
+    expect(cursorWrites).toHaveLength(1);
+    expect(cursorWrites[0].value).toMatchObject({
       photosCursor: "__DELETE__",
       supportCursor: "__DELETE__",
     });
