@@ -1,28 +1,19 @@
 /**
- * Refund arithmetic, and the one write that returns money to a wallet.
+ * Refund arithmetic.
  *
- * A refund is split across the sources that paid it: the wallet share is
- * credited immediately, inside a Firestore transaction, with a ledger entry;
- * the PayPal share is recorded by an admin once PayPal confirms it. Four routes
- * take part in that flow — the customer accepting an offer, the admin
- * completing it, the customer asking for a full refund, the admin finalising
- * one — and each used to carry its own copy of the split and its own wallet
- * credit. Copies drift: a rounding fix in one is a double refund in another.
+ * A refund is split across the sources that paid it, and is finished only when
+ * every portion has been returned. Four routes take part — the customer
+ * accepting an offer, the admin completing it, the customer asking for a full
+ * refund, the admin recording each portion — and each used to carry its own
+ * copy of that arithmetic. Copies drift: a rounding fix in one is a double
+ * refund in another.
  *
- * The split arithmetic here is pure so it can be tested without Firestore; the
- * credit is the only part that writes, and it takes the caller's transaction so
- * the wallet balance, the ledger entry and the request state still commit
- * together.
+ * Everything here is pure so it can be tested without Firestore. The wallet
+ * write itself lives in `@/lib/wallet/creditWallet`, which the admin credit
+ * route uses for the same reason.
  */
 
-import {
-  FieldValue,
-  type DocumentReference,
-  type Transaction,
-} from "firebase-admin/firestore";
-
-import { minorFromStored, storedMinor } from "@/lib/money";
-import { balanceFields, ledgerFields } from "@/lib/moneyMode";
+import { FieldValue } from "firebase-admin/firestore";
 
 /** Two decimal places — the unit every stored refund amount is written in. */
 export function roundMoney(value: number): number {
@@ -143,69 +134,56 @@ export function appendPartialRefund(
   };
 }
 
-export interface WalletRefundCredit {
-  transaction: Transaction;
-  walletRef: DocumentReference;
-  /** The ledger document for this refund; its id goes on the refund record. */
-  walletTransactionRef: DocumentReference;
-  userId: string;
-  requestId: string;
-  amount: number;
-  description: string;
-  createdBy: string;
-  /** Optional so a customer-initiated refund does not record an admin email. */
-  createdByEmail?: string | null;
+/** How far each side of a refund has got towards being returned. */
+export interface RefundPortions {
+  walletAmount: number;
+  paypalAmount: number;
+  walletDone: boolean;
+  paypalDone: boolean;
+  /** Every portion is returned, so the refund can be marked completed. */
+  settled: boolean;
 }
 
 /**
- * Credit the wallet share and write its ledger entry in the caller's
- * transaction.
+ * Which portions of a refund are done.
  *
- * Reads the wallet, so it must be called after the caller's last read: Firestore
- * rejects a transaction that reads after it has written. Amounts are added in
- * minor units (ADR-0008), so a refund cannot leave a float tail in a balance
- * that later arithmetic reads back.
+ * A portion of zero needs nothing returned. The wallet and the PayPal routes
+ * each record one portion and then ask whether the refund is finished, so this
+ * has to read the *proposed* state — the caller passes the record with its own
+ * portion already marked completed — otherwise the route that finishes second
+ * never notices that it did.
  */
-export async function creditWalletRefund(
-  input: WalletRefundCredit
-): Promise<void> {
-  const { transaction, walletRef, amount } = input;
+export function refundPortions(refundRequest: unknown): RefundPortions {
+  const record = (refundRequest ?? {}) as Record<string, unknown>;
 
-  const walletSnapshot = await transaction.get(walletRef);
+  const walletAmount = roundMoney(Number(record.walletAmount ?? 0));
+  const paypalAmount = roundMoney(Number(record.paypalAmount ?? 0));
 
-  const currentBalanceMinor = walletSnapshot.exists
-    ? storedMinor(walletSnapshot.data(), "balance")
-    : 0;
+  const walletDone = walletAmount <= 0 || record.walletStatus === "completed";
+  const paypalDone =
+    paypalAmount <= 0 || record.paypalRefundStatus === "completed";
 
-  const newBalanceMinor = currentBalanceMinor + minorFromStored(amount);
+  return {
+    walletAmount,
+    paypalAmount,
+    walletDone,
+    paypalDone,
+    settled: walletDone && paypalDone,
+  };
+}
 
-  transaction.set(
-    walletRef,
-    {
-      ...balanceFields(newBalanceMinor),
-      currency: walletSnapshot.exists
-        ? walletSnapshot.data()?.currency || "USD"
-        : "USD",
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-
-  transaction.set(input.walletTransactionRef, {
-    userId: input.userId,
-    type: "refund",
-    ...ledgerFields(minorFromStored(amount), newBalanceMinor),
-    description: input.description,
-    requestId: input.requestId,
-    createdAt: FieldValue.serverTimestamp(),
-    createdBy: input.createdBy,
-    /*
-     * Present-but-null means "an admin without an email", which the admin
-     * routes record explicitly; absent means a customer refund, which records
-     * no admin at all.
-     */
-    ...(input.createdByEmail !== undefined
-      ? { createdByEmail: input.createdByEmail }
-      : {}),
-  });
+/**
+ * The request fields that close a refund.
+ *
+ * Spread into the transaction that recorded the final portion, so the money and
+ * the status commit together and a completed refund is never visible with a
+ * portion still outstanding.
+ */
+export function refundCompletionFields(): Record<string, unknown> {
+  return {
+    "refundRequest.status": "completed",
+    "refundRequest.processedAt": FieldValue.serverTimestamp(),
+    status: "refunded",
+    "statusHistory.refunded": FieldValue.serverTimestamp(),
+  };
 }

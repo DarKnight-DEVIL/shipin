@@ -14,10 +14,10 @@ import {
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import {
   appendPartialRefund,
-  creditWalletRefund,
   roundMoney,
   splitRefundSources,
 } from "@/lib/paypal/refundSettlement";
+import { creditWallet } from "@/lib/wallet/creditWallet";
 import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
 
 /** Turn a requireAdmin rejection into the 401/403 the admin client expects. */
@@ -182,14 +182,15 @@ export const POST = withErrorHandler(
       let walletTransactionId: string | null = null;
 
       if (walletRefund > 0) {
-        await creditWalletRefund({
+        await creditWallet({
           transaction,
           walletRef: adminDb.collection("wallets").doc(data.userId),
-          walletTransactionRef,
+          ledgerRef: walletTransactionRef,
           userId: data.userId,
-          requestId,
           amount: walletRefund,
+          type: "refund",
           description: offer.reason || "Partial refund",
+          requestId,
           createdBy: admin.uid,
           createdByEmail: admin.email || null,
         });

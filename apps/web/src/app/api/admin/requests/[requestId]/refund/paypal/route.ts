@@ -6,16 +6,17 @@ import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import { sameCents } from "@/lib/paypal/amounts";
+import {
+  refundCompletionFields,
+  refundPortions,
+  roundMoney,
+} from "@/lib/paypal/refundSettlement";
 import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
 import {
   paypalRefundBodySchema,
   requestIdSchema,
   validateBody,
 } from "@/lib/validation";
-
-function roundMoney(value: number) {
-  return Number(value.toFixed(2));
-}
 
 /** Turn a requireAdmin rejection into the 401/403 the admin client expects. */
 async function requireAdminOrThrow(request: NextRequest) {
@@ -139,9 +140,15 @@ export const POST = withErrorHandler(
         );
       }
 
-      const walletPortion = roundMoney(Number(refundRequest.walletAmount ?? 0));
-      const walletDone =
-        walletPortion <= 0 || refundRequest.walletStatus === "completed";
+      /*
+       * Ask the shared helper about the state this write produces: the wallet
+       * route may already have recorded its portion, and whichever route
+       * finishes second has to close the request.
+       */
+      const { settled } = refundPortions({
+        ...refundRequest,
+        paypalRefundStatus: "completed",
+      });
 
       transaction.update(requestRef, {
         "refundRequest.paypalRefundStatus": "completed",
@@ -149,14 +156,7 @@ export const POST = withErrorHandler(
         "refundRequest.paypalRefundTransactionId": transactionId,
         "refundRequest.paypalRefundedAt": FieldValue.serverTimestamp(),
 
-        ...(walletDone
-          ? {
-              "refundRequest.status": "completed",
-              "refundRequest.processedAt": FieldValue.serverTimestamp(),
-              status: "refunded",
-              "statusHistory.refunded": FieldValue.serverTimestamp(),
-            }
-          : {}),
+        ...(settled ? refundCompletionFields() : {}),
 
         updatedAt: FieldValue.serverTimestamp(),
       });
@@ -169,7 +169,7 @@ export const POST = withErrorHandler(
         createdAt: FieldValue.serverTimestamp(),
       });
 
-      return { refundAmount, walletDone };
+      return { refundAmount, settled };
     });
 
     await recordAdminAudit({
@@ -181,7 +181,7 @@ export const POST = withErrorHandler(
       detail: {
         amount: outcome.refundAmount,
         transactionId,
-        fullyRefunded: outcome.walletDone,
+        fullyRefunded: outcome.settled,
       },
     });
 
@@ -191,7 +191,7 @@ export const POST = withErrorHandler(
       refund: {
         amount: outcome.refundAmount,
         transactionId,
-        status: outcome.walletDone ? "completed" : "requested",
+        status: outcome.settled ? "completed" : "requested",
       },
     });
   }

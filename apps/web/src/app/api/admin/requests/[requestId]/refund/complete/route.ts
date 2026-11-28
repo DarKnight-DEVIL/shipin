@@ -6,6 +6,10 @@ import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import { requestIdSchema } from "@/lib/validation";
+import {
+  refundCompletionFields,
+  refundPortions,
+} from "@/lib/paypal/refundSettlement";
 
 function roundMoney(value: number) {
   return Number(value.toFixed(2));
@@ -83,10 +87,7 @@ export const POST = withErrorHandler(
         return { alreadyCompleted: true, amount };
       }
 
-      const walletDone =
-        walletPortion <= 0 || refundRequest.walletStatus === "completed";
-      const paypalDone =
-        paypalPortion <= 0 || refundRequest.paypalRefundStatus === "completed";
+      const { walletDone, paypalDone } = refundPortions(refundRequest);
 
       if (!walletDone) {
         throw createShipINError(
@@ -105,10 +106,7 @@ export const POST = withErrorHandler(
       }
 
       transaction.update(requestRef, {
-        "refundRequest.status": "completed",
-        "refundRequest.processedAt": FieldValue.serverTimestamp(),
-        status: "refunded",
-        "statusHistory.refunded": FieldValue.serverTimestamp(),
+        ...refundCompletionFields(),
         updatedAt: FieldValue.serverTimestamp(),
       });
 

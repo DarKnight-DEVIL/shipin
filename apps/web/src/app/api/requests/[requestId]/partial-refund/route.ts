@@ -11,9 +11,9 @@ import {
 import { createShipINError, withErrorHandler } from "@/utils/errors";
 import {
   appendPartialRefund,
-  creditWalletRefund,
   roundMoney,
 } from "@/lib/paypal/refundSettlement";
+import { creditWallet } from "@/lib/wallet/creditWallet";
 
 /**
  * POST /api/requests/[requestId]/partial-refund
@@ -119,14 +119,15 @@ export const POST = withErrorHandler(
       }
 
       /* The wallet credit reads the balance, so it comes after every other read. */
-      await creditWalletRefund({
+      await creditWallet({
         transaction,
         walletRef: adminDb.collection("wallets").doc(uid),
-        walletTransactionRef,
+        ledgerRef: walletTransactionRef,
         userId: uid,
-        requestId,
         amount,
+        type: "refund",
         description: offer.reason || "Partial refund",
+        requestId,
         createdBy: uid,
       });
 

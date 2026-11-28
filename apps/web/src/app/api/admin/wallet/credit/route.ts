@@ -15,8 +15,9 @@ import {
   readIdempotentResponse,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
-import { isMinor, minorFromStored, storedMinor, toDecimal } from "@/lib/money";
-import { balanceFields, ledgerFields } from "@/lib/moneyMode";
+import { minorFromStored } from "@/lib/money";
+import { creditWallet } from "@/lib/wallet/creditWallet";
+import { refundCompletionFields, refundPortions } from "@/lib/paypal/refundSettlement";
 import { walletCreditMax } from "@/config/walletCreditLimit";
 
 interface CreditResponse {
@@ -202,8 +203,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
       const customerSnapshot = await transaction.get(customerRef);
 
-      const walletSnapshot = await transaction.get(walletRef);
-
       /*
        * If this is a refund, read the
        * request inside the same transaction.
@@ -311,85 +310,62 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
        */
 
       /*
-       * Read through the compat helper (ADR-0008, phase 2) so a wallet holding
-       * either the decimal field or the integer one credits correctly.
-       */
-      const currentBalanceMinor = walletSnapshot.exists
-        ? storedMinor(walletSnapshot.data(), "balance")
-        : 0;
-
-      if (!isMinor(currentBalanceMinor) || currentBalanceMinor < 0) {
-        throw new Error("INVALID_WALLET_BALANCE");
-      }
-
-      /*
        * ====================================
-       * NEW BALANCE
+       * CREDIT THE WALLET
        * ====================================
+       *
+       * The balance and its ledger entry are written by the shared credit, the
+       * same one every refund route uses: adding money to a wallet is one
+       * operation, whichever workflow asked for it. The replay copy an
+       * idempotent request returns names the new balance, so it is built from
+       * the credit's result rather than predicted before it.
        */
 
-      const newBalanceMinor =
-        currentBalanceMinor + minorFromStored(creditAmount);
-      const newBalance = toDecimal(newBalanceMinor);
+      let replayResponse: CreditResponse | undefined;
 
-      /*
-       * ====================================
-       * UPDATE WALLET
-       * ====================================
-       */
-
-      transaction.set(
+      const change = await creditWallet({
+        transaction,
         walletRef,
-        {
-          ...balanceFields(newBalanceMinor),
+        ledgerRef: transactionRef,
+        userId: customerId,
+        amount: creditAmount,
+        type: isRefund ? "refund" : "admin_credit",
+        description,
+        requestId,
+        createdBy: admin.uid,
+        createdByEmail: admin.email || null,
+        ...(idempotencyKey
+          ? {
+              ledgerExtras: (credited) => {
+                replayResponse = {
+                  success: true,
+                  customerId,
+                  previousBalance: credited.previousBalance,
+                  creditAdded: creditAmount,
+                  newBalance: credited.balance,
+                  transactionId: transactionRef.id,
+                  type: isRefund ? "refund" : "admin_credit",
+                  ...(pendingRefundWarning
+                    ? { warning: pendingRefundWarning }
+                    : {}),
+                };
 
-          currency: walletSnapshot.exists
-            ? walletSnapshot.data()?.currency || "USD"
-            : "USD",
+                return { replayResponse };
+              },
+            }
+          : {}),
+      });
 
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        {
-          merge: true,
-        }
-      );
-
-      /*
-       * ====================================
-       * AUDIT TRANSACTION
-       * ====================================
-       */
-
-      const response: CreditResponse = {
+      const response: CreditResponse = replayResponse ?? {
         success: true,
         customerId,
-        previousBalance: toDecimal(currentBalanceMinor),
+        previousBalance: change.previousBalance,
         creditAdded: creditAmount,
-        newBalance,
+        newBalance: change.balance,
         transactionId: transactionRef.id,
         type: isRefund ? "refund" : "admin_credit",
         ...(pendingRefundWarning ? { warning: pendingRefundWarning } : {}),
       };
-
-      transaction.set(transactionRef, {
-        userId: customerId,
-
-        type: isRefund ? "refund" : "admin_credit",
-
-        ...ledgerFields(minorFromStored(creditAmount), newBalanceMinor),
-
-        description,
-
-        requestId: requestId,
-
-        createdAt: FieldValue.serverTimestamp(),
-
-        createdBy: admin.uid,
-
-        createdByEmail: admin.email || null,
-
-        ...(idempotencyKey ? { replayResponse: response } : {}),
-      });
 
       /*
        * ====================================
@@ -398,51 +374,24 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
        */
 
       if (isRefund && requestRef) {
-        const requestData = requestSnapshot?.data();
-
-        const refundRequest = requestData?.refundRequest;
-
-        const walletAmount = Number(
-          refundRequest?.walletAmount ?? refundRequest?.amount ?? 0
-        );
-
-        const paypalAmount = Number(refundRequest?.paypalAmount ?? 0);
-
-        const paypalCompleted =
-          refundRequest?.paypalRefundStatus === "completed";
+        const refundRequest = requestSnapshot?.data()?.refundRequest;
 
         /*
-         * The wallet portion is being completed
-         * by this transaction.
+         * Ask the shared helper about the state this write produces, not the
+         * one it read: the wallet portion is completed here, so a refund whose
+         * PayPal side is already recorded is finished by this transaction.
          */
-        const walletCompleted = true;
-
-        /*
-         * Check whether every required refund
-         * portion is now complete.
-         */
-        const walletDone = walletAmount <= 0 || walletCompleted;
-
-        const paypalDone = paypalAmount <= 0 || paypalCompleted;
-
-        const fullyRefunded = walletDone && paypalDone;
+        const { settled } = refundPortions({
+          ...refundRequest,
+          walletStatus: "completed",
+        });
 
         transaction.update(requestRef, {
           "refundRequest.walletStatus": "completed",
 
           "refundRequest.walletCompletedAt": FieldValue.serverTimestamp(),
 
-          ...(fullyRefunded
-            ? {
-                "refundRequest.status": "completed",
-
-                "refundRequest.processedAt": FieldValue.serverTimestamp(),
-
-                status: "refunded",
-
-                "statusHistory.refunded": FieldValue.serverTimestamp(),
-              }
-            : {}),
+          ...(settled ? refundCompletionFields() : {}),
 
           updatedAt: FieldValue.serverTimestamp(),
         });
