@@ -59,7 +59,7 @@ export default function PlatformShell({
           // Same reason: the admin page session must not outlive the sign-out,
           // or the next person on this browser would still be handed admin
           // HTML before the client-side guard could react.
-          await endPageSession(idToken);
+          await endPageSession();
         } catch (error) {
           console.error("Ending page session failed:", error);
         }

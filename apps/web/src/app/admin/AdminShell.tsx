@@ -52,7 +52,7 @@ export default function AdminShell({
         }
 
         try {
-          await endPageSession(idToken);
+          await endPageSession();
         } catch (error) {
           console.error("Ending page session failed:", error);
         }

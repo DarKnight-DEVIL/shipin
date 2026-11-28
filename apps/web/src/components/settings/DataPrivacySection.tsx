@@ -45,9 +45,7 @@ export default function DataPrivacySection() {
        * is nothing left to verify against. A failure here is harmless — the
        * cookie expires on its own — so it must not block the erasure.
        */
-      const idToken = await user.getIdToken().catch(() => null);
-
-      if (idToken) await endPageSession(idToken);
+      await endPageSession();
 
       await customerApi("/api/user/erase", { method: "POST" });
 

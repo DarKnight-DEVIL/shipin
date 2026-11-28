@@ -101,7 +101,7 @@ describe("AdminShell: sign-out", () => {
     await waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
 
     expect(h.endMfaSession).toHaveBeenCalledWith("token-1");
-    expect(h.endPageSession).toHaveBeenCalledWith("token-1");
+    expect(h.endPageSession).toHaveBeenCalledWith();
     // Ordering is the whole point: after signOut the token is gone.
     expect(h.endMfaSession.mock.invocationCallOrder[0]).toBeLessThan(
       h.signOut.mock.invocationCallOrder[0]

@@ -22,14 +22,13 @@ export async function startPageSession(): Promise<void> {
 }
 
 /** Clear the page session (call on sign-out). Never throws. */
-export async function endPageSession(idToken: string): Promise<void> {
+export async function endPageSession(): Promise<void> {
   try {
-    await fetch(SESSION_PATH, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${idToken}` },
-      credentials: "same-origin",
-      cache: "no-store",
-    });
+    // Through `customerApi`, not a bare fetch: the route runs the customer gate,
+    // which verifies App Check as well as the token. A hand-built request sent
+    // the bearer token alone, so in production (enforcement on) the delete was
+    // rejected and the cookie only went away when it expired.
+    await customerApi(SESSION_PATH, { method: "DELETE" });
   } catch {
     // See above: the cookie expires on its own.
   }
