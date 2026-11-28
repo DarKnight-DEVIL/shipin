@@ -93,7 +93,6 @@ import {
   enqueueNotification,
   NOTIFICATION_OUTBOX_COLLECTION,
   OUTBOX_DRAIN_LIMIT,
-  outboxRetryDelayMs,
   paymentReceivedOutboxId,
 } from "./outbox";
 
@@ -169,15 +168,6 @@ describe("paymentReceivedOutboxId", () => {
   });
 });
 
-describe("outboxRetryDelayMs", () => {
-  it("backs off exponentially and stops at an hour", () => {
-    expect(outboxRetryDelayMs(1)).toBe(60_000);
-    expect(outboxRetryDelayMs(2)).toBe(120_000);
-    expect(outboxRetryDelayMs(3)).toBe(240_000);
-    expect(outboxRetryDelayMs(20)).toBe(3_600_000);
-  });
-});
-
 describe("deliverNotificationOutboxEntry", () => {
   it("sends the stored notification and deletes the row", async () => {
     seed("a", {
@@ -226,6 +216,21 @@ describe("deliverNotificationOutboxEntry", () => {
 
     expect(mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toMatchObject(
       { attempts: 2, nextAttemptAt: NOW + 120_000 }
+    );
+  });
+
+  it("caps the backoff at an hour", async () => {
+    seed("a", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 10,
+      nextAttemptAt: NOW,
+    });
+    mocks.sendNotification.mockRejectedValue(new Error("still down"));
+
+    await deliverNotificationOutboxEntry(ref("a"), NOW);
+
+    expect(mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toMatchObject(
+      { attempts: 11, nextAttemptAt: NOW + 60 * 60_000 }
     );
   });
 

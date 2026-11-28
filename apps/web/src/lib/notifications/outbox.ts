@@ -50,7 +50,7 @@ const RETRY_MAX_MS = 60 * 60 * 1000;
 
 const outboxLogger = childLogger({ service: "notification-outbox" });
 
-export interface NotificationOutboxEntry {
+interface NotificationOutboxEntry {
   notification: SendNotificationParams;
   /** Failed delivery attempts so far. */
   attempts: number;
@@ -62,9 +62,9 @@ export interface NotificationOutboxEntry {
   lastError?: string;
 }
 
-export type OutboxDelivery = "sent" | "failed" | "missing";
+type OutboxDelivery = "sent" | "failed" | "missing";
 
-export interface OutboxDrainResult {
+interface OutboxDrainResult {
   scanned: number;
   sent: number;
   failed: number;
@@ -94,7 +94,7 @@ export function enqueueNotification(
   notification: SendNotificationParams,
   now: number = Date.now()
 ): void {
-  const entry: Omit<NotificationOutboxEntry, "lastError"> = {
+  const entry: NotificationOutboxEntry = {
     notification,
     attempts: 0,
     nextAttemptAt: now,
@@ -104,7 +104,7 @@ export function enqueueNotification(
 }
 
 /** Backoff after the `attempts`-th failure: 1 min, 2, 4 … capped at an hour. */
-export function outboxRetryDelayMs(attempts: number): number {
+function retryDelayMs(attempts: number): number {
   const exponent = Math.max(0, attempts - 1);
   return Math.min(RETRY_BASE_MS * 2 ** exponent, RETRY_MAX_MS);
 }
@@ -150,7 +150,7 @@ export async function deliverNotificationOutboxEntry(
     try {
       await ref.update({
         attempts,
-        nextAttemptAt: now + outboxRetryDelayMs(attempts),
+        nextAttemptAt: now + retryDelayMs(attempts),
         lastError: message,
       });
     } catch (bookkeepingError) {
