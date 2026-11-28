@@ -397,6 +397,19 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
     return;
   }
 
+  /*
+   * The capture id is what makes this settlement unique: the wallet ledger, the
+   * receipt row and the "already granted" checks are all keyed on it. Without
+   * one, every such capture would write the same `paypal_` and
+   * `payment-received_` documents, so a later capture would look settled (or
+   * skip its debit) because an earlier one used the same empty key. PayPal
+   * always sends it; a body without it is refused and retried rather than
+   * settled under a key that is not a capture.
+   */
+  if (!captureId) {
+    throw new Error("PAYMENT.CAPTURE.COMPLETED arrived without a capture id.");
+  }
+
   // Look up our stored payment order
   const paymentOrderRef = adminDb
     .collection("paypalPaymentOrders")
@@ -481,7 +494,7 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
       paymentOrderRef,
       additionalItemRequestId,
       orderID: orderId,
-      captureId: captureId ?? "",
+      captureId,
       capturedAmount,
       capturedCurrency,
     });
@@ -514,7 +527,7 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
     },
     requestId,
     orderID: orderId,
-    captureId: captureId ?? "",
+    captureId,
     capturedAmount,
     capturedCurrency,
     expectedPayPalAmount: expectedAmount,

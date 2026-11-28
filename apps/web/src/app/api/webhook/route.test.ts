@@ -361,6 +361,28 @@ describe("POST /api/webhook", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
+  it("refuses a capture with no id instead of settling under a shared key", async () => {
+    seedOrder();
+    seedRequest();
+
+    const response = await POST(request(captureEvent({ id: undefined })));
+
+    /*
+     * The ledger document and the receipt row are both keyed on the capture id.
+     * An empty one would write `paypal_` and `payment-received_`, so the next
+     * id-less capture would look already settled or skip its wallet debit.
+     * PayPal always sends the id; refuse and let the delivery retry.
+     */
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "WEBHOOK_PROCESSING_ERROR",
+    });
+    expect(settlementWrites(mocks.txSet)).toHaveLength(0);
+    expect(settlementWrites(mocks.txUpdate)).toHaveLength(0);
+    // The claim is released, so the retry is not treated as a duplicate.
+    expect(mocks.docs["paypalWebhookEvents/EV-DEFAULT"]).toBeUndefined();
+  });
+
   it("finds the order id from the links when the related id is absent", async () => {
     seedOrder();
     seedRequest();
