@@ -335,6 +335,77 @@ describe("settleMainPayment", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
+  it("does not debit again when a legacy attempt already wrote the ledger entry", async () => {
+    /*
+     * A ledger document for this capture on an order that is not completed can
+     * only come from an older, non-atomic attempt: the money already left the
+     * wallet. Debiting it again charges the customer twice for one payment.
+     */
+    mocks.txGet
+      .mockResolvedValueOnce(walletSnap(30))
+      .mockResolvedValueOnce(orderSnap(paymentOrder))
+      .mockResolvedValueOnce(requestSnap)
+      .mockResolvedValueOnce({ exists: true, data: () => ({ amount: -20 }) });
+
+    const result = await settleMainPayment(input());
+
+    expect(result).toMatchObject({ ok: true });
+    expect(mocks.txSet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "wallets" }),
+      expect.anything(),
+      expect.anything()
+    );
+    expect(mocks.txSet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "walletTransactions" }),
+      expect.anything()
+    );
+    // The settlement itself still lands: request paid, order completed, receipt
+    // queued, so the payment is not left half-recorded.
+    expect(mocks.txUpdate).toHaveBeenCalledWith(
+      requestRef,
+      expect.objectContaining({ status: "paid" })
+    );
+    expect(mocks.txUpdate).toHaveBeenCalledWith(
+      paymentOrderRef,
+      expect.objectContaining({ status: "completed" })
+    );
+    expect(mocks.txSet).toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "notificationOutbox" }),
+      expect.objectContaining({ attempts: 0 })
+    );
+  });
+
+  it("finishes the order mark when the request was already settled", async () => {
+    /*
+     * The browser capture and this path can both see one capture. Whoever
+     * settles second must not move money, and must not leave the order
+     * "capturing" for reconciliation to report forever.
+     */
+    mocks.txGet
+      .mockResolvedValueOnce(walletSnap(100))
+      .mockResolvedValueOnce(orderSnap(paymentOrder))
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ status: "paid", payment: { status: "completed" } }),
+      })
+      .mockResolvedValueOnce({ exists: false, data: () => undefined });
+
+    const result = await settleMainPayment(input());
+
+    expect(result).toMatchObject({ ok: true });
+    // No receipt: the path that settled the request queued it already.
+    expect(result.ok && result.notificationOutboxRef).toBeUndefined();
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.txUpdate).toHaveBeenCalledWith(paymentOrderRef, {
+      status: "completed",
+      captureId: "capture-1",
+      capturedAmount: 84.7,
+      capturedCurrency: "USD",
+      completedAt: "__SERVER_TS__",
+    });
+  });
+
   it("throws when the wallet no longer covers its share", async () => {
     mocks.txGet
       .mockResolvedValueOnce(walletSnap(5))

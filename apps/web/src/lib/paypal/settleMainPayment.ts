@@ -12,9 +12,10 @@
  *
  * It also queues the customer's "payment received" notification in that same
  * transaction, and returns the row for the caller to deliver immediately. Every
- * path that settles a main payment goes through here, so the receipt cannot be
- * lost by a caller that forgets to send one, or by a send that fails after the
- * money was committed.
+ * path that settles a main payment goes through here — the browser capture, the
+ * sweep and the PayPal webhook — so the receipt cannot be lost by a caller that
+ * forgets to send one, or by a send that fails after the money was committed,
+ * and there is one copy of the rules that decide when money may move.
  */
 
 import {
@@ -172,6 +173,13 @@ export async function settleMainPayment({
     const paymentOrderSnapshot = await transaction.get(paymentOrderRef);
     const requestSnapshot = await transaction.get(requestRef);
     const holdSnapshot = holdRef ? await transaction.get(holdRef) : null;
+    /*
+     * Read only when a wallet share is being taken: the ledger document is what
+     * makes an older half-settlement visible, and a PayPal-only payment writes
+     * none for it to find.
+     */
+    const ledgerSnapshot =
+      walletApplied > 0 ? await transaction.get(walletTransactionRef) : null;
 
     const currentPaymentOrder = paymentOrderSnapshot.data();
 
@@ -192,6 +200,28 @@ export async function settleMainPayment({
     }
 
     const requestData = requestSnapshot.data() ?? {};
+
+    /*
+     * The request was already settled — by the browser capture, or by an earlier
+     * delivery of this same event. Move no money a second time, but finish the
+     * payment-order mark so this capture is not left "capturing" for the
+     * reconciliation report to chase forever. Whoever settled it queued the
+     * receipt, so this call has none to deliver.
+     */
+    if (
+      requestData.status === "paid" ||
+      requestData.payment?.status === "completed"
+    ) {
+      transaction.update(paymentOrderRef, {
+        status: "completed",
+        captureId,
+        capturedAmount,
+        capturedCurrency,
+        completedAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+
     const statusError = mainPaymentStatusError(requestData.status);
     if (statusError) {
       refusal = {
@@ -221,16 +251,24 @@ export async function settleMainPayment({
       throw new Error("The stored wallet amount is invalid.");
     }
 
-    if (walletAppliedMinor > currentBalanceMinor) {
-      throw new Error("Insufficient wallet balance to complete this payment.");
-    }
+    /*
+     * A ledger document for this capture on an order that was never completed is
+     * the trace of an older, non-atomic attempt: the money already left the
+     * wallet. Debiting it again would charge the customer twice, so skip the
+     * debit and still mark the request and the order below.
+     */
+    const walletAlreadyDebited = ledgerSnapshot?.exists === true;
 
-    const newBalanceMinor = subtractMinor(
-      currentBalanceMinor,
-      walletAppliedMinor
-    );
+    if (walletApplied > 0 && !walletAlreadyDebited) {
+      if (walletAppliedMinor > currentBalanceMinor) {
+        throw new Error("Insufficient wallet balance to complete this payment.");
+      }
 
-    if (walletApplied > 0) {
+      const newBalanceMinor = subtractMinor(
+        currentBalanceMinor,
+        walletAppliedMinor
+      );
+
       // Consume the reservation in the same write that debits the balance.
       transaction.set(
         walletRef,

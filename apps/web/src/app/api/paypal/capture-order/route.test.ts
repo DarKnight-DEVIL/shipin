@@ -162,6 +162,10 @@ beforeEach(async () => {
       if (ref.__kind === "wallet")
         return snap({ balance: 50, currency: "USD" });
       if (ref.__kind === "order") return snap(mainOrder);
+      // The ledger is read only when a wallet share is taken. It is not the
+      // request: answering with the request made every fixture look already
+      // debited, so the debit was skipped and the assertions below were silent.
+      if (ref.__kind === "wtx") return snap(undefined);
       return snap(requestDoc);
     });
   mocks.txSet.mockReset();
@@ -631,6 +635,7 @@ describe("POST /api/paypal/capture-order", () => {
     mocks.txGet.mockImplementation(async (ref: { __kind?: string }) => {
       if (ref.__kind === "wallet") return snap({ balance: 5 });
       if (ref.__kind === "order") return snap(mainOrder);
+      if (ref.__kind === "wtx") return snap(undefined);
       return snap(requestDoc);
     });
 
@@ -673,6 +678,7 @@ describe("POST /api/paypal/capture-order", () => {
     mocks.txGet.mockImplementation(async (ref: { __kind?: string }) => {
       if (ref.__kind === "wallet") return snap({ balance: 50 });
       if (ref.__kind === "order") return snap(stale);
+      if (ref.__kind === "wtx") return snap(undefined);
       return snap(requestDoc);
     });
 
@@ -766,6 +772,7 @@ describe("POST /api/paypal/capture-order", () => {
       if (ref.__kind === "wallet") return snap({ balance: 50 });
       if (ref.__kind === "order")
         return snap({ ...mainOrder, status: "completed" });
+      if (ref.__kind === "wtx") return snap(undefined);
       return snap(requestDoc);
     });
 
@@ -779,6 +786,7 @@ describe("POST /api/paypal/capture-order", () => {
     mocks.txGet.mockImplementation(async (ref: { __kind?: string }) => {
       if (ref.__kind === "wallet") return snap({ balance: 50 });
       if (ref.__kind === "order") return snap(undefined);
+      if (ref.__kind === "wtx") return snap(undefined);
       return snap(requestDoc);
     });
 

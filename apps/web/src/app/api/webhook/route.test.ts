@@ -618,7 +618,9 @@ describe("POST /api/webhook", () => {
     vi.stubEnv("MONEY_MINOR_ONLY", "1");
 
     try {
-      seedOrder({ walletApplied: 20, walletHoldId: "hold-1" });
+      // paypalAmount is the share after the wallet part, so a wallet of 20 on a
+      // 104.92 total is a PayPal capture of 84.92.
+      seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
       seedRequest();
       mocks.docs["wallets/user-1"] = { balance: 50, reserved: 20, balanceMinor: 5000 };
       mocks.docs["walletHolds/hold-1"] = {
@@ -627,7 +629,9 @@ describe("POST /api/webhook", () => {
         status: "reserved",
       };
 
-      await POST(request(captureEvent()));
+      await POST(
+        request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      );
 
       const walletWrite = mocks.txSet.mock.calls.find(
         ([ref]) => ref?.path === "wallets/user-1"
@@ -661,7 +665,7 @@ describe("POST /api/webhook", () => {
   });
 
   it("debits the wallet once into a deterministic ledger document and releases the hold", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1" });
+    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 50, reserved: 20 };
     mocks.docs["walletHolds/hold-1"] = {
@@ -670,7 +674,9 @@ describe("POST /api/webhook", () => {
       status: "reserved",
     };
 
-    await POST(request(captureEvent()));
+    await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     // Wallet starts at 50, applies 20, so new balance is 30 and nothing is
     // reserved once the hold is consumed.
@@ -697,7 +703,7 @@ describe("POST /api/webhook", () => {
   it("debits a wallet written in integer minor units", async () => {
     // ADR-0008: after the wallet migration the document holds `balanceMinor`.
     // Phase 2 is the read side, so the same debit has to work off either form.
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1" });
+    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balanceMinor: 5000, reserved: 20 };
     mocks.docs["walletHolds/hold-1"] = {
@@ -706,7 +712,9 @@ describe("POST /api/webhook", () => {
       status: "reserved",
     };
 
-    await POST(request(captureEvent()));
+    await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     expect(mocks.txSet).toHaveBeenCalledWith(
       expect.objectContaining({ path: "wallets/user-1" }),
@@ -719,12 +727,14 @@ describe("POST /api/webhook", () => {
   });
 
   it("does not debit the wallet twice when the ledger entry already exists", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1" });
+    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 30, reserved: 0 };
     mocks.docs["walletTransactions/paypal_CAPTURE-1"] = { amount: -20 };
 
-    await POST(request(captureEvent()));
+    await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     expect(mocks.txSet).not.toHaveBeenCalledWith(
       expect.objectContaining({ path: "wallets/user-1" }),
@@ -733,10 +743,12 @@ describe("POST /api/webhook", () => {
   });
 
   it("returns 500 when the wallet document is missing so the debit is not skipped", async () => {
-    seedOrder({ walletApplied: 20 });
+    seedOrder({ walletApplied: 20, paypalAmount: 84.92 });
     seedRequest();
 
-    const response = await POST(request(captureEvent()));
+    const response = await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     // The order says wallet credit was used; silently skipping the debit
     // would leave the payment half-settled, so this must trigger a retry.
@@ -749,11 +761,13 @@ describe("POST /api/webhook", () => {
   });
 
   it("returns 500 when the wallet cannot cover the reserved amount", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1" });
+    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 5, reserved: 20 };
 
-    const response = await POST(request(captureEvent()));
+    const response = await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     expect(response.status).toBe(500);
     expect(settlementWrites(mocks.txSet)).toHaveLength(0);
@@ -859,10 +873,12 @@ describe("POST /api/webhook", () => {
   });
 
   it("marks the payment order complete without moving money when the request is already paid", async () => {
-    seedOrder({ walletApplied: 20 });
+    seedOrder({ walletApplied: 20, paypalAmount: 84.92 });
     seedRequest({ status: "paid" });
 
-    await POST(request(captureEvent()));
+    await POST(
+      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+    );
 
     expect(settlementWrites(mocks.txUpdate)).toHaveLength(1);
     expect(mocks.txUpdate).toHaveBeenCalledWith(

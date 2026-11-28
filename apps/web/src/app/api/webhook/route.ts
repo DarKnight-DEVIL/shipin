@@ -13,29 +13,10 @@ import {
 } from "@/lib/rateLimiter";
 import { verifyPayPalWebhook } from "@/lib/paypal";
 import { captureServerError } from "@/lib/errorTracking";
-import { buildPaymentReceivedNotification } from "@/lib/paypal/paymentReceivedNotification";
-import {
-  deliverNotificationOutboxEntry,
-  enqueueNotification,
-  NOTIFICATION_OUTBOX_COLLECTION,
-  paymentReceivedOutboxId,
-} from "@/lib/notifications/outbox";
+import { deliverNotificationOutboxEntry } from "@/lib/notifications/outbox";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
-import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
+import { settleMainPayment } from "@/lib/paypal/settleMainPayment";
 import { settleAdditionalItemPayment } from "@/lib/paypal/settlement";
-import {
-  isMinor,
-  minorFromStored,
-  storedMinor,
-  subtractMinor,
-  toDecimal,
-} from "@/lib/money";
-import { balanceFields, ledgerFields, reservedFields } from "@/lib/moneyMode";
-import {
-  deleteConsumedWalletHold,
-  reservedAfterReleaseMinor,
-  WALLET_HOLDS_COLLECTION,
-} from "@/lib/paypal/walletHolds";
 
 // PayPal Webhook ID from the developer dashboard.
 // Should be set in environment variables: PAYPAL_WEBHOOK_ID
@@ -393,13 +374,13 @@ interface PayPalCapture {
 
 /**
  * Handle a completed PayPal capture from a webhook.
- * This provides server-side confirmation independent of the client.
  *
- * Every document the decision depends on — request, payment order, wallet,
- * wallet hold and the ledger entry — is read before the first write. The
- * previous version updated the request and the payment order and only then read
- * the wallet, which Firestore rejects inside a transaction, so a webhook that
- * arrived after the client capture could fail every retry.
+ * PayPal's delivery is the server-side confirmation that does not depend on the
+ * browser coming back, so it must settle exactly the way the browser does. It
+ * does: every write that moves money or state is `settleMainPayment`'s, and what
+ * is left here is what is specific to an asynchronous event — finding our order
+ * in the capture, refusing amount drift loudly enough that PayPal retries, and
+ * acknowledging a capture whose request no longer exists.
  */
 async function handleCaptureCompleted(capture: PayPalCapture) {
   const captureId = capture.id;
@@ -461,7 +442,6 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
   }
 
   const requestId = paymentOrder.requestId as string;
-  const userId = paymentOrder.userId as string;
   const requestRef = adminDb.collection("requests").doc(requestId);
 
   /*
@@ -516,202 +496,64 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
     return;
   }
 
-  const walletRef = adminDb.collection("wallets").doc(userId);
-  const holdRef =
-    typeof paymentOrder.walletHoldId === "string" && paymentOrder.walletHoldId
-      ? adminDb
-          .collection(WALLET_HOLDS_COLLECTION)
-          .doc(paymentOrder.walletHoldId)
-      : null;
-
   /*
-   * One ledger document per capture, derived from PayPal's capture id, so a
-   * redelivered COMPLETED event cannot write the wallet deduction twice.
+   * The request is read here only to acknowledge the one case the shared
+   * settlement cannot: a capture whose request no longer exists. A retry cannot
+   * bring the document back, so the event is answered and reconciliation reports
+   * the completed order, instead of PayPal redelivering for three days.
    */
-  const walletTransactionRef = adminDb
-    .collection("walletTransactions")
-    .doc(`paypal_${captureId}`);
+  const requestSnapshot = await requestRef.get();
 
-  /*
-   * Where this settlement's "payment received" notification is queued.
-   *
-   * The id is derived from PayPal's capture id, so a delivery that took over a
-   * stale claim settles once and writes the same outbox document instead of
-   * queueing a second notification for the same money.
-   */
-  const outboxRef = adminDb
-    .collection(NOTIFICATION_OUTBOX_COLLECTION)
-    .doc(paymentReceivedOutboxId(String(captureId)));
+  if (!requestSnapshot.exists) {
+    webhookLogger.warn("Request not found for a captured payment", {
+      orderId,
+      requestId,
+    });
+    return;
+  }
 
   const walletApplied = roundMoney(toNumber(paymentOrder.walletApplied));
-  const totalRequired = roundMoney(
-    toNumber(paymentOrder.totalRequired) || capturedAmount + walletApplied
-  );
-  const baseAmount = roundMoney(toNumber(paymentOrder.baseAmount));
-  const paymentMethod = walletApplied > 0 ? "wallet_and_paypal" : "paypal";
 
-  await adminDb.runTransaction(async (transaction) => {
-    // ---- Reads first ----
-    const requestSnapshot = await transaction.get(requestRef);
-    const currentOrderSnapshot = await transaction.get(paymentOrderRef);
-    const walletSnapshot = await transaction.get(walletRef);
-    const holdSnapshot = holdRef ? await transaction.get(holdRef) : null;
-    const ledgerSnapshot = await transaction.get(walletTransactionRef);
-
-    const currentOrder = currentOrderSnapshot.data();
-    if (!currentOrder) {
-      throw new Error("Payment order disappeared during settlement.");
-    }
-
-    // A concurrent attempt finished first; this delivery is a no-op.
-    if (currentOrder.status === "completed") return;
-
-    if (!requestSnapshot.exists) {
-      console.error("Request not found:", requestId);
-      return;
-    }
-
-    const requestData = requestSnapshot.data();
-    if (!requestData) return;
-
-    /*
-     * The request was settled by another path. Finish the payment-order mark
-     * so this delivery stops retrying, but do not move money a second time.
-     */
-    if (
-      requestData.status === "paid" ||
-      requestData.payment?.status === "completed"
-    ) {
-      transaction.update(paymentOrderRef, {
-        status: "completed",
-        captureId,
-        capturedAmount,
-        capturedCurrency,
-        completedAt: FieldValue.serverTimestamp(),
-      });
-      return;
-    }
-
-    const statusError = mainPaymentStatusError(requestData.status);
-    if (statusError) {
-      throw new Error(statusError);
-    }
-
-    /*
-     * The balance is read through `storedMinor` (ADR-0008, phase 2) so this
-     * path understands both the decimal field a legacy wallet holds and the
-     * integer one a migrated wallet will hold. The debit itself happens in
-     * minor units; only the write below converts back.
-     */
-    let newBalanceMinor = storedMinor(walletSnapshot.data(), "balance");
-    const walletAppliedMinor = minorFromStored(walletApplied);
-
-    if (!isMinor(newBalanceMinor) || newBalanceMinor < 0) {
-      throw new Error(`Wallet balance is invalid for ${orderId}`);
-    }
-
-    if (!isMinor(walletAppliedMinor) || walletAppliedMinor < 0) {
-      throw new Error(`Stored wallet amount is invalid for ${orderId}`);
-    }
-
-    if (walletApplied > 0 && !ledgerSnapshot.exists) {
-      if (!walletSnapshot.exists) {
-        // Wallet document missing but payment order says wallet was used.
-        // Throw to trigger a retry rather than silently skipping the debit.
-        throw new Error(
-          `Wallet document missing for user ${userId} but walletApplied=${walletApplied}`
-        );
-      }
-
-      if (walletAppliedMinor > newBalanceMinor) {
-        // The hold should make this impossible; if it happens the balance must
-        // not go negative and the capture needs a human, not a retry loop.
-        throw new Error(
-          `Wallet balance ${toDecimal(newBalanceMinor)} cannot cover walletApplied=${walletApplied} for ${orderId}`
-        );
-      }
-    }
-
-    // ---- Writes ----
-    if (walletApplied > 0 && !ledgerSnapshot.exists) {
-      newBalanceMinor = subtractMinor(newBalanceMinor, walletAppliedMinor);
-
-      transaction.set(
-        walletRef,
-        {
-          ...balanceFields(newBalanceMinor),
-          ...reservedFields(
-            reservedAfterReleaseMinor(walletSnapshot, holdSnapshot)
-          ),
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      transaction.set(walletTransactionRef, {
-        userId,
-        type: "payment",
-        ...ledgerFields(-walletAppliedMinor, newBalanceMinor),
-        requestId,
-        description: "Request Payment",
-        createdAt: FieldValue.serverTimestamp(),
-      });
-    }
-
-    transaction.update(requestRef, {
-      status: "paid",
-      payment: {
-        provider: paymentMethod,
-        paymentMethod,
-        orderId,
-        captureId,
-        amount: totalRequired,
-        amountPaid: totalRequired,
-        paypalAmount: capturedAmount,
-        walletAmount: walletApplied,
-        quoteAmount: baseAmount,
-        currency: capturedCurrency,
-        status: "completed",
-        paidAt: FieldValue.serverTimestamp(),
-      },
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
-    transaction.update(paymentOrderRef, {
-      status: "completed",
-      captureId,
-      capturedAmount,
-      capturedCurrency,
-      completedAt: FieldValue.serverTimestamp(),
-    });
-
-    // The payment order never stores a name; the request does.
-    const customerName =
-      (requestData.customerName as string | undefined) ||
-      requestData.shippingAddress?.firstName ||
-      "Customer";
-
-    /*
-     * Queue the notification in the same transaction as the money movement,
-     * not after it. A send awaited outside the transaction can fail with the
-     * payment already committed, which is exactly how a customer pays and is
-     * never told; here the row commits or aborts with the settlement.
-     */
-    enqueueNotification(
-      transaction,
-      outboxRef,
-      buildPaymentReceivedNotification({ userId, requestId, customerName })
-    );
-
-    deleteConsumedWalletHold(transaction, holdRef, holdSnapshot);
+  const settlement = await settleMainPayment({
+    requestRef,
+    paymentOrderRef,
+    paymentOrder: {
+      ...paymentOrder,
+      /*
+       * Orders written before `totalRequired` existed are still settleable: what
+       * was owed is the captured amount plus whatever the wallet covered, and
+       * the shared settlement refuses a total of zero.
+       */
+      totalRequired: roundMoney(
+        toNumber(paymentOrder.totalRequired) || capturedAmount + walletApplied
+      ),
+    },
+    requestId,
+    orderID: orderId,
+    captureId: captureId ?? "",
+    capturedAmount,
+    capturedCurrency,
+    expectedPayPalAmount: expectedAmount,
   });
+
+  if (!settlement.ok) {
+    /*
+     * A refusal is drift a human has to see. Throwing keeps the event
+     * unprocessed so the retry above can process it, and returns 500 so PayPal
+     * redelivers instead of the drift being marked handled.
+     */
+    throw new Error(settlement.error);
+  }
 
   /*
    * Deliver it now so the customer is not waiting for the hourly drain, but only
    * as an optimisation: the row is already committed, and a failed send leaves
    * it queued for the cron instead of losing it. `deliverNotificationOutboxEntry`
    * never throws, so a mail outage cannot turn a settled payment into a 500 that
-   * makes PayPal redeliver the event.
+   * makes PayPal redeliver the event. No row means another attempt settled this
+   * capture and queued the receipt itself.
    */
-  await deliverNotificationOutboxEntry(outboxRef);
+  if (settlement.notificationOutboxRef) {
+    await deliverNotificationOutboxEntry(settlement.notificationOutboxRef);
+  }
 }
