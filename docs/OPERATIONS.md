@@ -540,9 +540,24 @@ POST content-firebaseappcheck.googleapis.com/v1/projects/shipin-9576a/apps/<appI
 ```
 
 Reproduced from three contexts — headless Playwright Chromium, headed Playwright
-Chromium, and installed Chrome with `navigator.webdriver` masked — so a low bot
-score does not explain it. Lighthouse recorded the same 403 on the landing page
-before App Check was made lazy (see `PERFORMANCE.md`).
+Chromium, and installed Chrome with `navigator.webdriver` masked — **and from the
+project's own Firebase hosts** (`shipin-9576a.web.app`, `shipin-9576a.firebaseapp.com`),
+so this is not the Vercel host missing from a domain allowlist: those two are
+always permitted for a Firebase-registered key.
+
+Which provider is registered is now settled, not assumed. The v3 endpoint answers
+with a different error than the Enterprise one:
+
+```
+exchangeRecaptchaV3Token         400 App not registered: 1:1088532314053:web:28fb6afe...
+exchangeRecaptchaEnterpriseToken 403 App attestation failed.
+```
+
+"App not registered" means the app is **not** a v3 app; the Enterprise endpoint
+recognises it and then refuses the assessment. So the client's
+`ReCaptchaEnterpriseProvider` matches the console, and switching to
+`ReCaptchaV3Provider` would be a regression. Lighthouse recorded the same 403 on
+the landing page before App Check was made lazy (see `PERFORMANCE.md`).
 
 **What still works.** Sign-in, browsing, and every route that does not verify App
 Check. Only two routes verify it, and both check the session first, so a failure
@@ -553,20 +568,25 @@ surfaces to a signed-in user as a missing-token rejection rather than a lockout:
 | `PATCH /api/profile` | Saving the profile during checkout (`requests/new`) and the preferences write |
 | `POST /api/auth/mfa/session` | Admin MFA elevation — no elevation, no admin action |
 
-**Where the fix is.** Not in this repo: the token is minted, the exchange is
-refused. In order of likelihood, check in the consoles:
+**Where the fix is.** Not in this repo: the token is minted, the app is registered
+as Enterprise, and the assessment is still refused. In order of likelihood:
 
-1. Google Cloud console → reCAPTCHA Enterprise → the key whose site key is
-   `NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY` → **Domains**: if domain
-   verification is on, `shipin-psi.vercel.app` must be listed (this is the exact
-   case §4a step 3 warns about after a host move — a key can carry only the
-   Firebase-provided hosts).
-2. Firebase console → App Check → Apps → the web app: the provider must be
-   **reCAPTCHA Enterprise**, and the key shown there must equal the site key the
-   client uses. A v3 registration with an Enterprise client fails exactly this
-   way.
-3. Firebase console → App Check → APIs: confirm the App Check API itself is
-   enabled for the project.
+1. **The site key belongs to a different Google Cloud project.** App Check
+   assesses a token with *this* project's reCAPTCHA Enterprise; a key copied from
+   another project mints tokens happily and then fails exactly like this, from
+   every origin. Check the key's project in the Google Cloud console against
+   `shipin-9576a`.
+2. **reCAPTCHA Enterprise not enabled / not provisioned** on `shipin-9576a`
+   (App Check delegates the assessment to it). A service account in the project
+   that lacks `recaptchaenterprise.keys.get` cannot prove this either way.
+3. **Automation scoring**, now the least likely explanation: a real headed Chrome
+   with `navigator.webdriver` masked failed identically, on three origins.
+
+The one check that settles it in 20 seconds, with no console archaeology: sign in
+on the deployed host with a normal browser and save the settings page. That
+`PATCH /api/profile` is one of the only two App Check-verified routes. It works
+→ automation was the cause and production is fine. It fails with a verification
+banner → the key/project is the problem.
 
 **How to confirm in 30 seconds.** Sign in on the deployed host, open DevTools,
 and look for `[app-check] Could not obtain a token:` — the client keeps the
