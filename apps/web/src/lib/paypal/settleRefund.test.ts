@@ -59,7 +59,6 @@ const requestDocument = (overrides: Record<string, unknown> = {}) => ({
 
 const input = (overrides: Record<string, unknown> = {}) => ({
   requestRef: requestRef as never,
-  requestId: "req-1",
   paypal: { transactionId: "tx-1", amount: 100 },
   walletTransactionRef: walletTransactionRef as never,
   actor: { uid: "admin-1", email: "admin@shipin.test" },
@@ -113,7 +112,6 @@ describe("settleRefund", () => {
       ok: true,
       walletCredited: 20,
       paypalRecorded: 100,
-      settled: true,
     });
 
     // Wallet credited, ledger written, PayPal registered — all in this commit.
@@ -152,7 +150,6 @@ describe("settleRefund", () => {
       ok: true,
       walletCredited: 0,
       paypalRecorded: 100,
-      settled: true,
     });
 
     expect(writes().wallet).toBeUndefined();
@@ -171,7 +168,7 @@ describe("settleRefund", () => {
     await expect(settleRefund(input())).resolves.toMatchObject({
       ok: true,
       walletCredited: 0,
-      settled: true,
+      paypalRecorded: 100,
     });
     expect(writes().wallet).toBeUndefined();
   });

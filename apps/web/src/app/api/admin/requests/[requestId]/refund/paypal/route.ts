@@ -69,7 +69,6 @@ export const POST = withErrorHandler(
 
     const settlement = await settleRefund({
       requestRef: adminDb.collection("requests").doc(requestId),
-      requestId,
       paypal: { transactionId, amount },
       walletTransactionRef: adminDb.collection("walletTransactions").doc(),
       actor: { uid: admin.uid, email: admin.email ?? null },
@@ -93,7 +92,7 @@ export const POST = withErrorHandler(
         amount: settlement.paypalRecorded,
         transactionId,
         walletCredited: settlement.walletCredited,
-        fullyRefunded: settlement.settled,
+        fullyRefunded: true,
       },
     });
 
@@ -104,7 +103,7 @@ export const POST = withErrorHandler(
         amount: settlement.paypalRecorded,
         transactionId,
         walletCredited: settlement.walletCredited,
-        status: settlement.settled ? "completed" : "requested",
+        status: "completed",
       },
     });
   }

@@ -23,17 +23,12 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 
 import { sameCents } from "./amounts";
-import {
-  refundCompletionFields,
-  refundPortions,
-  roundMoney,
-} from "./refundSettlement";
+import { refundCompletionFields, refundPortions, roundMoney } from "./refundSettlement";
 import { paypalRefundTransactionRef } from "./refundTransactions";
 import type { PaymentFailure } from "./types";
 
 export interface SettleRefundInput {
   requestRef: DocumentReference;
-  requestId: string;
   /** What PayPal confirmed for the PayPal share of this refund. */
   paypal: { transactionId: string; amount: number };
   /** The ledger document for the wallet credit; minted by the caller. */
@@ -48,15 +43,13 @@ export type SettleRefundResult =
       walletCredited: number;
       /** PayPal share recorded by this call. */
       paypalRecorded: number;
-      /** Every portion is returned after this call, so the request was closed. */
-      settled: boolean;
     }
   | PaymentFailure;
 
 export async function settleRefund(
   input: SettleRefundInput
 ): Promise<SettleRefundResult> {
-  const { requestRef, requestId, paypal } = input;
+  const { requestRef, paypal } = input;
 
   let refusal: PaymentFailure | null = null;
 
@@ -177,19 +170,13 @@ export async function settleRefund(
           typeof refundRequest.reason === "string" && refundRequest.reason
             ? refundRequest.reason
             : "Refund",
-        requestId,
+        requestId: requestRef.id,
         createdBy: input.actor.uid,
         createdByEmail: input.actor.email ?? null,
       });
 
       walletCredited = portions.walletAmount;
     }
-
-    const after = refundPortions({
-      ...refundRequest,
-      ...(walletCredited > 0 ? { walletStatus: "completed" } : {}),
-      paypalRefundStatus: "completed",
-    });
 
     transaction.update(requestRef, {
       ...(walletCredited > 0
@@ -205,20 +192,24 @@ export async function settleRefund(
       "refundRequest.paypalRefundTransactionId": paypal.transactionId,
       "refundRequest.paypalRefundedAt": FieldValue.serverTimestamp(),
 
-      ...(after.settled ? refundCompletionFields() : {}),
+      /*
+       * Both portions are returned by this point — just credited, already done,
+       * or zero — so the request always closes with them.
+       */
+      ...refundCompletionFields(),
 
       updatedAt: FieldValue.serverTimestamp(),
     });
 
     transaction.set(registryRef, {
       transactionId: paypal.transactionId,
-      requestId,
+      requestId: requestRef.id,
       kind: "full",
       amount: refundAmount,
       createdAt: FieldValue.serverTimestamp(),
     });
 
-    return { walletCredited, paypalRecorded: refundAmount, settled: after.settled };
+    return { walletCredited, paypalRecorded: refundAmount };
   });
 
   if (refusal) return refusal;

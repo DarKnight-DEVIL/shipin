@@ -236,21 +236,19 @@ function RefundActionCard({ request }: Props) {
   const walletCompleted = refundRequest.walletStatus === "completed";
   const paypalCompleted = refundRequest.paypalRefundStatus === "completed";
   /*
-   * A refund that still owes PayPal is settled by the PayPal step below, which
-   * credits this wallet share in the same transaction. Sending the admin to the
-   * wallet page to credit it separately committed that share on its own and
-   * left the refund open, so the two-share refund has no wallet-only step.
+   * The PayPal step below credits this wallet share in the same transaction, so
+   * a refund that still owes PayPal has no wallet-only step: crediting it here
+   * would commit one portion and leave the refund open.
    */
-  const paypalSettlesWallet = paypalRefund <= 0 || paypalCompleted;
+  const paypalSettled = paypalRefund <= 0 || paypalCompleted;
   async function completeRefund() {
     if (processing) {
       return;
     }
 
     const walletDone = walletRefund <= 0 || walletCompleted;
-    const paypalDone = paypalRefund <= 0 || paypalCompleted;
 
-    if (!walletDone || !paypalDone) {
+    if (!walletDone || !paypalSettled) {
       toast.error("Complete all required refund portions first.");
       return;
     }
@@ -481,7 +479,7 @@ function RefundActionCard({ request }: Props) {
                 <CheckCircle2 size={18} />
                 Wallet refund authorized
               </div>
-            ) : !paypalSettlesWallet ? (
+            ) : !paypalSettled ? (
               <p
                 className="
                   rounded-xl

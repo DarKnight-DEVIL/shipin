@@ -46,6 +46,8 @@ vi.mock("@/lib/firebaseAdmin", () => ({
           return { __kind: "walletTransaction", id, set: mocks.txSet };
         return {
           __kind: "request",
+          // A real DocumentReference carries its id; the settlement reads it.
+          id,
           get: mocks.get,
           update: mocks.txUpdate,
         };
