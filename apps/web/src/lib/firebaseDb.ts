@@ -6,7 +6,7 @@ import {
 
 import { clientEnv } from "@/config/env";
 
-import { ensureFirebaseApp } from "./firebase";
+import { ensureAppCheckStarted, ensureFirebaseApp } from "./firebase";
 
 /**
  * Firestore client, kept in its own module so the SDK only reaches the bundles
@@ -22,6 +22,12 @@ let _db: Firestore | null = null;
 export function getFirebaseDb(): Firestore {
   if (_db === null) {
     const db = getFirestore(ensureFirebaseApp().app);
+
+    // Firestore attaches App Check tokens to its own requests, and only while
+    // App Check is initialised - so a data page has to start it here rather
+    // than relying on the first API call. Pages that never open Firestore stay
+    // free of the reCAPTCHA payload.
+    ensureAppCheckStarted();
 
     // Local E2E only: point the client SDK at the emulator so the signed-in
     // specs read seeded documents instead of a real project. Browser-only; a

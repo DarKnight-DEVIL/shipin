@@ -74,3 +74,40 @@ describe("firebase auth handle", () => {
     expect(delegate).toBe(mod.getFirebaseAuth());
   });
 });
+
+describe("App Check start policy", () => {
+  it("does not start App Check while the app is being initialised", async () => {
+    const mod = await import("./firebase");
+    mod.ensureFirebaseApp();
+
+    // Nothing has asked for an attestation yet: no dynamic import of the
+    // app-check SDK, so no reCAPTCHA script on a page that only signs users in.
+    expect(mod.isAppCheckStarted()).toBe(false);
+  });
+
+  it("starts App Check when the first token is requested", async () => {
+    const mod = await import("./firebase");
+    mod.ensureFirebaseApp();
+
+    await mod.getAppCheckToken();
+
+    // The site key is empty in this fixture, so the SDK returns null rather
+    // than a token - but the start itself happened.
+    expect(mod.isAppCheckStarted()).toBe(true);
+  });
+
+  it("is a no-op before the app exists and after it has started once", async () => {
+    const mod = await import("./firebase");
+
+    expect(() => mod.ensureAppCheckStarted()).not.toThrow();
+    expect(mod.isAppCheckStarted()).toBe(false);
+
+    mod.ensureFirebaseApp();
+    mod.ensureAppCheckStarted();
+    const first = mod.isAppCheckStarted();
+    mod.ensureAppCheckStarted();
+
+    expect(first).toBe(true);
+    expect(mod.isAppCheckStarted()).toBe(true);
+  });
+});

@@ -22,6 +22,7 @@ let app: FirebaseApp | null = null;
 let _auth: Auth | null = null;
 let appCheck: AppCheck | null = null;
 let appCheckInit: Promise<void> | null = null;
+let appCheckStarted = false;
 let readAppCheckToken:
   | ((instance: AppCheck, forceRefresh?: boolean) => Promise<{ token: string }>)
   | null = null;
@@ -40,6 +41,7 @@ let readAppCheckToken:
  */
 function startAppCheck(firebaseApp: FirebaseApp): void {
   if (typeof window === "undefined" || appCheckInit) return;
+  appCheckStarted = true;
 
   const siteKey = clientEnv.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY;
 
@@ -130,6 +132,29 @@ function describeAppCheckError(error: unknown): string {
   return String(error);
 }
 
+/**
+ * Starts App Check if the client app exists and it has not started already.
+ *
+ * Called from the two places that actually need an attestation: the first API
+ * token request (`getAppCheckToken`) and Firestore, whose requests carry the
+ * token automatically once App Check is initialised. Safe to call repeatedly
+ * and from any page - `startAppCheck` is a no-op once it has run or failed.
+ */
+export function ensureAppCheckStarted(): void {
+  if (app) startAppCheck(app);
+}
+
+/**
+ * Whether App Check has been started (successfully or not).
+ *
+ * Exists so the start policy can be asserted: the failure path clears
+ * `appCheckInit`, which would make "did we start?" indistinguishable from
+ * "did we ever try?".
+ */
+export function isAppCheckStarted(): boolean {
+  return appCheckStarted;
+}
+
 /** The last App Check failure, or null when the last attempt succeeded. */
 export function getAppCheckFailureDetail(): string | null {
   return appCheckFailureDetail;
@@ -152,6 +177,11 @@ export function getAppCheckFailureDetail(): string | null {
 export async function getAppCheckToken(
   forceRefresh = false
 ): Promise<string | null> {
+  // First token request is what starts App Check. Doing it here rather than at
+  // app init keeps reCAPTCHA Enterprise (~360 KB, and a live call to Firebase)
+  // off every page that never talks to the API - the landing page, tracking,
+  // and login all render without it.
+  ensureAppCheckStarted();
   if (!appCheckInit) return null;
 
   await appCheckInit;
@@ -213,7 +243,6 @@ export function ensureFirebaseApp(): { app: FirebaseApp; auth: Auth } {
       });
     }
 
-    startAppCheck(app);
   }
 
   // Both are assigned together above; this narrows them for callers.
