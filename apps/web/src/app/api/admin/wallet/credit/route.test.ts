@@ -615,7 +615,10 @@ describe("POST /api/admin/wallet/credit", () => {
     );
   });
 
-  it("leaves the refund open while PayPal is still pending", async () => {
+  it("refuses a wallet credit while the PayPal share is still owed", async () => {
+    // This used to succeed, commit the wallet share and leave the refund open
+    // with the PayPal side still owed. `/refund/paypal` settles both in one
+    // transaction, so the partial credit is refused instead of half-settling.
     snapshots({
       request: {
         userId: "customer-1",
@@ -637,10 +640,60 @@ describe("POST /api/admin/wallet/credit", () => {
       })
     );
 
-    expect(response.status).toBe(200);
-    const update = mocks.txUpdate.mock.calls[0][1];
-    expect(update).not.toHaveProperty("refundRequest.status");
-    expect(update).not.toHaveProperty("status");
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "REFUND_HAS_PAYPAL_PORTION",
+    });
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not cap a refund at the manual credit limit", async () => {
+    // The rail bounds how much an admin may add by hand. A refund is owed and
+    // its amount is checked against the recorded wallet portion instead, so a
+    // refund above the rail must still settle — and a manual credit above it
+    // must still be refused.
+    vi.stubEnv("WALLET_CREDIT_MAX", "100");
+
+    try {
+      snapshots({
+        request: {
+          userId: "customer-1",
+          refundRequest: {
+            status: "requested",
+            walletAmount: 250,
+            paypalAmount: 0,
+          },
+        },
+      });
+
+      const refund = await POST(
+        request({
+          customerId: "customer-1",
+          amount: 250,
+          type: "refund",
+          requestId: "req-1",
+        })
+      );
+
+      expect(refund.status).toBe(200);
+      await expect(refund.json()).resolves.toMatchObject({
+        success: true,
+        creditAdded: 250,
+      });
+
+      const manual = await POST(
+        request({ customerId: "customer-1", amount: 250 })
+      );
+
+      expect(manual.status).toBe(400);
+      await expect(manual.json()).resolves.toMatchObject({
+        code: "CREDIT_LIMIT_EXCEEDED",
+        limit: 100,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("refuses a wallet credit when the refund has no wallet portion", async () => {

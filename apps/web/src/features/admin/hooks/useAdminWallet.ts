@@ -145,8 +145,11 @@ export function useAdminWallet(): AdminWalletState & AdminWalletActions {
              * bypassed every refund guard — no amount match against the
              * recorded wallet portion, no double-refund refusal, and the
              * refundRequest was left pending so the same refund could be
-             * processed twice. The route completes the refund state in the
-             * same transaction when these two fields are present.
+             * processed twice. These two fields are only offered for a refund
+             * that owes nothing through PayPal: the route completes such a
+             * refund in the same transaction, and refuses a wallet credit while
+             * a PayPal share is outstanding, because `/refund/paypal` settles
+             * both portions together.
              */
             ...(refundMode && refundRequestId
               ? { type: "refund" as const, requestId: refundRequestId }

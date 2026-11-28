@@ -154,6 +154,10 @@ export async function settleRefund(
      * The wallet share is settled here rather than by a separate call, which is
      * the whole point: a refund cannot be left with its PayPal side recorded
      * and the customer's wallet still owed.
+     *
+     * `WALLET_CREDIT_MAX` does not apply: it is a rail on what an admin may add
+     * by hand, while this amount is the one the refund already fixed. The
+     * admin credit route exempts refunds for the same reason.
      */
     let walletCredited = 0;
 

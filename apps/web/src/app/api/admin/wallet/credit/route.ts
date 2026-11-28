@@ -119,7 +119,15 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      */
     const creditMax = walletCreditMax();
 
-    if (creditAmount > creditMax) {
+    /*
+     * The rail bounds what an admin may add by hand. A refund is not a
+     * discretionary credit: the customer is owed an amount the refund already
+     * fixed, and the refund branch below checks it equals the recorded wallet
+     * portion, so capping it would only stop a legitimate refund until someone
+     * raised `WALLET_CREDIT_MAX`. `/refund/paypal` credits the same share and
+     * never applied the cap, so capping here made the two paths disagree.
+     */
+    if (!isRefund && creditAmount > creditMax) {
       return NextResponse.json(
         {
           success: false,
@@ -300,6 +308,19 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
         if (recordedWalletMinor !== requestedCreditMinor) {
           throw new Error("REFUND_AMOUNT_MISMATCH");
+        }
+
+        /*
+         * A refund that also returns money through PayPal is finished by
+         * `/refund/paypal`, which credits this share in the same transaction
+         * that records the PayPal refund. Crediting the wallet here would commit
+         * one portion and leave the request open — the half-settled state the
+         * single-transaction refund exists to prevent.
+         */
+        const portions = refundPortions(requestData?.refundRequest);
+
+        if (portions.paypalAmount > 0 && !portions.paypalDone) {
+          throw new Error("REFUND_HAS_PAYPAL_PORTION");
         }
       }
 
@@ -536,6 +557,18 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           {
             success: false,
             error: "This refund has no wallet portion to credit.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (error.message === "REFUND_HAS_PAYPAL_PORTION") {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "This refund also returns money through PayPal. Record the PayPal refund from the request, which credits the wallet share in the same transaction.",
+            code: "REFUND_HAS_PAYPAL_PORTION",
           },
           { status: 400 }
         );

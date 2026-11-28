@@ -39,26 +39,45 @@ function requestWith(
 }
 
 describe("RefundActionCard", () => {
-  it("splits an original_sources refund into its wallet and PayPal shares", () => {
+  it("does not offer a wallet-only step while the PayPal share is outstanding", () => {
     render(
       <RequestDetailsView request={requestWith({ preference: "original_sources" })} />
     );
 
     expect(screen.getByText("Original Payment Sources")).toBeInTheDocument();
 
-    // The wallet share and the PayPal share are both actionable, so the card
-    // no longer looks like there is nothing left to refund.
+    // Crediting the wallet share on its own used to leave the refund open with
+    // PayPal still owed. The PayPal step settles both, so there is no wallet
+    // button here — only the PayPal form and the explanation.
     expect(
-      screen.getByRole("button", {
-        name: "Process $10.00 Wallet Refund",
-      })
+      screen.queryByRole("button", { name: /Wallet Refund/ })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Settled with the PayPal refund below, in one transaction.")
     ).toBeInTheDocument();
+
+    // Both shares are still shown, so the card does not look empty.
     expect(screen.getByText("$30.00")).toBeInTheDocument();
     expect(screen.getByText("+$10.00")).toBeInTheDocument();
 
     expect(
       screen.getByRole("button", { name: "Complete Refund" })
     ).toBeDisabled();
+  });
+
+  it("offers the wallet step once the PayPal share is already recorded", () => {
+    render(
+      <RequestDetailsView
+        request={requestWith({
+          preference: "original_sources",
+          paypalRefundStatus: "completed",
+        })}
+      />
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Process $10.00 Wallet Refund" })
+    ).toBeInTheDocument();
   });
 
   it("renders only the remaining split after a partial refund", () => {
