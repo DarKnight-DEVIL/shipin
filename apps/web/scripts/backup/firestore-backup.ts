@@ -13,6 +13,10 @@
  * by name, documents keyed by id, and every non-JSON Firestore type tagged with
  * `__type` so it can be put back exactly.
  *
+ * A successful run also records a heartbeat under `system/cronHeartbeats`, the
+ * same document the cron routes write, so `/api/health` reports a skipped
+ * backup the way it reports a skipped sweep.
+ *
  * Usage (npm run backup:firestore):
  *   --keep-days 30   how many days of snapshots to retain (default 30)
  *   --dry-run        read and serialise, print the summary, upload nothing
@@ -21,6 +25,14 @@
 import { createGzip } from "node:zlib";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+
+import type { Firestore } from "firebase-admin/firestore";
+
+import {
+  CRON_HEARTBEAT_COLLECTION,
+  CRON_HEARTBEAT_DOC,
+  type CronJob,
+} from "../../src/lib/cronJobs.ts";
 
 export const BACKUP_PREFIX = "backups";
 export const DEFAULT_KEEP_DAYS = 30;
@@ -123,6 +135,33 @@ export function backupsToPrune(
 
     return stamp.slice(0, 10) < cutoff;
   });
+}
+
+/** The job key `/api/health` reads; typed so a rename breaks the build, not the probe. */
+const BACKUP_JOB: CronJob = "firestoreBackup";
+
+/**
+ * Record the nightly run for the freshness check.
+ *
+ * Takes the script's own Firestore handle: this runs outside Next, where
+ * `@/lib/cronHeartbeat` and its `server-only` marker cannot load. Never throws —
+ * the snapshot is already in R2, and a missing heartbeat must not fail the run
+ * that produced it.
+ */
+export async function recordBackupHeartbeat(
+  db: Firestore,
+  at: number = Date.now()
+): Promise<void> {
+  try {
+    await db
+      .collection(CRON_HEARTBEAT_COLLECTION)
+      .doc(CRON_HEARTBEAT_DOC)
+      .set({ [BACKUP_JOB]: at }, { merge: true });
+  } catch (error) {
+    console.warn(
+      `heartbeat not recorded: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }
 
 /* ------------------------------------------------------------------- main -- */
@@ -245,6 +284,10 @@ async function main(): Promise<void> {
   );
 
   console.log(`uploaded ${key}`);
+
+  // After the upload, never before: the heartbeat claims a restorable snapshot
+  // exists, so it must not be written by a run whose object did not land.
+  await recordBackupHeartbeat(db, stamp.getTime());
 
   // Retention. Best effort: a failed prune must not fail a backup that already
   // landed, because the object is the part that matters.

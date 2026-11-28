@@ -249,7 +249,9 @@ Firestore.
 
 The nightly snapshot runs on the **Spark** plan: `firestore-backup.yml` reads
 every collection through the Admin SDK and uploads one gzipped JSON snapshot a
-to the R2 bucket the app already uses, keeping 30 days.
+to the R2 bucket the app already uses, keeping 30 days. Each successful upload
+records `firestoreBackup` in `system/cronHeartbeats`, so `/api/health` notices a
+night the job did not run.
 
 ```bash
 # on demand, or after a deploy that changed the schema
@@ -266,6 +268,15 @@ The snapshot is plain JSON with `__type` tags for Timestamp, DocumentReference,
 GeoPoint and Bytes, so it can be restored field-for-field rather than
 approximately. Verified on 2026-11-28: 16 collections, 121 documents, 15 KB
 gzipped, downloaded and decompressed back from R2.
+
+**Prove the restore, not just the upload.** The drill rebuilds a snapshot into
+the Firestore emulator and refuses to run without one:
+
+```bash
+npx firebase-tools emulators:exec --only firestore --project shipin-e2e \n  "node --experimental-strip-types scripts/backup/firestore-restore.ts \n     --from backups/2026-11-28T17-18-36Z.json.gz"
+
+# restored 121/121 document(s) into 127.0.0.1:8080, 0 failure(s)
+```
 
 **On Blaze** the native export is better and can be adopted without touching the
 workflow's schedule:
@@ -428,8 +439,9 @@ A job missing from a live heartbeat document counts as stale — it has not run
 since heartbeats began. Before any job has reported (a fresh deployment), the
 missing fields are reported as `neverRun` without degrading the probe, so a new
 environment does not page before its first tick. The Firestore backup is a
-script rather than a route and does not report yet; its workflow still alerts on
-failure.
+script rather than a route, but it writes the same heartbeat after its snapshot
+has landed in R2, so a skipped nightly run is reported like a skipped sweep
+while a run whose upload failed stays stale instead of claiming a backup.
 
 ### Scheduled jobs
 
@@ -438,6 +450,7 @@ failure.
 | Quote expiry (`expire-quotes-cron.yml` → `POST /api/admin/requests/quotes/expire`) | hourly, GitHub Actions | the run goes red; it posts to the optional `ALERT_WEBHOOK_URL` secret and writes a job summary |
 | Notification outbox (`notification-outbox-cron.yml` → `POST /api/admin/notifications/outbox/drain`) | hourly, GitHub Actions | 503 `OUTBOX_DRAIN_INCOMPLETE` when an entry could not be delivered; the row stays queued for the next run, so the red run marks a backlog rather than lost mail. Posts to `ALERT_WEBHOOK_URL` and writes a job summary |
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
+| Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 
 GitHub schedules are best-effort: a run can be delayed or skipped under load, so
 `expired: 0` from one run is not proof the sweep is broken — check the run

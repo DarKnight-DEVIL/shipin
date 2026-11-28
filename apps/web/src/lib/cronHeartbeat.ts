@@ -3,6 +3,13 @@ import "server-only";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { childLogger } from "@/lib/logger";
 
+import {
+  CRON_HEARTBEAT_COLLECTION,
+  CRON_HEARTBEAT_DOC,
+  CRON_JOBS,
+  type CronJob,
+} from "./cronJobs";
+
 /**
  * Freshness heartbeats for the scheduled jobs.
  *
@@ -18,31 +25,18 @@ import { childLogger } from "@/lib/logger";
  *
  * One document, one field per job: a single read on the health path, no
  * unbounded collection scan, and no new collection to write rules for (`system`
- * is already admin-SDK-only).
+ * is already admin-SDK-only). The job table itself lives in `./cronJobs`, which
+ * the backup script can import without the `server-only` marker.
  */
 
-export const CRON_HEARTBEAT_COLLECTION = "system";
-export const CRON_HEARTBEAT_DOC = "cronHeartbeats";
+export {
+  CRON_HEARTBEAT_COLLECTION,
+  CRON_HEARTBEAT_DOC,
+  CRON_JOBS,
+  type CronJob,
+};
 
 const MINUTE = 60 * 1000;
-
-/**
- * How often each job should run, and how late is late.
- *
- * `staleAfterMs` is three missed hourly ticks for the hourly jobs, so one
- * delayed run is not an incident, and 30 hours for the daily ones, so a normal
- * drift in GitHub's scheduler does not flap the probe.
- */
-export const CRON_JOBS = {
-  quoteExpiry: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  paypalSweep: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  notificationOutbox: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  paymentReconcile: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
-  walletInvariants: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
-  retentionPurge: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
-} as const;
-
-export type CronJob = keyof typeof CRON_JOBS;
 
 export interface CronFreshness {
   job: CronJob;
