@@ -406,6 +406,29 @@ describe("settleMainPayment", () => {
     });
   });
 
+  it("reports a request that no longer exists as a not-found refusal", async () => {
+    /*
+     * A retry cannot recreate the request, so this is a refusal rather than an
+     * exception: the webhook acknowledges it instead of redelivering for days,
+     * and the browser capture answers 404. Reporting it from inside the
+     * transaction is also why the webhook no longer reads the request itself.
+     */
+    mocks.txGet
+      .mockResolvedValueOnce(walletSnap(100))
+      .mockResolvedValueOnce(orderSnap(paymentOrder))
+      .mockResolvedValueOnce({ exists: false, data: () => undefined })
+      .mockResolvedValueOnce({ exists: false, data: () => undefined });
+
+    await expect(settleMainPayment(input())).resolves.toEqual({
+      ok: false,
+      status: 404,
+      error: "Request for this payment could not be found.",
+      code: "REQUEST_NOT_FOUND",
+    });
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
   it("throws when the wallet no longer covers its share", async () => {
     mocks.txGet
       .mockResolvedValueOnce(walletSnap(5))

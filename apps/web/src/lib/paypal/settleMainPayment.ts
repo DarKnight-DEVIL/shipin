@@ -196,7 +196,20 @@ export async function settleMainPayment({
     }
 
     if (!requestSnapshot.exists) {
-      throw new Error("Request for this payment could not be found.");
+      /*
+       * The document this payment is for is gone. It is a refusal, not an
+       * exception: a retry cannot recreate the request, so an asynchronous
+       * caller acknowledges instead of redelivering, and a synchronous one
+       * answers 404. Throwing here made the webhook read the request a second
+       * time only to decide the same thing before it called this.
+       */
+      refusal = {
+        ok: false,
+        status: 404,
+        error: "Request for this payment could not be found.",
+        code: "REQUEST_NOT_FOUND",
+      };
+      return;
     }
 
     const requestData = requestSnapshot.data() ?? {};

@@ -496,22 +496,6 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
     return;
   }
 
-  /*
-   * The request is read here only to acknowledge the one case the shared
-   * settlement cannot: a capture whose request no longer exists. A retry cannot
-   * bring the document back, so the event is answered and reconciliation reports
-   * the completed order, instead of PayPal redelivering for three days.
-   */
-  const requestSnapshot = await requestRef.get();
-
-  if (!requestSnapshot.exists) {
-    webhookLogger.warn("Request not found for a captured payment", {
-      orderId,
-      requestId,
-    });
-    return;
-  }
-
   const walletApplied = roundMoney(toNumber(paymentOrder.walletApplied));
 
   const settlement = await settleMainPayment({
@@ -538,7 +522,20 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
 
   if (!settlement.ok) {
     /*
-     * A refusal is drift a human has to see. Throwing keeps the event
+     * A capture whose request document is gone is acknowledged, not retried:
+     * the settlement reports it as a 404 refusal because no retry can bring the
+     * document back, and reconciliation reports the capture instead.
+     */
+    if (settlement.code === "REQUEST_NOT_FOUND") {
+      webhookLogger.warn("Request not found for a captured payment", {
+        orderId,
+        requestId,
+      });
+      return;
+    }
+
+    /*
+     * Any other refusal is drift a human has to see. Throwing keeps the event
      * unprocessed so the retry above can process it, and returns 500 so PayPal
      * redelivers instead of the drift being marked handled.
      */
