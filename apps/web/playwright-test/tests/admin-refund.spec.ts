@@ -74,7 +74,13 @@ type RefundBody = {
   error?: string;
   status?: string;
   alreadyCompleted?: boolean;
-  refund?: { amount?: number; transactionId?: string; status?: string };
+  refund?: {
+    amount?: number;
+    transactionId?: string;
+    status?: string;
+    // Present when the same settlement also returned the wallet share.
+    walletCredited?: number;
+  };
   refundRequest?: {
     status?: string;
     amount?: number;
