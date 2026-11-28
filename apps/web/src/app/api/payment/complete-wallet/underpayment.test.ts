@@ -72,6 +72,7 @@ vi.mock("@/lib/auth", () => ({ requireAuthWithProfile: h.requireAuth }));
 vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: h.readKey,
   claimIdempotentRequest: h.claim,
+  releaseIdempotentClaim: vi.fn(),
   rememberIdempotentResponse: h.remember,
 }));
 vi.mock("@/lib/firebaseAdmin", () => ({ adminDb: h.adminDb }));

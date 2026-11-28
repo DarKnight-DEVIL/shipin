@@ -20,6 +20,7 @@ vi.mock("@/utils/errors", () => ({
 const idem = vi.hoisted(() => ({
   readKey: vi.fn(),
   claim: vi.fn(),
+  release: vi.fn(),
   remember: vi.fn(),
 }));
 
@@ -28,6 +29,7 @@ const idem = vi.hoisted(() => ({
 vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: idem.readKey,
   claimIdempotentRequest: idem.claim,
+  releaseIdempotentClaim: idem.release,
   rememberIdempotentResponse: idem.remember,
 }));
 
@@ -63,6 +65,7 @@ describe("POST /api/payment/complete-wallet", () => {
     vi.clearAllMocks();
     idem.readKey.mockReturnValue(null);
     idem.claim.mockResolvedValue({ kind: "claimed" });
+    idem.release.mockResolvedValue(undefined);
     idem.remember.mockResolvedValue(undefined);
   });
 
@@ -207,6 +210,56 @@ describe("POST /api/payment/complete-wallet", () => {
     expect(res.headers.get("Retry-After")).toBe("1");
     expect(mockProcess).not.toHaveBeenCalled();
     expect(idem.remember).not.toHaveBeenCalled();
+    // The loser never held the claim, so it must not release the winner's.
+    expect(idem.release).not.toHaveBeenCalled();
+  });
+
+  it("releases the claim on failure so a retry is told the real reason", async () => {
+    // The lease outlives a fast rejection: without the release, a customer who
+    // is told INSUFFICIENT_BALANCE and immediately retries gets a 409 for an
+    // attempt that already ended. `held` stands in for the shared store so the
+    // second call's claim result is a consequence of the release, not a mock
+    // that always says yes.
+    mockRequireAuth.mockResolvedValue(AUTH as never);
+    idem.readKey.mockReturnValue("key-fail");
+
+    let held = false;
+    let issued = 0;
+    idem.claim.mockImplementation(async () => {
+      if (held) return { kind: "in_progress" };
+      held = true;
+      return { kind: "claimed", token: `claim-${++issued}` };
+    });
+    idem.release.mockImplementation(async () => {
+      held = false;
+    });
+    mockProcess.mockRejectedValue(new Error("INSUFFICIENT_BALANCE"));
+
+    const first = (await POST(
+      makeRequest({ requestId: "r1" })
+    )) as Response;
+
+    expect(first.status).toBe(400);
+    await expect(first.json()).resolves.toMatchObject({
+      code: "INSUFFICIENT_BALANCE",
+    });
+    expect(idem.release).toHaveBeenCalledWith({
+      uid: "user-1",
+      scope: "wallet.complete",
+      key: "key-fail",
+      token: "claim-1",
+    });
+
+    const retry = (await POST(
+      makeRequest({ requestId: "r1" })
+    )) as Response;
+
+    // Reaching the service at all is the point: a 409 here would be the bug.
+    expect(retry.status).toBe(400);
+    await expect(retry.json()).resolves.toMatchObject({
+      code: "INSUFFICIENT_BALANCE",
+    });
+    expect(mockProcess).toHaveBeenCalledTimes(2);
   });
 
   it("records the result so the next retry can replay it", async () => {

@@ -151,7 +151,19 @@ const CLAIM_TTL_SECONDS = 60;
 
 export type IdempotencyClaim =
   | { kind: "replay"; response: IdempotentResponse }
-  | { kind: "claimed" }
+  | {
+      kind: "claimed";
+      /**
+       * The value this attempt wrote to the lock key. Hand it back to
+       * `releaseIdempotentClaim` if the attempt fails: the release compares it,
+       * so an attempt whose lease already expired cannot delete the claim of
+       * the attempt that took over.
+       *
+       * Absent when there is no shared store (fail-open): there is no claim to
+       * release in that case.
+       */
+      token?: string;
+    }
   | { kind: "in_progress" };
 
 /**
@@ -182,13 +194,14 @@ export async function claimIdempotentRequest({
   if (!redis) return { kind: "claimed" };
 
   try {
+    const token = crypto.randomUUID();
     const acquired = await redis.set(
       `${redisKey(uid, scope, key)}:claim`,
-      "1",
+      token,
       { nx: true, ex: CLAIM_TTL_SECONDS }
     );
 
-    if (acquired) return { kind: "claimed" };
+    if (acquired) return { kind: "claimed", token };
 
     const raced = await readIdempotentResponse({ uid, scope, key });
     if (raced) return { kind: "replay", response: raced };
@@ -197,6 +210,47 @@ export async function claimIdempotentRequest({
   } catch (error) {
     console.error("[idempotency] Could not claim the shared key:", error);
     return { kind: "claimed" };
+  }
+}
+
+/**
+ * Give a claim back after the attempt it guarded failed.
+ *
+ * The claim exists to stop concurrent duplicates, not to punish a retry: once
+ * the attempt is over, a client retrying within the 60s lease must be answered
+ * with that attempt's real outcome instead of `in_progress`. Without this, a
+ * failed payment turned every immediate retry into a 409 for work nobody was
+ * doing any more.
+ *
+ * Compare-and-delete, not DEL: a slow attempt that has already lost its lease
+ * to a takeover must not release the new owner's claim. Never throws — a
+ * failed release leaves the claim to expire, which is the old behaviour and
+ * cannot fail the response the caller already earned.
+ */
+export async function releaseIdempotentClaim({
+  uid,
+  scope,
+  key,
+  token,
+}: {
+  uid: string;
+  scope: string;
+  key: string;
+  token?: string;
+}): Promise<void> {
+  if (!token) return;
+
+  const redis = getRedis();
+  if (!redis) return;
+
+  try {
+    await redis.eval(
+      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+      [`${redisKey(uid, scope, key)}:claim`],
+      [token]
+    );
+  } catch (error) {
+    console.error("[idempotency] Could not release the claim:", error);
   }
 }
 

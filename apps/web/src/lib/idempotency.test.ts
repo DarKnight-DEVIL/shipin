@@ -12,12 +12,14 @@ const mocks = vi.hoisted(() => ({
   env: { url: "", token: "" },
   redisGet: vi.fn(),
   redisSet: vi.fn(),
+  redisEval: vi.fn(),
 }));
 
 vi.mock("@upstash/redis", () => ({
   Redis: class {
     get = mocks.redisGet;
     set = mocks.redisSet;
+    eval = mocks.redisEval;
   },
 }));
 
@@ -50,6 +52,7 @@ beforeEach(() => {
   mocks.env.token = "";
   mocks.redisGet.mockReset();
   mocks.redisSet.mockReset().mockResolvedValue("OK");
+  mocks.redisEval.mockReset().mockResolvedValue(1);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -188,12 +191,14 @@ describe("claimIdempotentRequest", () => {
   it("claims the key with SET NX before the write", async () => {
     const { claimIdempotentRequest } = await importWithRedis();
 
-    await expect(claimIdempotentRequest(scope)).resolves.toEqual({
-      kind: "claimed",
-    });
+    const result = await claimIdempotentRequest(scope);
+
+    // The token is what a failed attempt hands back to release only its own
+    // claim, so it has to be the value actually written to the lock key.
+    expect(result).toEqual({ kind: "claimed", token: expect.any(String) });
     expect(mocks.redisSet).toHaveBeenCalledWith(
       expect.stringContaining(":claim"),
-      "1",
+      (result as { token?: string }).token,
       { nx: true, ex: 60 }
     );
   });
@@ -251,11 +256,53 @@ describe("claimIdempotentRequest", () => {
   });
 
   it("claims without a store so the write is not blocked", async () => {
+    // The module memoises its client, so a plain import here would reuse the
+    // Redis-configured instance a previous test built. Reset first, otherwise
+    // this asserts the fail-open branch without ever reaching it.
+    vi.resetModules();
     const { claimIdempotentRequest } = await import("./idempotency");
 
     await expect(claimIdempotentRequest(scope)).resolves.toEqual({
       kind: "claimed",
     });
+  });
+});
+
+describe("releaseIdempotentClaim", () => {
+  const scope = { uid: "user-1", scope: "wallet.complete", key: "key-1" };
+
+  it("compare-and-deletes this attempt's claim", async () => {
+    const { releaseIdempotentClaim } = await importWithRedis();
+
+    await releaseIdempotentClaim({ ...scope, token: "claim-token" });
+
+    expect(mocks.redisEval).toHaveBeenCalledTimes(1);
+    expect(mocks.redisEval).toHaveBeenCalledWith(
+      expect.stringContaining("redis.call('get'"),
+      [expect.stringContaining(":claim")],
+      ["claim-token"]
+    );
+  });
+
+  it("does nothing when the attempt never took a claim", async () => {
+    // Fail-open claims carry no token: there is nothing to give back, and a
+    // blind DEL would remove whatever a later attempt wrote.
+    const { releaseIdempotentClaim } = await importWithRedis();
+
+    await releaseIdempotentClaim(scope);
+
+    expect(mocks.redisEval).not.toHaveBeenCalled();
+  });
+
+  it("does not throw when the store is unreachable", async () => {
+    mocks.redisEval.mockRejectedValue(new Error("redis down"));
+
+    const { releaseIdempotentClaim } = await importWithRedis();
+
+    await expect(
+      releaseIdempotentClaim({ ...scope, token: "claim-token" })
+    ).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalled();
   });
 });
 

@@ -4,6 +4,7 @@ import { requireAuthWithProfile } from "@/lib/auth";
 import {
   claimIdempotentRequest,
   readIdempotencyKey,
+  releaseIdempotentClaim,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
 import { validateBody, completeWalletBodySchema } from "@/lib/validation";
@@ -79,6 +80,9 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     key: idempotencyKey ?? "",
   };
 
+  // Held so the failure path can give the claim back; see the catch below.
+  let claimToken: string | undefined;
+
   if (idempotencyKey) {
     const claim = await claimIdempotentRequest(replayScope);
 
@@ -98,6 +102,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
         { status: 409, headers: { "Retry-After": "1" } }
       );
     }
+
+    claimToken = claim.token;
   }
 
   // --- 3. Delegate to the wallet service ---
@@ -115,6 +121,16 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
     return NextResponse.json(body);
   } catch (error) {
+    /*
+     * The attempt is over, so give the claim back. Otherwise a retry inside the
+     * 60s lease is answered 409 for work nobody is doing, and the customer
+     * waits a minute to be told the real reason (an insufficient balance, a
+     * missing quote) — or, worse, retries a payment that already failed.
+     */
+    if (claimToken) {
+      await releaseIdempotentClaim({ ...replayScope, token: claimToken });
+    }
+
     const known = walletPaymentErrorResponse(error);
     if (known) {
       return NextResponse.json(
