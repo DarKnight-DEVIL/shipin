@@ -20,8 +20,29 @@ numbers come from the twice-weekly Lighthouse run.
 | 11 | Turn on caching | Pages: `s-maxage=31536000` on prerendered documents. Assets: `public, max-age=31536000, immutable` on every `/_next/static/*`. Personalised responses: `no-store` | ✅ |
 | 12 | Managed cloud host | Vercel | ✅ |
 | 13 | DB cleanup and indexes | Composite indexes declared and CI-enforced (`check:firestore-indexes`); every list read bounded (33 declarations); retention purge and TTL crons delete what should not accumulate. No post revisions or comments exist to clean | ✅ |
-| 14 | Page weight under 1–1.5 MB | **1,099 KB across 23 responses**, measured by fetching the landing page and every asset it references | ✅ (73% of the ceiling) |
+| 14 | Page weight under 1–1.5 MB | **861 KiB** on the deployed site (Lighthouse, after the App Check change below); 1,099 KB measured locally by fetching every referenced asset | ✅ (56% of the ceiling) |
 | 15 | Check speed twice a week | `perf-budget.yml` runs Lighthouse twice weekly against the deployed site (`.lighthouserc.json` holds the thresholds) | ✅ |
+
+## Deployed result (Lighthouse, 2 runs each)
+
+| | Before | After |
+|---|---|---|
+| Performance | 68 / 95 | **96 / 99** |
+| Best practices | 74 | **100** |
+| Accessibility / SEO | 100 / 100 | 100 / 100 |
+| Largest contentful paint | 1.0 s | **0.7–0.8 s** |
+| Total blocking time | 140–630 ms | **60–140 ms** |
+| Cumulative layout shift | 0 | 0 |
+| Page weight | 1,284–1,318 KiB | **861 KiB** |
+| reCAPTCHA requests | 360 KiB, 48% unused | **0** |
+
+The change: App Check used to start inside `ensureFirebaseApp()`, which the root
+layout's auth handler calls on every page. That pulled reCAPTCHA Enterprise onto
+the marketing pages, where nothing talks to the API. App Check now starts on the
+first thing that needs an attestation - an API token request or the Firestore
+client. The remaining best-practices gap is `valid-source-maps`, left open on
+purpose: there is no error-reporting service to upload maps to privately, and
+serving them publicly publishes the source.
 
 ## The measured landing page
 
