@@ -25,6 +25,7 @@ import {
   MAX_STORED_EVENTS,
   TRACKING_CACHE_TTL_MS,
   TRACKING_LOOKUP_CACHE_TTL_MS,
+  TRACKING_LOOKUP_TTL_JITTER,
   clearTrackingLookupCacheForTests,
   type PublicTrackingEvent,
 } from "./trackingSync";
@@ -666,7 +667,13 @@ describe("tracking lookup cache", () => {
     // into the projection, so the test advances Date.now.
     const clock = vi
       .spyOn(Date, "now")
-      .mockReturnValue(Date.now() + TRACKING_LOOKUP_CACHE_TTL_MS + 1);
+      // Past the longest possible TTL: an entry may live up to +20% with
+      // jitter, so advancing exactly the TTL is no longer an expiry.
+      .mockReturnValue(
+        Date.now() +
+          TRACKING_LOOKUP_CACHE_TTL_MS * (1 + TRACKING_LOOKUP_TTL_JITTER) +
+          1
+      );
 
     try {
       await resolveTracking("SHP-2026-000001", { provider: p, now });

@@ -13,6 +13,7 @@
     "migrate:all": "node --env-file-if-exists=.env.local scripts/migrations/migration-runner.ts all",
     "migrate:dry-run": "node scripts/migrations/dry-run-all.ts",
     "backup:firestore": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/backup/firestore-backup.ts",
+    "restore:firestore": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/backup/firestore-restore.ts",
     "prestart": "node scripts/prepare-standalone.mjs",
     "start": "node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && node --env-file-if-exists=.env --env-file-if-exists=.env.local .next/standalone/apps/web/server.js",
     "lint": "eslint",

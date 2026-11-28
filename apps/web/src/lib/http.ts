@@ -9,6 +9,86 @@
 import { HTTP_TIMEOUT_MS } from "@/config/constants";
 
 /**
+ * Hosts that are never a legitimate outbound destination.
+ *
+ * Every URL this module fetches comes from configuration (PayPal, WhatsApp,
+ * the carrier feed, the breach-notification endpoint), so today none of them
+ * can be attacker-chosen. This guard exists for the day one of them becomes
+ * user-influenced - a carrier URL from a settings screen, a webhook supplied by
+ * a merchant - because the failure it prevents is not a wrong answer, it is a
+ * request from inside the deployment to the cloud metadata service.
+ */
+const BLOCKED_HOSTNAMES = new Set([
+  "localhost",
+  "localhost.localdomain",
+  "metadata.google.internal",
+  "metadata",
+]);
+
+/** Link-local / loopback / private / CGNAT ranges, as literal prefixes. */
+const BLOCKED_IPV4 = [
+  /^127\./,
+  /^10\./,
+  /^192\.168\./,
+  /^169\.254\./, // link-local, includes 169.254.169.254 (instance metadata)
+  /^172\.(1[6-9]|2\d|3[01])\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // 100.64.0.0/10 CGNAT
+  /^0\./,
+];
+
+/**
+ * Refuse an outbound URL that could reach the deployment itself.
+ *
+ * Throws rather than returning a flag: a caller that forgets to check a
+ * boolean would send the request anyway, and this guard is only useful if the
+ * request cannot happen.
+ */
+export function assertOutboundUrl(url: string): URL {
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`Outbound request has an invalid URL: ${url.slice(0, 80)}`);
+  }
+
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const isLoopbackLiteral =
+    hostname === "::1" || hostname === "0:0:0:0:0:0:0:1";
+
+  /*
+   * A developer pointing the carrier feed at a local stub is the one case where
+   * a loopback URL is legitimate. It is allowed only outside production: in a
+   * deployment, loopback means the metadata service and nothing else.
+   */
+  const isLocalDev =
+    process.env.NODE_ENV !== "production" &&
+    (hostname === "localhost" || hostname === "127.0.0.1");
+
+  if (isLocalDev) return parsed;
+
+  if (BLOCKED_HOSTNAMES.has(hostname) || isLoopbackLiteral) {
+    throw new Error(`Outbound request refused: ${hostname} is not routed`);
+  }
+
+  if (BLOCKED_IPV4.some((pattern) => pattern.test(hostname))) {
+    throw new Error(
+      `Outbound request refused: ${hostname} is a private or link-local address`
+    );
+  }
+
+  // Plain HTTP is refused everywhere except a local development server, which
+  // is how the carrier stub and local PayPal mocks are addressed.
+  if (parsed.protocol !== "https:") {
+    throw new Error(
+      `Outbound request refused: ${parsed.protocol} is not allowed (https only)`
+    );
+  }
+
+  return parsed;
+}
+
+/**
  * Fetch a URL with an abort timeout.
  *
  * @param url       - Destination URL.
@@ -20,6 +100,8 @@ export function fetchWithTimeout(
   options: RequestInit = {},
   timeoutMs: number = HTTP_TIMEOUT_MS
 ): Promise<Response> {
+  assertOutboundUrl(url);
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...options, signal: controller.signal }).finally(() =>

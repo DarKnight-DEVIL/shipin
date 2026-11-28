@@ -267,8 +267,26 @@ const MAX_TRACKING_LOOKUP_ENTRIES = 500;
 
 const trackingLookupCache = new Map<
   string,
-  { at: number; value: FoundRequest }
+  { at: number; expiresAt: number; value: FoundRequest }
 >();
+
+/**
+ * How far an entry's expiry may drift, as a fraction of the TTL.
+ *
+ * Entries written in one burst - the minutes after a deploy, when the first
+ * visitors all touch the same popular shipments - would otherwise all expire in
+ * the same second and turn into one query wave against Firestore. +/-20% is
+ * enough to spread them out and invisible to a reader, whose staleness budget
+ * was already "about twenty seconds".
+ */
+export const TRACKING_LOOKUP_TTL_JITTER = 0.2;
+
+function lookupExpiry(now: number): number {
+  // Math.random is fine here: this is load spreading, not a secret.
+  const drift = 1 + (Math.random() * 2 - 1) * TRACKING_LOOKUP_TTL_JITTER;
+
+  return now + Math.round(TRACKING_LOOKUP_CACHE_TTL_MS * drift);
+}
 
 /** Test hook: the cache is process-wide, so a test clears it between cases. */
 export function clearTrackingLookupCacheForTests(): void {
@@ -281,7 +299,7 @@ async function findRequestCached(
   const now = Date.now();
   const hit = trackingLookupCache.get(trackingId);
 
-  if (hit && now - hit.at < TRACKING_LOOKUP_CACHE_TTL_MS) {
+  if (hit && now < hit.expiresAt) {
     // Re-insert so the oldest key is the least recently used one.
     trackingLookupCache.delete(trackingId);
     trackingLookupCache.set(trackingId, hit);
@@ -305,7 +323,11 @@ async function findRequestCached(
     if (oldest !== undefined) trackingLookupCache.delete(oldest);
   }
 
-  trackingLookupCache.set(trackingId, { at: now, value });
+  trackingLookupCache.set(trackingId, {
+    at: now,
+    expiresAt: lookupExpiry(now),
+    value,
+  });
 
   return value;
 }

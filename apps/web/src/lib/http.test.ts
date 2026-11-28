@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fetchWithTimeout } from "./http";
+import { assertOutboundUrl, fetchWithTimeout } from "./http";
 
 describe("fetchWithTimeout", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -73,5 +73,68 @@ describe("fetchWithTimeout", () => {
     const result = await fetchWithTimeout("https://example.com", {}, 10_000);
     expect(result).toBe("fast");
     expect(clearSpy).toHaveBeenCalled();
+  });
+});
+
+describe("assertOutboundUrl", () => {
+  it("allows the provider hosts this app actually calls", () => {
+    for (const url of [
+      "https://api-m.paypal.com/v1/oauth2/token",
+      "https://api-m.sandbox.paypal.com/v2/checkout/orders",
+      "https://graph.facebook.com/v21.0/messages",
+      "https://tracking.example.com/api/status",
+    ]) {
+      expect(() => assertOutboundUrl(url)).not.toThrow();
+    }
+  });
+
+  it("refuses the instance-metadata address", () => {
+    // The one SSRF target that turns "fetch this URL" into leaked credentials.
+    expect(() => assertOutboundUrl("http://169.254.169.254/latest/meta-data/")).toThrow(
+      /private or link-local/
+    );
+  });
+
+  it("refuses loopback and private ranges in a deployment", () => {
+    // Outside production a loopback URL is a local stub; in a deployment it is
+    // the metadata service, so the range check has to run with production set.
+    vi.stubEnv("NODE_ENV", "production");
+
+    try {
+      for (const url of [
+      "http://127.0.0.1:8080/admin",
+      "http://10.0.0.5/internal",
+      "http://192.168.1.1/",
+      "http://172.16.0.1/",
+      "http://100.64.0.1/",
+      "http://localhost:3000/",
+      "http://[::1]:3000/",
+    ]) {
+        expect(() => assertOutboundUrl(url), url).toThrow(/refused/);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuses plain HTTP to a public host", () => {
+    expect(() => assertOutboundUrl("http://api-m.paypal.com/x")).toThrow(
+      /https only/
+    );
+  });
+
+  it("refuses a URL that is not a URL", () => {
+    expect(() => assertOutboundUrl("not-a-url")).toThrow(/invalid URL/);
+  });
+
+  it("still allows a local HTTP stub outside production", () => {
+    // The carrier stub and local PayPal mocks are addressed over http.
+    vi.stubEnv("NODE_ENV", "development");
+
+    try {
+      expect(() => assertOutboundUrl("http://localhost:4010/track")).not.toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
