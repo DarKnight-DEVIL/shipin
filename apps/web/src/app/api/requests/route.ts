@@ -8,6 +8,7 @@ import { enforceAgeGate } from "@/lib/compliance/ageOps";
 import {
   claimIdempotentRequest,
   readIdempotencyKey,
+  releaseIdempotentClaim,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
 import { withErrorHandler } from "@/utils/errors";
@@ -119,6 +120,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   // Claim only once the body and address are known good: a rejected submit
   // must not hold the key, and a concurrent duplicate must not reach `add`.
+  let claimToken: string | undefined;
+
   if (idempotencyKey) {
     const claim = await claimIdempotentRequest(replayScope);
     if (claim.kind === "replay") {
@@ -137,28 +140,46 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         { status: 409, headers: { ...NO_STORE, "Retry-After": "1" } }
       );
     }
+
+    claimToken = claim.token;
   }
 
-  const docRef = await adminDb.collection("requests").add({
-    userId: auth.profile.uid,
-    email:
-      typeof auth.token.email === "string" && auth.token.email
-        ? auth.token.email
-        : typeof profile.email === "string"
-          ? profile.email
-          : "",
-    customerName:
-      typeof profile.displayName === "string" ? profile.displayName : "",
-    items,
-    shippingAddress: address,
-    notes: notes ?? "",
-    serviceSelections,
-    status: "submitted",
-    statusHistory: { submitted: FieldValue.serverTimestamp() },
-    schemaVersion: 1,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+  /*
+   * Give the claim back if the write fails. Holding it for the full 60s would
+   * answer "in progress" to the retry the client makes after a 500, for work
+   * that never happened. Only the create is wrapped: a failure after it (there
+   * is none today) must keep the claim, because the request already exists.
+   */
+  let docRef: { id: string };
+
+  try {
+    docRef = await adminDb.collection("requests").add({
+      userId: auth.profile.uid,
+      email:
+        typeof auth.token.email === "string" && auth.token.email
+          ? auth.token.email
+          : typeof profile.email === "string"
+            ? profile.email
+            : "",
+      customerName:
+        typeof profile.displayName === "string" ? profile.displayName : "",
+      items,
+      shippingAddress: address,
+      notes: notes ?? "",
+      serviceSelections,
+      status: "submitted",
+      statusHistory: { submitted: FieldValue.serverTimestamp() },
+      schemaVersion: 1,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  } catch (error) {
+    if (claimToken) {
+      await releaseIdempotentClaim({ ...replayScope, token: claimToken });
+    }
+
+    throw error;
+  }
 
   const body = { success: true, requestId: docRef.id };
 

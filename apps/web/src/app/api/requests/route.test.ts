@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   profileGet: vi.fn(),
   add: vi.fn(),
   claimIdempotentRequest: vi.fn(),
+  releaseIdempotentClaim: vi.fn(),
   rememberIdempotentResponse: vi.fn(),
 }));
 
@@ -14,6 +15,7 @@ vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: (request: Request) =>
     request.headers.get("idempotency-key"),
   claimIdempotentRequest: mocks.claimIdempotentRequest,
+  releaseIdempotentClaim: mocks.releaseIdempotentClaim,
   rememberIdempotentResponse: mocks.rememberIdempotentResponse,
 }));
 
@@ -98,6 +100,7 @@ beforeEach(() => {
   mocks.claimIdempotentRequest
     .mockReset()
     .mockResolvedValue({ kind: "claimed" });
+  mocks.releaseIdempotentClaim.mockReset().mockResolvedValue(undefined);
   mocks.rememberIdempotentResponse.mockReset().mockResolvedValue(undefined);
   users({
     displayName: "Test User",
@@ -175,6 +178,47 @@ describe("POST /api/requests", () => {
       code: "IDEMPOTENCY_IN_PROGRESS",
     });
     expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it("releases the claim when the write fails, so the retry is not refused", async () => {
+    // A 500 leaves nothing created. Without the release the client's retry is
+    // answered 409 "already being placed" for an attempt that already ended.
+    let held = false;
+    let issued = 0;
+    mocks.claimIdempotentRequest.mockImplementation(async () => {
+      if (held) return { kind: "in_progress" };
+      held = true;
+      return { kind: "claimed", token: `claim-${++issued}` };
+    });
+    mocks.releaseIdempotentClaim.mockImplementation(async () => {
+      held = false;
+    });
+    mocks.add.mockRejectedValue(new Error("firestore unavailable"));
+
+    const failed = await POST(
+      post(undefined, { "idempotency-key": "intent-key-fail" })
+    );
+
+    expect(failed.status).toBe(500);
+    expect(mocks.releaseIdempotentClaim).toHaveBeenCalledWith({
+      uid: "user-1",
+      scope: "request.create",
+      key: "intent-key-fail",
+      token: "claim-1",
+    });
+
+    mocks.add.mockResolvedValue({ id: "req-after-retry" });
+
+    const retry = await POST(
+      post(undefined, { "idempotency-key": "intent-key-fail" })
+    );
+
+    // Reaching the write at all is the point; a 409 here would be the bug.
+    expect(retry.status).toBe(201);
+    await expect(retry.json()).resolves.toEqual({
+      success: true,
+      requestId: "req-after-retry",
+    });
   });
 
   it("remembers the created request under the caller's key", async () => {

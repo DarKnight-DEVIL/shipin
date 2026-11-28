@@ -7,6 +7,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import {
   claimIdempotentRequest,
   readIdempotencyKey,
+  releaseIdempotentClaim,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
 import { ValidationError, withErrorHandler } from "@/utils/errors";
@@ -69,6 +70,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   // Claim after validation: a rejected body should not hold the key for a
   // minute, and two concurrent duplicates must not both reach the write.
+  let claimToken: string | undefined;
+
   if (idempotencyKey) {
     const claim = await claimIdempotentRequest(replayScope);
     if (claim.kind === "replay") {
@@ -87,6 +90,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         { status: 409, headers: { "Cache-Control": "no-store", "Retry-After": "1" } }
       );
     }
+
+    claimToken = claim.token;
   }
 
   const addressesRef = adminDb
@@ -94,11 +99,28 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     .doc(auth.profile.uid)
     .collection("addresses");
 
-  const docRef = await addressesRef.add({
-      ...validated.data,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+  /*
+   * Release the claim only when the create itself failed — nothing was written,
+   * so a retry should be allowed immediately instead of waiting out the 60s
+   * lease. A failure in the default-flag cleanup below happens after the
+   * address exists, and there the claim must stand: releasing it would let the
+   * retry create a second copy of the same address.
+   */
+  let docRef: { id: string };
+
+  try {
+    docRef = await addressesRef.add({
+        ...validated.data,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+  } catch (error) {
+    if (claimToken) {
+      await releaseIdempotentClaim({ ...replayScope, token: claimToken });
+    }
+
+    throw error;
+  }
 
   if (validated.data.isDefault) {
     // A newly saved default must not leave the previous one flagged too.

@@ -8,12 +8,14 @@ const mocks = vi.hoisted(() => ({
   batchUpdate: vi.fn(),
   batchCommit: vi.fn(),
   claimIdempotentRequest: vi.fn(),
+  releaseIdempotentClaim: vi.fn(),
   rememberIdempotentResponse: vi.fn(),
 }));
 
 vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: (req: Request) => req.headers.get("idempotency-key"),
   claimIdempotentRequest: mocks.claimIdempotentRequest,
+  releaseIdempotentClaim: mocks.releaseIdempotentClaim,
   rememberIdempotentResponse: mocks.rememberIdempotentResponse,
 }));
 
@@ -67,6 +69,7 @@ beforeEach(() => {
   mocks.claimIdempotentRequest
     .mockReset()
     .mockResolvedValue({ kind: "claimed" });
+  mocks.releaseIdempotentClaim.mockReset().mockResolvedValue(undefined);
   mocks.rememberIdempotentResponse.mockReset().mockResolvedValue(undefined);
 });
 
@@ -186,6 +189,61 @@ describe("idempotency on POST /api/addresses", () => {
       code: "IDEMPOTENCY_IN_PROGRESS",
     });
     expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it("releases the claim when the create fails, so the retry is not refused", async () => {
+    // Nothing was written, so holding the key for 60s would refuse the retry
+    // the client makes after a 500.
+    let held = false;
+    let issued = 0;
+    mocks.claimIdempotentRequest.mockImplementation(async () => {
+      if (held) return { kind: "in_progress" };
+      held = true;
+      return { kind: "claimed", token: `claim-${++issued}` };
+    });
+    mocks.releaseIdempotentClaim.mockImplementation(async () => {
+      held = false;
+    });
+    mocks.add.mockRejectedValue(new Error("firestore unavailable"));
+
+    const failed = await POST(
+      request(valid, { "idempotency-key": "addr-key-fail" })
+    );
+
+    expect(failed.status).toBe(500);
+    expect(mocks.releaseIdempotentClaim).toHaveBeenCalledWith({
+      uid: "user-1",
+      scope: "address.create",
+      key: "addr-key-fail",
+      token: "claim-1",
+    });
+
+    mocks.add.mockResolvedValue({ id: "addr-retry" });
+
+    const retry = await POST(
+      request(valid, { "idempotency-key": "addr-key-fail" })
+    );
+
+    expect(retry.status).toBe(201);
+    await expect(retry.json()).resolves.toEqual({
+      success: true,
+      addressId: "addr-retry",
+    });
+  });
+
+  it("keeps the claim when the address exists and only the default cleanup fails", async () => {
+    mocks.add.mockResolvedValue({ id: "addr-1" });
+    mocks.get.mockResolvedValue({ docs: [{ id: "addr-2", ref: "ref-old" }] });
+    mocks.batchCommit.mockRejectedValue(new Error("batch failed"));
+
+    const response = await POST(
+      request({ ...valid, isDefault: true }, { "idempotency-key": "addr-key-partial" })
+    );
+
+    expect(response.status).toBe(500);
+    // The address was created: releasing here would let the retry add a
+    // duplicate. The lease expires on its own instead.
+    expect(mocks.releaseIdempotentClaim).not.toHaveBeenCalled();
   });
 
   it("remembers the created address under the caller's key", async () => {
