@@ -1,0 +1,71 @@
+name: Performance Budget
+
+# Twice-weekly Lighthouse run against the deployed site, with the numbers
+# recorded rather than eyeballed. The thresholds live in .lighthouserc.json and
+# are `warn`, not `error`: a web-performance score moves with the runner's
+# hardware and the CDN's mood, so failing the build on it would train everyone
+# to ignore the job. The byte budget is the one that is a hard limit, and it is
+# measured against the same 1.5 MB ceiling the page-weight audit uses.
+#
+# Needs: PRODUCTION_URL (repository secret or variable).
+# Run it by hand: gh workflow run perf-budget.yml
+
+on:
+  schedule:
+    # Monday and Thursday, 06:20 UTC — after the nightly jobs, before the
+    # Mumbai working day.
+    - cron: "20 6 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Lighthouse against production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET_URL: ${{ secrets.PRODUCTION_URL }}
+    steps:
+      - name: Verify the target exists
+        run: |
+          if [ -z "${TARGET_URL// /}" ]; then
+            echo "::error::PRODUCTION_URL is not set. Without it this job would measure nothing and report success. Set it to the deployed origin (e.g. https://shipin-psi.vercel.app)."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run Lighthouse
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          urls: ${{ env.TARGET_URL }}
+          configPath: ./.lighthouserc.json
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "### Lighthouse: $TARGET_URL"
+            echo ""
+            echo "Thresholds are in .lighthouserc.json (warn, not fail)."
+            echo "Page-weight ceiling: 1.5 MB, matching the audit target."
+            echo ""
+            echo "Read the artefact bundle from this run for the per-audit detail."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Page the operator when the byte budget is exceeded
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
+            curl --fail-with-body -sS -X POST \
+              -H 'Content-Type: application/json' \
+              -d '{"text":"ShipIN: the twice-weekly Lighthouse run could not complete or blew the page-weight budget."}' \
+              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+          fi
