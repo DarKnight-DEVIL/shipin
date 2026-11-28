@@ -528,6 +528,58 @@ Nothing in MFA needs re-enrolling, and `/api/health` has no passkey field to wat
 
 ---
 
+## 4b. App attestation failing on the current host (open, 2026-11-28)
+
+**Symptom.** On `https://shipin-psi.vercel.app` the client mints a reCAPTCHA
+Enterprise token (2.2–2.3 KB, `enterprise.js` and `api.js` both load and run)
+and then the exchange rejects it:
+
+```
+POST content-firebaseappcheck.googleapis.com/v1/projects/shipin-9576a/apps/<appId>:exchangeRecaptchaEnterpriseToken
+403 { "error": { "message": "App attestation failed.", "status": "PERMISSION_DENIED" } }
+```
+
+Reproduced from three contexts — headless Playwright Chromium, headed Playwright
+Chromium, and installed Chrome with `navigator.webdriver` masked — so a low bot
+score does not explain it. Lighthouse recorded the same 403 on the landing page
+before App Check was made lazy (see `PERFORMANCE.md`).
+
+**What still works.** Sign-in, browsing, and every route that does not verify App
+Check. Only two routes verify it, and both check the session first, so a failure
+surfaces to a signed-in user as a missing-token rejection rather than a lockout:
+
+| Route | What breaks without a token |
+|---|---|
+| `PATCH /api/profile` | Saving the profile during checkout (`requests/new`) and the preferences write |
+| `POST /api/auth/mfa/session` | Admin MFA elevation — no elevation, no admin action |
+
+**Where the fix is.** Not in this repo: the token is minted, the exchange is
+refused. In order of likelihood, check in the consoles:
+
+1. Google Cloud console → reCAPTCHA Enterprise → the key whose site key is
+   `NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY` → **Domains**: if domain
+   verification is on, `shipin-psi.vercel.app` must be listed (this is the exact
+   case §4a step 3 warns about after a host move — a key can carry only the
+   Firebase-provided hosts).
+2. Firebase console → App Check → Apps → the web app: the provider must be
+   **reCAPTCHA Enterprise**, and the key shown there must equal the site key the
+   client uses. A v3 registration with an Enterprise client fails exactly this
+   way.
+3. Firebase console → App Check → APIs: confirm the App Check API itself is
+   enabled for the project.
+
+**How to confirm in 30 seconds.** Sign in on the deployed host, open DevTools,
+and look for `[app-check] Could not obtain a token:` — the client keeps the
+reason (`getAppCheckFailureDetail`) and renders it next to the App-verification
+banner. A clean token shows no banner.
+
+**What the server will show when real users hit it.** The client sends no header
+when minting fails, so `/api/health` → `appCheck.rejectionsMissingToken` climbs
+while `rejectionsInvalidToken` stays flat. That distinction is the fastest way to
+tell a client-side attestation problem from a key mismatch.
+
+---
+
 ## 5. Rate limiting in production
 
 Two guards, and they behave differently on purpose:
