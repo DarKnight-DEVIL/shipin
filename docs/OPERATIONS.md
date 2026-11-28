@@ -247,7 +247,28 @@ Firestore.
 
 ### Enable both mechanisms
 
-Firestore backups require the **Blaze** plan.
+The nightly snapshot runs on the **Spark** plan: `firestore-backup.yml` reads
+every collection through the Admin SDK and uploads one gzipped JSON snapshot a
+to the R2 bucket the app already uses, keeping 30 days.
+
+```bash
+# on demand, or after a deploy that changed the schema
+npm run backup:firestore                    # snapshot now, prune beyond 30 days
+npm run backup:firestore -- --dry-run       # read + serialise, upload nothing
+```
+
+Repository secrets it needs: `FIREBASE_ADMIN_PROJECT_ID`,
+`FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `R2_ACCOUNT_ID`,
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`. Without them the
+job fails rather than skipping.
+
+The snapshot is plain JSON with `__type` tags for Timestamp, DocumentReference,
+GeoPoint and Bytes, so it can be restored field-for-field rather than
+approximately. Verified on 2026-11-28: 16 collections, 121 documents, 15 KB
+gzipped, downloaded and decompressed back from R2.
+
+**On Blaze** the native export is better and can be adopted without touching the
+workflow's schedule:
 
 ```bash
 # 1. Point-in-time recovery (7-day window) — protects against corruption/bad writes
@@ -259,6 +280,9 @@ gcloud firestore export gs://shipin-backups/$(date +%F) \
 
 # schedule it (Cloud Scheduler -> gcloud firestore export), not from a laptop
 ```
+
+Point-in-time recovery is the part the R2 snapshot cannot replace — it is
+continuous rather than nightly, so a bad write at 14:00 does not cost a day.
 
 **Decision:** the daily export is owned by Cloud Scheduler, not GitHub Actions.
 An export needs a GCP service account with `datastore.importExportAdmin` and

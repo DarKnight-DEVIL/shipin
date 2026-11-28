@@ -66,21 +66,21 @@ describe("firestore-backup workflow", () => {
     "utf8"
   );
 
+  it("runs the R2 snapshot on the Spark plan, not gcloud export", () => {
+    // `gcloud firestore export` needs Blaze; this deployment is on Spark, so the
+    // workflow must never shell out to gcloud (the comment may mention it).
+    expect(backup).toContain("npm run backup:firestore");
+    expect(backup).not.toMatch(/^s*gcloud /m);
+  });
+
   it("fails when its configuration is missing instead of skipping", () => {
-    // A backup job that quietly does nothing is the worst of both worlds.
     expect(backup).toContain("Missing repository secret(s)");
     expect(backup).toContain("exit 1");
   });
 
-  it("waits for the export and verifies the object exists", () => {
-    expect(backup).toContain("Wait for the export to finish");
-    expect(backup).toContain("Verify the export object exists");
-    expect(backup).toContain("the bucket is empty");
-  });
-
-  it("bounds retention so exports do not accumulate forever", () => {
-    expect(backup).toContain("RETENTION_DAYS");
-    expect(backup).toContain("gcloud storage rm -r");
+  it("bounds retention so snapshots do not accumulate forever", () => {
+    expect(backup).toContain("BACKUP_KEEP_DAYS");
+    expect(backup).toContain("--keep-days");
   });
 
   it("pages the operator when the run fails", () => {
