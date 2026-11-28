@@ -9,6 +9,12 @@
  * The transaction re-reads the payment order because the capture call between
  * the first read and this write is slow enough for another attempt to finish
  * first; finding it already `completed` is a no-op rather than a double charge.
+ *
+ * It also queues the customer's "payment received" notification in that same
+ * transaction, and returns the row for the caller to deliver immediately. Every
+ * path that settles a main payment goes through here, so the receipt cannot be
+ * lost by a caller that forgets to send one, or by a send that fails after the
+ * money was committed.
  */
 
 import {
@@ -18,8 +24,14 @@ import {
 } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
+import {
+  enqueueNotification,
+  NOTIFICATION_OUTBOX_COLLECTION,
+  paymentReceivedOutboxId,
+} from "@/lib/notifications/outbox";
 
 import { roundMoney, sameCents, toNumber } from "./amounts";
+import { buildPaymentReceivedNotification } from "./paymentReceivedNotification";
 import {
   isMinor,
   minorFromStored,
@@ -55,6 +67,11 @@ export type MainPaymentSettlementResult =
       walletApplied: number;
       totalRequired: number;
       baseAmount: number;
+      /**
+       * The queued receipt, present only when this call did the settling. Callers
+       * deliver it now and otherwise leave it to the outbox cron.
+       */
+      notificationOutboxRef?: DocumentReference;
     }
   | PaymentFailure;
 
@@ -135,6 +152,16 @@ export async function settleMainPayment({
     .collection("walletTransactions")
     .doc(`paypal_${captureId}`);
 
+  /*
+   * Deterministic from the capture, so a retried settlement (or a sweep and a
+   * webhook racing over the same order) queues one receipt rather than one per
+   * attempt.
+   */
+  const outboxRef = adminDb
+    .collection(NOTIFICATION_OUTBOX_COLLECTION)
+    .doc(paymentReceivedOutboxId(captureId));
+
+  let queuedNotification: DocumentReference | undefined;
   let refusal: PaymentFailure | null = null;
 
   await adminDb.runTransaction(async (transaction) => {
@@ -232,6 +259,26 @@ export async function settleMainPayment({
       });
     }
 
+    /*
+     * Same transaction as the money: if this commits, the receipt is owed and
+     * the cron will keep trying; if it aborts, nothing claims a payment was
+     * settled.
+     */
+    enqueueNotification(
+      transaction,
+      outboxRef,
+      buildPaymentReceivedNotification({
+        userId: String(paymentOrder.userId),
+        requestId,
+        customerName:
+          (requestData.customerName as string | undefined) ||
+          requestData.shippingAddress?.firstName ||
+          "Customer",
+      })
+    );
+
+    queuedNotification = outboxRef;
+
     transaction.update(requestRef, {
       status: "paid",
 
@@ -264,5 +311,12 @@ export async function settleMainPayment({
 
   if (refusal) return refusal;
 
-  return { ok: true, paymentMethod, walletApplied, totalRequired, baseAmount };
+  return {
+    ok: true,
+    paymentMethod,
+    walletApplied,
+    totalRequired,
+    baseAmount,
+    ...(queuedNotification ? { notificationOutboxRef: queuedNotification } : {}),
+  };
 }

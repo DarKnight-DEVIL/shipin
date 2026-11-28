@@ -16,8 +16,7 @@ import {
   settleMainPayment,
   settleAdditionalItemPayment,
 } from "@/lib/paypal/settlement";
-import { sendNotification } from "@/features/notifications/services/notificationService";
-import { buildPaymentReceivedNotification } from "@/lib/paypal/paymentReceivedNotification";
+import { deliverNotificationOutboxEntry } from "@/lib/notifications/outbox";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
 import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
 import { captureOrderBodySchema, readAndValidateBody } from "@/lib/validation";
@@ -296,20 +295,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     captureSettled = true;
 
-    // --- 12. Tell the customer; a failed notification must not undo the payment ---
-    try {
-      await sendNotification(
-        buildPaymentReceivedNotification({
-          userId: requestData.userId,
-          requestId,
-          customerName:
-            requestData.customerName ||
-            requestData.shippingAddress?.firstName ||
-            "Customer",
-        })
-      );
-    } catch (error) {
-      console.error("Payment notification failed:", error);
+    // --- 12. Deliver the receipt the settlement queued ---
+    // `settleMainPayment` writes it in the settlement transaction, so a failed
+    // send leaves it for the outbox cron instead of losing it. The helper never
+    // throws, so a mail outage cannot turn a paid request into a 500.
+    if (settlement.notificationOutboxRef) {
+      await deliverNotificationOutboxEntry(settlement.notificationOutboxRef);
     }
 
     return NextResponse.json({

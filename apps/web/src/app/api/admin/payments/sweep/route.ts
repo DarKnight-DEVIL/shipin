@@ -35,8 +35,7 @@ import { sweepPendingTopups } from "@/lib/wallet/sweepPendingTopups";
 import { releaseExpiredWalletHolds } from "@/lib/paypal/walletHolds";
 import { withErrorHandler } from "@/utils/errors";
 import { captureServerError } from "@/lib/errorTracking";
-import { sendNotification } from "@/features/notifications/services/notificationService";
-import { buildPaymentReceivedNotification } from "@/lib/paypal/paymentReceivedNotification";
+import { deliverNotificationOutboxEntry } from "@/lib/notifications/outbox";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -142,30 +141,11 @@ const sweepPayments = withErrorHandler(async (request: NextRequest) => {
         return { ok: false, error: settlement.error ?? "Settlement failed." };
       }
 
-      // The browser path emails a receipt when it settles. A payment this sweep
-      // repaired is the same event from the customer's side - they were charged
-      // and heard nothing - so the receipt goes out here too. A failed
-      // notification must not undo a settled payment.
-      try {
-        const requestData = (
-          await adminDb.collection("requests").doc(requestId).get()
-        ).data();
-
-        await sendNotification(
-          buildPaymentReceivedNotification({
-            userId: String(requestData?.userId ?? ""),
-            requestId,
-            customerName:
-              requestData?.customerName ||
-              requestData?.shippingAddress?.firstName ||
-              "Customer",
-          })
-        );
-      } catch (error) {
-        console.warn("[paypal-sweep] Payment receipt notification failed", {
-          requestId,
-          error,
-        });
+      // The settlement queued the receipt in its own transaction, so a payment
+      // this sweep repaired is not silent. Delivered here so the customer is not
+      // waiting for the hourly drain; a failure leaves the row queued.
+      if (settlement.notificationOutboxRef) {
+        await deliverNotificationOutboxEntry(settlement.notificationOutboxRef);
       }
 
       return { ok: true };

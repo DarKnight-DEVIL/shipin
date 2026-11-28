@@ -32,6 +32,24 @@ vi.mock("@/lib/firebaseAdmin", () => ({
           };
         if (name === "wallets") return { id, __kind: "wallet" };
         if (name === "walletTransactions") return { id, __kind: "wtx" };
+        if (name === "notificationOutbox")
+          return {
+            id,
+            __kind: name,
+            // Reads back the row the settlement wrote in the transaction, so
+            // the immediate delivery sends exactly what was queued.
+            get: async () => {
+              const write = mocks.txSet.mock.calls.find(
+                ([ref]) =>
+                  (ref as { __kind?: string }).__kind === "notificationOutbox" &&
+                  (ref as { id?: string }).id === id
+              );
+              return write
+                ? { exists: true, data: () => write[1] }
+                : { exists: false, data: () => undefined };
+            },
+            delete: async () => {},
+          };
         return {
           id,
           __kind: "order",
@@ -546,15 +564,20 @@ describe("POST /api/paypal/capture-order", () => {
     );
   });
 
-  it("keeps the payment when the notification fails", async () => {
+  it("keeps the payment and leaves the receipt queued when the send fails", async () => {
     mocks.sendNotification.mockRejectedValue(new Error("mail down"));
 
     const response = await POST(request(body));
 
     expect(response.status).toBe(200);
-    expect(console.error).toHaveBeenCalledWith(
-      "Payment notification failed:",
-      expect.any(Error)
+    // Queued in the settlement transaction, so the outbox cron retries it
+    // instead of the customer never hearing about a paid order.
+    expect(mocks.txSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        __kind: "notificationOutbox",
+        id: "payment-received_cap-1",
+      }),
+      expect.objectContaining({ attempts: 0 })
     );
   });
 

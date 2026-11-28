@@ -28,7 +28,14 @@ const mocks = vi.hoisted(() => {
       error: undefined as string | undefined,
     })),
     paypal: {} as Record<string, unknown>,
-    settleMain: vi.fn(async () => ({ ok: true as boolean, error: undefined as string | undefined })),
+    settleMain: vi.fn(
+      async (): Promise<{
+        ok: boolean;
+        error?: string;
+        /** The receipt row the settlement queued, when it settled. */
+        notificationOutboxRef?: unknown;
+      }> => ({ ok: true })
+    ),
     settleAdditional: vi.fn(async () => ({ ok: true as boolean })),
     writes: [] as Array<{ id: string; value: Record<string, unknown> }>,
     /** Requests that no longer exist, so the sweep has to say so. */
@@ -133,6 +140,20 @@ function signedRequest(): NextRequest {
   });
 }
 
+/**
+ * The outbox row the settlement hands back: a document the delivery path can
+ * read and clear, standing in for Firestore.
+ */
+function queuedReceipt(notification: Record<string, unknown>) {
+  return {
+    get: async () => ({
+      exists: true,
+      data: () => ({ notification, attempts: 0, nextAttemptAt: 0 }),
+    }),
+    delete: async () => {},
+  };
+}
+
 function completedOrder(captureId = "CAP-1", value = "42.00") {
   return {
     status: "COMPLETED",
@@ -209,12 +230,21 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     );
   });
 
-  it("emails the receipt a settled payment never got", async () => {
-    // The browser path sends this when it settles. A swept payment is the same
-    // event from the customer's side: charged, and until now silent.
+  it("delivers the receipt the settlement queued", async () => {
+    // A swept payment is the same event from the customer's side as a browser
+    // capture: charged, and until the receipt lands, silent. The settlement now
+    // queues the row; the sweep delivers it so the customer is not waiting for
+    // the hourly drain.
     const { sendNotification } = await import(
       "@/features/notifications/services/notificationService"
     );
+    mocks.state.settleMain.mockResolvedValueOnce({
+      ok: true,
+      notificationOutboxRef: queuedReceipt({
+        userId: "u1",
+        type: "payment_received",
+      }),
+    });
     mocks.state.orders = [
       { id: "ORDER-4", data: { orderId: "ORDER-4", requestId: "req-4", paymentType: "main" } },
     ];
@@ -223,7 +253,9 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     const response = await POST(signedRequest());
 
     expect(response.status).toBe(200);
-    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u1", type: "payment_received" })
+    );
   });
 
   it("settles an additional-item payment through its own settlement", async () => {
@@ -285,13 +317,15 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     expect(mocks.state.settleAdditional).not.toHaveBeenCalled();
   });
 
-  it("does not undo a settlement when the receipt email fails", async () => {
+  it("does not undo a settlement when the receipt send fails", async () => {
     const { sendNotification } = await import(
       "@/features/notifications/services/notificationService"
     );
     vi.mocked(sendNotification).mockRejectedValueOnce(new Error("resend down"));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
+    mocks.state.settleMain.mockResolvedValueOnce({
+      ok: true,
+      notificationOutboxRef: queuedReceipt({ userId: "u1" }),
+    });
     mocks.state.orders = [
       { id: "ORDER-7", data: { orderId: "ORDER-7", requestId: "req-7", paymentType: "main" } },
     ];
@@ -300,14 +334,10 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     const response = await POST(signedRequest());
     const body = await response.json();
 
-    // The money is settled; a failed receipt must not turn a settled payment into a 500
-    // that PayPal's own retry logic never reads.
+    // The money is settled and the row stays queued for the cron; a failed send
+    // must not turn a settled payment into a 500 that PayPal never reads.
     expect(response.status).toBe(200);
     expect(body.settled).toBe(1);
-    expect(warn).toHaveBeenCalledWith(
-      "[paypal-sweep] Payment receipt notification failed",
-      expect.objectContaining({ requestId: "req-7" })
-    );
   });
 
   it("names a settlement failure the handler did not describe", async () => {

@@ -100,7 +100,29 @@ describe("settleMainPayment", () => {
       walletApplied: 20,
       totalRequired: 104.7,
       baseAmount: 100,
+      notificationOutboxRef: {
+        id: "payment-received_capture-1",
+        __kind: "notificationOutbox",
+      },
     });
+
+    // Queued with the money movement, not after it: a send that fails later
+    // leaves this row for the outbox cron instead of losing the receipt.
+    expect(mocks.txSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        __kind: "notificationOutbox",
+        id: "payment-received_capture-1",
+      }),
+      expect.objectContaining({
+        attempts: 0,
+        notification: expect.objectContaining({
+          userId: "user-1",
+          requestId: "req-1",
+          type: "payment_received",
+          customerName: "Customer",
+        }),
+      })
+    );
 
     expect(mocks.txSet).toHaveBeenCalledWith(
       expect.objectContaining({ __kind: "wallets" }),
@@ -193,7 +215,20 @@ describe("settleMainPayment", () => {
       )
     ).resolves.toMatchObject({ ok: true, paymentMethod: "paypal" });
 
-    expect(mocks.txSet).not.toHaveBeenCalled();
+    // No wallet or ledger write — the only transaction write is the receipt row.
+    expect(mocks.txSet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "wallets" }),
+      expect.anything(),
+      expect.anything()
+    );
+    expect(mocks.txSet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "walletTransactions" }),
+      expect.anything()
+    );
+    expect(mocks.txSet).toHaveBeenCalledWith(
+      expect.objectContaining({ __kind: "notificationOutbox" }),
+      expect.objectContaining({ attempts: 0 })
+    );
     expect(mocks.txUpdate.mock.calls[0][1].payment.provider).toBe("paypal");
   });
 
@@ -205,10 +240,12 @@ describe("settleMainPayment", () => {
       )
       .mockResolvedValueOnce(requestSnap);
 
-    await expect(settleMainPayment(input())).resolves.toMatchObject({
-      ok: true,
-    });
+    const result = await settleMainPayment(input());
 
+    expect(result).toMatchObject({ ok: true });
+    // The other attempt already queued the receipt; a second row would send the
+    // customer two notifications for one payment.
+    expect(result.ok && result.notificationOutboxRef).toBeUndefined();
     expect(mocks.txSet).not.toHaveBeenCalled();
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
