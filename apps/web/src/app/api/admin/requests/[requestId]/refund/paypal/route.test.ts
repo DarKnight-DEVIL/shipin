@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getAdminAuthError: vi.fn(),
   get: vi.fn(),
   registryGet: vi.fn(),
+  walletGet: vi.fn(),
   txGet: vi.fn(),
   txSet: vi.fn(),
   runTransaction: vi.fn(),
@@ -25,18 +26,30 @@ vi.mock("@/lib/adminAudit", () => ({
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: (name: string) => ({
-      doc: () =>
-        name === "paypalRefundTransactions"
-          ? {
-              __kind: "refundTransaction",
-              get: mocks.registryGet,
-              set: mocks.txSet,
-            }
-          : {
-              __kind: "request",
-              get: mocks.get,
-              update: mocks.txUpdate,
-            },
+      doc: (documentId?: string) => {
+        // Firestore mints an id for .doc(); the ledger ref relies on it.
+        const id = documentId ?? "generated-1";
+        if (name === "paypalRefundTransactions")
+          return {
+            __kind: "refundTransaction",
+            get: mocks.registryGet,
+            set: mocks.txSet,
+          };
+        if (name === "wallets")
+          return {
+            __kind: "wallet",
+            id,
+            get: mocks.walletGet,
+            set: mocks.txSet,
+          };
+        if (name === "walletTransactions")
+          return { __kind: "walletTransaction", id, set: mocks.txSet };
+        return {
+          __kind: "request",
+          get: mocks.get,
+          update: mocks.txUpdate,
+        };
+      },
     }),
     runTransaction: mocks.runTransaction,
   },
@@ -87,6 +100,9 @@ beforeEach(() => {
     .mockReturnValue({ status: 401, error: "Authentication required." });
   mocks.get.mockReset();
   mocks.registryGet.mockReset().mockResolvedValue({ exists: false });
+  mocks.walletGet
+    .mockReset()
+    .mockResolvedValue({ exists: true, data: () => ({ balance: 50 }) });
   mocks.txSet.mockReset();
   mocks.txUpdate.mockReset();
   mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
@@ -97,11 +113,14 @@ beforeEach(() => {
     );
   mocks.txGet
     .mockReset()
-    .mockImplementation(async (ref: { __kind?: string }) =>
-      ref.__kind === "refundTransaction" ? mocks.registryGet() : mocks.get()
-    );
+    .mockImplementation(async (ref: { __kind?: string }) => {
+      if (ref.__kind === "refundTransaction") return mocks.registryGet();
+      if (ref.__kind === "wallet") return mocks.walletGet();
+      return mocks.get();
+    });
   respondWith({
     status: "refund_requested",
+    userId: "user-1",
     refundRequest: refundRequest({ walletStatus: "completed" }),
   });
 });
@@ -178,24 +197,53 @@ describe("POST /api/admin/requests/[requestId]/refund/paypal", () => {
       expect.objectContaining({
         action: "refund.paypal_recorded",
         targetId: "req-1",
-        detail: { amount: 100, transactionId: "tx-1", fullyRefunded: true },
+        detail: expect.objectContaining({
+          amount: 100,
+          transactionId: "tx-1",
+          fullyRefunded: true,
+        }),
       })
     );
   });
 
-  it("leaves the request open while the wallet portion is outstanding", async () => {
-    respondWith({ status: "refund_requested", refundRequest: refundRequest() });
+  it("credits the outstanding wallet share in the same call", async () => {
+    // The wallet share used to be a separate endpoint and a separate commit, so
+    // recording PayPal here left the refund half-settled until an admin made
+    // the second call. One call now settles both portions and closes it.
+    respondWith({
+      status: "refund_requested",
+      userId: "user-1",
+      refundRequest: refundRequest(),
+    });
 
     const response = await POST(request(), context());
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
-      refund: { status: "requested" },
+      refund: { status: "completed", walletCredited: 20 },
     });
 
     const payload = mocks.txUpdate.mock.calls[0][1] as Record<string, unknown>;
-    expect(payload.status).toBeUndefined();
-    expect(payload["refundRequest.paypalRefundStatus"]).toBe("completed");
+    expect(payload).toMatchObject({
+      "refundRequest.walletStatus": "completed",
+      "refundRequest.walletTransactionId": expect.any(String),
+      "refundRequest.paypalRefundStatus": "completed",
+      "refundRequest.status": "completed",
+      status: "refunded",
+    });
+
+    // Wallet, ledger entry and the PayPal registry all commit together.
+    const write = (kind: string) =>
+      mocks.txSet.mock.calls.find(
+        ([ref]) => (ref as { __kind?: string }).__kind === kind
+      )?.[1] as Record<string, unknown> | undefined;
+
+    expect(write("wallet")).toMatchObject({ balance: 70, balanceMinor: 7000 });
+    expect(write("walletTransaction")).toMatchObject({
+      amount: 20,
+      type: "refund",
+    });
+    expect(write("refundTransaction")).toMatchObject({ amount: 100 });
   });
 
   it("rejects an amount larger than the PayPal portion", async () => {

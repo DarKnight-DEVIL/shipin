@@ -1,17 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
-import { sameCents } from "@/lib/paypal/amounts";
-import {
-  refundCompletionFields,
-  refundPortions,
-  roundMoney,
-} from "@/lib/paypal/refundSettlement";
-import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
+import { settleRefund } from "@/lib/paypal/settleRefund";
 import {
   paypalRefundBodySchema,
   requestIdSchema,
@@ -35,12 +28,16 @@ async function requireAdminOrThrow(request: NextRequest) {
 /**
  * POST /api/admin/requests/[requestId]/refund/paypal
  *
- * Records the PayPal portion of an admin-initiated refund.
+ * Finishes a full refund: records the PayPal transaction the admin just made
+ * and credits the wallet share, in one transaction.
  *
  * The money itself was already returned through the PayPal dashboard, so this
- * endpoint never talks to PayPal: it stores the transaction id against the
- * request. Once both portions are recorded the request is marked refunded, which
- * mirrors what `adminCreditWallet` does when it completes the wallet portion.
+ * endpoint never talks to PayPal. What it guarantees is that the two portions
+ * land together: the request closes in the same commit that credits the wallet
+ * and registers the transaction id, so there is no state where the PayPal side
+ * is recorded and the customer's wallet is still owed (or the reverse). A retry
+ * of a committed refund is refused as already completed rather than paying
+ * twice.
  */
 export const POST = withErrorHandler(
   async (
@@ -69,108 +66,22 @@ export const POST = withErrorHandler(
     }
 
     const { amount, transactionId } = parsedBody.data;
-    const requestRef = adminDb.collection("requests").doc(requestId);
-    const refundTransactionRef = paypalRefundTransactionRef(transactionId);
 
-    const outcome = await adminDb.runTransaction(async (transaction) => {
-      const [snapshot, existingTransaction] = await Promise.all([
-        transaction.get(requestRef),
-        transaction.get(refundTransactionRef),
-      ]);
-
-      if (!snapshot.exists) {
-        throw createShipINError("Request not found.", "NOT_FOUND", 404);
-      }
-
-      const data = snapshot.data() || {};
-      const refundRequest = data.refundRequest;
-
-      if (!refundRequest) {
-        throw createShipINError(
-          "No refund workflow exists for this request.",
-          "BAD_REQUEST",
-          400
-        );
-      }
-
-      // The registry is the single uniqueness check shared with the partial
-      // refund route, and it is read in this same transaction: the same PayPal
-      // refund id cannot settle twice, whichever route records it.
-      if (existingTransaction.exists) {
-        throw createShipINError(
-          "That PayPal refund transaction has already been recorded.",
-          "DUPLICATE_TRANSACTION",
-          409
-        );
-      }
-
-      if (refundRequest.status === "completed") {
-        throw createShipINError(
-          "This refund is already completed.",
-          "BAD_REQUEST",
-          400
-        );
-      }
-
-      if (refundRequest.paypalRefundStatus === "completed") {
-        throw createShipINError(
-          "The PayPal portion of this refund has already been recorded.",
-          "BAD_REQUEST",
-          400
-        );
-      }
-
-      const paypalPortion = roundMoney(Number(refundRequest.paypalAmount ?? 0));
-
-      if (paypalPortion <= 0) {
-        throw createShipINError(
-          "This refund has no PayPal portion to record.",
-          "BAD_REQUEST",
-          400
-        );
-      }
-
-      const refundAmount = roundMoney(Number(amount));
-
-      if (!sameCents(refundAmount, paypalPortion)) {
-        throw createShipINError(
-          "The recorded PayPal refund must equal the PayPal portion of this refund.",
-          "REFUND_AMOUNT_MISMATCH",
-          400
-        );
-      }
-
-      /*
-       * Ask the shared helper about the state this write produces: the wallet
-       * route may already have recorded its portion, and whichever route
-       * finishes second has to close the request.
-       */
-      const { settled } = refundPortions({
-        ...refundRequest,
-        paypalRefundStatus: "completed",
-      });
-
-      transaction.update(requestRef, {
-        "refundRequest.paypalRefundStatus": "completed",
-        "refundRequest.paypalRefundAmount": refundAmount,
-        "refundRequest.paypalRefundTransactionId": transactionId,
-        "refundRequest.paypalRefundedAt": FieldValue.serverTimestamp(),
-
-        ...(settled ? refundCompletionFields() : {}),
-
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-
-      transaction.set(refundTransactionRef, {
-        transactionId,
-        requestId,
-        kind: "full",
-        amount: refundAmount,
-        createdAt: FieldValue.serverTimestamp(),
-      });
-
-      return { refundAmount, settled };
+    const settlement = await settleRefund({
+      requestRef: adminDb.collection("requests").doc(requestId),
+      requestId,
+      paypal: { transactionId, amount },
+      walletTransactionRef: adminDb.collection("walletTransactions").doc(),
+      actor: { uid: admin.uid, email: admin.email ?? null },
     });
+
+    if (!settlement.ok) {
+      throw createShipINError(
+        settlement.error,
+        settlement.code ?? "REFUND_SETTLEMENT_FAILED",
+        settlement.status
+      );
+    }
 
     await recordAdminAudit({
       actorUid: admin.uid,
@@ -179,9 +90,10 @@ export const POST = withErrorHandler(
       targetType: "request",
       targetId: requestId,
       detail: {
-        amount: outcome.refundAmount,
+        amount: settlement.paypalRecorded,
         transactionId,
-        fullyRefunded: outcome.settled,
+        walletCredited: settlement.walletCredited,
+        fullyRefunded: settlement.settled,
       },
     });
 
@@ -189,9 +101,10 @@ export const POST = withErrorHandler(
       success: true,
       requestId,
       refund: {
-        amount: outcome.refundAmount,
+        amount: settlement.paypalRecorded,
         transactionId,
-        status: outcome.settled ? "completed" : "requested",
+        walletCredited: settlement.walletCredited,
+        status: settlement.settled ? "completed" : "requested",
       },
     });
   }

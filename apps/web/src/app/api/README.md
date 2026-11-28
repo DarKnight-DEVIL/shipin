@@ -59,7 +59,7 @@
  * | `/api/admin/requests/:id/refund` | POST | Full refund (customer-initiated) |
  * | `/api/admin/requests/:id/refund-offer` | POST | Offer refund |
  * | `/api/admin/requests/:id/refund/complete` | POST | Complete refund |
- * | `/api/admin/requests/:id/refund/paypal` | POST | Refund via PayPal |
+ * | `/api/admin/requests/:id/refund/paypal` | POST | Finish refund (PayPal + wallet) |
  * | `/api/admin/requests/:id/partial-refund` | POST | Initiate partial refund |
  * | `/api/admin/requests/:id/partial-refund/complete` | POST | Complete partial refund |
  * | `/api/admin/requests/:id/shipment` | POST | Assign shipment |

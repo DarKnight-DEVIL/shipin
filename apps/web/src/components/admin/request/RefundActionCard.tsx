@@ -210,7 +210,10 @@ function RefundActionCard({ request }: Props) {
         },
       });
 
-      toast.success("PayPal refund recorded.");
+      // One call now records the PayPal portion, credits the wallet share and
+      // closes the refund, so the card can refresh to its completed state.
+      toast.success("Refund completed.");
+      router.refresh();
     } catch (error) {
       console.error("Failed to record PayPal refund:", error);
 
