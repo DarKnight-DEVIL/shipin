@@ -367,6 +367,9 @@ describe("POST /api/webhook", () => {
 
     const response = await POST(request(captureEvent({ id: undefined })));
 
+    const nonString = await POST(request(captureEvent({ id: 12345 })));
+    expect(nonString.status).toBe(500);
+
     /*
      * The ledger document and the receipt row are both keyed on the capture id.
      * An empty one would write `paypal_` and `payment-received_`, so the next

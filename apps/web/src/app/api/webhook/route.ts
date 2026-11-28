@@ -406,8 +406,8 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
    * always sends it; a body without it is refused and retried rather than
    * settled under a key that is not a capture.
    */
-  if (!captureId) {
-    throw new Error("PAYMENT.CAPTURE.COMPLETED arrived without a capture id.");
+  if (typeof captureId !== "string" || captureId.trim() === "") {
+    throw new Error("PAYMENT.CAPTURE.COMPLETED arrived without a usable capture id.");
   }
 
   // Look up our stored payment order
