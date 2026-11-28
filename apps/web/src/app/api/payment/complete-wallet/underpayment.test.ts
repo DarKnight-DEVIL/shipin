@@ -63,7 +63,7 @@ const h = vi.hoisted(() => {
     adminDb,
     requireAuth: vi.fn(),
     readKey: vi.fn(),
-    readPrior: vi.fn(),
+    claim: vi.fn(),
     remember: vi.fn(),
   };
 });
@@ -71,7 +71,7 @@ const h = vi.hoisted(() => {
 vi.mock("@/lib/auth", () => ({ requireAuthWithProfile: h.requireAuth }));
 vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: h.readKey,
-  readIdempotentResponse: h.readPrior,
+  claimIdempotentRequest: h.claim,
   rememberIdempotentResponse: h.remember,
 }));
 vi.mock("@/lib/firebaseAdmin", () => ({ adminDb: h.adminDb }));
@@ -107,7 +107,7 @@ beforeEach(async () => {
     profile: { uid: USER_ID, role: "customer" },
   });
   h.readKey.mockReset().mockReturnValue(null);
-  h.readPrior.mockReset().mockResolvedValue(null);
+  h.claim.mockReset().mockResolvedValue({ kind: "claimed" });
   h.remember.mockReset().mockResolvedValue(undefined);
   ({ POST } = await import("./route"));
 });

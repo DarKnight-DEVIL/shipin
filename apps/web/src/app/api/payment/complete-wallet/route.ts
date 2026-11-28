@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { requireAuthWithProfile } from "@/lib/auth";
 import {
+  claimIdempotentRequest,
   readIdempotencyKey,
-  readIdempotentResponse,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
 import { validateBody, completeWalletBodySchema } from "@/lib/validation";
@@ -56,11 +56,22 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   const { requestId } = parsed.data;
 
-  // --- 2b. Replay a completed attempt instead of charging again ---
+  // --- 2b. Claim the key before charging ---
   //
   // The client sends this key again when it retries after a dropped response.
   // Without the replay, that retry would reach the service and come back as
   // ALREADY_PAID — a successful payment reported to the customer as a failure.
+  //
+  // A read followed by a write is a check-then-act race: two concurrent
+  // duplicates both see no record, both call the service, and the loser is the
+  // one answered ALREADY_PAID. `claimIdempotentRequest` takes a short-lived
+  // SET NX before the write, so exactly one attempt reaches the service; the
+  // other replays the winner's response or is told to retry.
+  //
+  // The claim is taken only after auth and body validation, so a rejected
+  // submit never holds the key. A rejected payment does hold it until the
+  // 60s lease expires, which is the safe direction: an immediate retry of a
+  // failed charge answers 409 instead of repeating it.
   const idempotencyKey = readIdempotencyKey(req);
   const replayScope = {
     uid: auth.profile.uid,
@@ -69,9 +80,24 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   };
 
   if (idempotencyKey) {
-    const prior = await readIdempotentResponse(replayScope);
+    const claim = await claimIdempotentRequest(replayScope);
 
-    if (prior) return NextResponse.json(prior.body, { status: prior.status });
+    if (claim.kind === "replay") {
+      return NextResponse.json(claim.response.body, {
+        status: claim.response.status,
+      });
+    }
+
+    if (claim.kind === "in_progress") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "This payment is already being completed. Retry shortly.",
+          code: "IDEMPOTENCY_IN_PROGRESS",
+        },
+        { status: 409, headers: { "Retry-After": "1" } }
+      );
+    }
   }
 
   // --- 3. Delegate to the wallet service ---

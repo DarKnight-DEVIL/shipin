@@ -19,7 +19,7 @@ vi.mock("@/utils/errors", () => ({
 
 const idem = vi.hoisted(() => ({
   readKey: vi.fn(),
-  readPrior: vi.fn(),
+  claim: vi.fn(),
   remember: vi.fn(),
 }));
 
@@ -27,7 +27,7 @@ const idem = vi.hoisted(() => ({
 // these tests stay about the replay behaviour.
 vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: idem.readKey,
-  readIdempotentResponse: idem.readPrior,
+  claimIdempotentRequest: idem.claim,
   rememberIdempotentResponse: idem.remember,
 }));
 
@@ -62,7 +62,7 @@ describe("POST /api/payment/complete-wallet", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     idem.readKey.mockReturnValue(null);
-    idem.readPrior.mockResolvedValue(null);
+    idem.claim.mockResolvedValue({ kind: "claimed" });
     idem.remember.mockResolvedValue(undefined);
   });
 
@@ -157,9 +157,12 @@ describe("POST /api/payment/complete-wallet", () => {
   it("replays a stored result instead of charging again", async () => {
     mockRequireAuth.mockResolvedValue(AUTH as never);
     idem.readKey.mockReturnValue("key-1");
-    idem.readPrior.mockResolvedValue({
-      status: 200,
-      body: { success: true, transactionId: "txn-first" },
+    idem.claim.mockResolvedValue({
+      kind: "replay",
+      response: {
+        status: 200,
+        body: { success: true, transactionId: "txn-first" },
+      },
     });
 
     const res = (await POST(
@@ -174,11 +177,36 @@ describe("POST /api/payment/complete-wallet", () => {
       transactionId: "txn-first",
     });
     expect(mockProcess).not.toHaveBeenCalled();
-    expect(idem.readPrior).toHaveBeenCalledWith({
+    expect(idem.claim).toHaveBeenCalledWith({
       uid: "user-1",
       scope: "wallet.complete",
       key: "key-1",
     });
+  });
+
+  it("refuses a concurrent duplicate instead of letting it reach the service", async () => {
+    // The race this replaced: both duplicates read no record, both called
+    // `processWalletPayment`, and the loser was answered ALREADY_PAID — a
+    // successful payment reported to the customer as a failure. Losing the
+    // claim has to answer 409 *without* touching the wallet service, so there
+    // is no second attempt to misclassify.
+    mockRequireAuth.mockResolvedValue(AUTH as never);
+    idem.readKey.mockReturnValue("key-race");
+    idem.claim.mockResolvedValue({ kind: "in_progress" });
+
+    const res = (await POST(
+      makeRequest({ requestId: "r1", amount: 10.5 })
+    )) as Response;
+
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      success: false,
+      error: "This payment is already being completed. Retry shortly.",
+      code: "IDEMPOTENCY_IN_PROGRESS",
+    });
+    expect(res.headers.get("Retry-After")).toBe("1");
+    expect(mockProcess).not.toHaveBeenCalled();
+    expect(idem.remember).not.toHaveBeenCalled();
   });
 
   it("records the result so the next retry can replay it", async () => {
@@ -206,7 +234,7 @@ describe("POST /api/payment/complete-wallet", () => {
     )) as Response;
 
     expect(res.status).toBe(200);
-    expect(idem.readPrior).not.toHaveBeenCalled();
+    expect(idem.claim).not.toHaveBeenCalled();
     expect(idem.remember).not.toHaveBeenCalled();
   });
 
