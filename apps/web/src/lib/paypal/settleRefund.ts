@@ -1,20 +1,17 @@
 /**
  * Finish a full refund in one transaction.
  *
- * A full refund owes the customer two portions: the wallet share, which ShipIN
- * returns itself, and the PayPal share, which an admin returns through PayPal
- * and then records here by transaction id. They used to be two endpoints — a
- * wallet credit and a PayPal record — and a refund was "finished" only when an
- * admin had called both and then a third one to close it. Every step in between
- * was a refund left half-done: the customer's wallet credited with the request
- * still standing at `refund_requested`, or the PayPal money returned with no
- * wallet credit.
+ * A refund owes up to two portions: the wallet share, which ShipIN returns
+ * itself, and the PayPal share, which an admin returns through PayPal and then
+ * records here by transaction id. Both settle through this one function — a
+ * wallet-only refund calls it without a PayPal share — so every rule about when
+ * a portion may be settled lives in one place.
  *
- * So one call does all of it, atomically. Whichever portions are still
- * outstanding are settled in the same Firestore transaction, the request closes
- * with them, and the PayPal transaction id is registered against the request in
- * that commit — a retry after a crash sees the completed refund and changes
- * nothing.
+ * Whichever portions are still outstanding are settled in the caller's
+ * transaction, the request closes with them, and the PayPal transaction id is
+ * registered in that same commit. A refund can therefore never be left with one
+ * portion returned, and a retry of a committed refund is refused as already
+ * completed rather than paying twice.
  */
 
 import { FieldValue, type DocumentReference } from "firebase-admin/firestore";
@@ -23,14 +20,18 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 
 import { sameCents } from "./amounts";
-import { refundCompletionFields, refundPortions, roundMoney } from "./refundSettlement";
+import {
+  refundCompletionFields,
+  refundPortions,
+  roundMoney,
+} from "./refundSettlement";
 import { paypalRefundTransactionRef } from "./refundTransactions";
 import type { PaymentFailure } from "./types";
 
 export interface SettleRefundInput {
   requestRef: DocumentReference;
-  /** What PayPal confirmed for the PayPal share of this refund. */
-  paypal: { transactionId: string; amount: number };
+  /** What PayPal confirmed for the PayPal share; omit for a wallet-only refund. */
+  paypal?: { transactionId: string; amount: number };
   /** The ledger document for the wallet credit; minted by the caller. */
   walletTransactionRef: DocumentReference;
   actor: { uid: string; email?: string | null };
@@ -41,7 +42,7 @@ export type SettleRefundResult =
       ok: true;
       /** Wallet share credited by this call, 0 when it was already done. */
       walletCredited: number;
-      /** PayPal share recorded by this call. */
+      /** PayPal share recorded by this call, 0 for a wallet-only refund. */
       paypalRecorded: number;
     }
   | PaymentFailure;
@@ -95,62 +96,77 @@ export async function settleRefund(
 
     const portions = refundPortions(refundRequest);
 
-    if (portions.paypalAmount <= 0) {
-      refusal = {
-        ok: false,
-        status: 400,
-        error: "This refund has no PayPal portion to record.",
-        code: "PAYPAL_PORTION_MISSING",
-      };
-      return null;
-    }
+    let refundAmount = 0;
+    let registryRef: DocumentReference | null = null;
 
-    if (portions.paypalDone) {
-      refusal = {
-        ok: false,
-        status: 400,
-        error: "The PayPal portion of this refund has already been recorded.",
-        code: "PAYPAL_ALREADY_RECORDED",
-      };
-      return null;
-    }
+    if (paypal) {
+      if (portions.paypalAmount <= 0) {
+        refusal = {
+          ok: false,
+          status: 400,
+          error: "This refund has no PayPal portion to record.",
+          code: "PAYPAL_PORTION_MISSING",
+        };
+        return null;
+      }
 
-    const refundAmount = roundMoney(paypal.amount);
+      if (portions.paypalDone) {
+        refusal = {
+          ok: false,
+          status: 400,
+          error: "The PayPal portion of this refund has already been recorded.",
+          code: "PAYPAL_ALREADY_RECORDED",
+        };
+        return null;
+      }
 
-    if (!sameCents(refundAmount, portions.paypalAmount)) {
+      refundAmount = roundMoney(paypal.amount);
+
+      if (!sameCents(refundAmount, portions.paypalAmount)) {
+        refusal = {
+          ok: false,
+          status: 400,
+          error:
+            "The recorded PayPal refund must equal the PayPal portion of this refund.",
+          code: "REFUND_AMOUNT_MISMATCH",
+        };
+        return null;
+      }
+
+      registryRef = paypalRefundTransactionRef(paypal.transactionId);
+      const existingTransaction = await transaction.get(registryRef);
+
+      // Shared with the partial-refund route: the same PayPal refund id cannot
+      // settle twice, whichever route records it.
+      if (existingTransaction.exists) {
+        refusal = {
+          ok: false,
+          status: 409,
+          error: "That PayPal refund transaction has already been recorded.",
+          code: "DUPLICATE_TRANSACTION",
+        };
+        return null;
+      }
+    } else if (portions.paypalAmount > 0 && !portions.paypalDone) {
+      /*
+       * A wallet-only call cannot settle a refund that still owes PayPal: it
+       * would commit the wallet share and leave the request open, which is the
+       * half-settled state this settlement exists to prevent.
+       */
       refusal = {
         ok: false,
         status: 400,
         error:
-          "The recorded PayPal refund must equal the PayPal portion of this refund.",
-        code: "REFUND_AMOUNT_MISMATCH",
-      };
-      return null;
-    }
-
-    const registryRef = paypalRefundTransactionRef(paypal.transactionId);
-    const existingTransaction = await transaction.get(registryRef);
-
-    // Shared with the partial-refund route: the same PayPal refund id cannot
-    // settle twice, whichever route records it.
-    if (existingTransaction.exists) {
-      refusal = {
-        ok: false,
-        status: 409,
-        error: "That PayPal refund transaction has already been recorded.",
-        code: "DUPLICATE_TRANSACTION",
+          "This refund also returns money through PayPal. Record the PayPal refund instead, which credits the wallet share in the same transaction.",
+        code: "PAYPAL_PORTION_OUTSTANDING",
       };
       return null;
     }
 
     /*
-     * The wallet share is settled here rather than by a separate call, which is
-     * the whole point: a refund cannot be left with its PayPal side recorded
-     * and the customer's wallet still owed.
-     *
-     * `WALLET_CREDIT_MAX` does not apply: it is a rail on what an admin may add
-     * by hand, while this amount is the one the refund already fixed. The
-     * admin credit route exempts refunds for the same reason.
+     * The wallet share is settled here rather than by a separate call. The
+     * wallet-credit rail does not apply: it bounds what an admin may add by
+     * hand, while this amount is the one the refund already fixed.
      */
     let walletCredited = 0;
 
@@ -187,13 +203,17 @@ export async function settleRefund(
           }
         : {}),
 
-      "refundRequest.paypalRefundStatus": "completed",
-      "refundRequest.paypalRefundAmount": refundAmount,
-      "refundRequest.paypalRefundTransactionId": paypal.transactionId,
-      "refundRequest.paypalRefundedAt": FieldValue.serverTimestamp(),
+      ...(paypal
+        ? {
+            "refundRequest.paypalRefundStatus": "completed",
+            "refundRequest.paypalRefundAmount": refundAmount,
+            "refundRequest.paypalRefundTransactionId": paypal.transactionId,
+            "refundRequest.paypalRefundedAt": FieldValue.serverTimestamp(),
+          }
+        : {}),
 
       /*
-       * Both portions are returned by this point — just credited, already done,
+       * Both portions are returned by this point — just settled, already done,
        * or zero — so the request always closes with them.
        */
       ...refundCompletionFields(),
@@ -201,13 +221,15 @@ export async function settleRefund(
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    transaction.set(registryRef, {
-      transactionId: paypal.transactionId,
-      requestId: requestRef.id,
-      kind: "full",
-      amount: refundAmount,
-      createdAt: FieldValue.serverTimestamp(),
-    });
+    if (paypal && registryRef) {
+      transaction.set(registryRef, {
+        transactionId: paypal.transactionId,
+        requestId: requestRef.id,
+        kind: "full",
+        amount: refundAmount,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
 
     return { walletCredited, paypalRecorded: refundAmount };
   });

@@ -15,7 +15,7 @@ export type AdminAuditAction =
   | "refund.offered"
   | "refund.partial_offered"
   | "refund.partial_completed"
-  | "refund.paypal_recorded"
+  | "refund.settled"
   | "refund.completed"
   | "wallet.credit"
   | "wallet.refund"

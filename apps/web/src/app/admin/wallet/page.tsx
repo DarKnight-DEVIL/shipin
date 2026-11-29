@@ -57,7 +57,7 @@ export default function AdminWalletPage() {
               Wallet Credits
             </h1>
             <p className="mt-1 text-xs text-slate-400">
-              Manage customer wallet balances and refunds.
+              Manage customer wallet balances.
             </p>
           </div>
           <CustomerListPanel
@@ -77,8 +77,6 @@ export default function AdminWalletPage() {
             adding={state.adding}
             successMessage={state.successMessage}
             errorMessage={state.errorMessage}
-            refundMode={state.refundMode}
-            refundLoading={state.refundLoading}
             onAmountChange={state.setAmount}
             onDescriptionChange={state.setDescription}
             onSubmit={state.handleAddCredits}

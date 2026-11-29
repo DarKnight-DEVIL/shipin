@@ -1,5 +1,5 @@
 /**
- * @fileoverview Credit/refund form panel for admin wallet page.
+ * @fileoverview Credit form panel for the admin wallet page.
  */
 
 "use client";
@@ -14,8 +14,6 @@ interface CreditFormPanelProps {
   adding: boolean;
   successMessage: string;
   errorMessage: string;
-  refundMode: boolean;
-  refundLoading: boolean;
   onAmountChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onSubmit: () => void;
@@ -28,20 +26,10 @@ export function CreditFormPanel({
   adding,
   successMessage,
   errorMessage,
-  refundMode,
-  refundLoading,
   onAmountChange,
   onDescriptionChange,
   onSubmit,
 }: CreditFormPanelProps) {
-  if (refundLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 size={24} className="animate-spin text-purple-400" />
-      </div>
-    );
-  }
-
   if (!selectedCustomer) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -119,7 +107,7 @@ export function CreditFormPanel({
           type="text"
           value={description}
           onChange={(event) => onDescriptionChange(event.target.value)}
-          placeholder={refundMode ? "Refund" : "Admin credit"}
+          placeholder="Admin credit"
           className="w-full rounded-xl border border-slate-800 bg-slate-900/60 py-3 px-4 text-sm text-white placeholder-slate-600 focus:border-purple-500/50 focus:outline-none focus:ring-1 focus:ring-purple-500/50"
         />
       </div>
@@ -147,12 +135,7 @@ export function CreditFormPanel({
         {adding ? (
           <>
             <Loader2 size={18} className="animate-spin" />
-            {refundMode ? "Authorizing Refund..." : "Adding Credits..."}
-          </>
-        ) : refundMode ? (
-          <>
-            <CheckCircle2 size={18} />
-            Authorize Refund
+            Adding Credits...
           </>
         ) : (
           <>
@@ -163,9 +146,8 @@ export function CreditFormPanel({
       </button>
 
       <p className="text-center text-xs leading-5 text-slate-600">
-        {refundMode
-          ? "This refund will be recorded in the customer's wallet transaction history and linked to this request."
-          : "This action will be recorded in the customer's wallet transaction history."}
+        This action will be recorded in the customer&apos;s wallet transaction
+        history.
       </p>
     </div>
   );

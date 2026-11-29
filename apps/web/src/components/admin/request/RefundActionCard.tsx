@@ -89,6 +89,12 @@ function RefundActionCard({ request }: Props) {
   const [paypalRefundTransactionId, setPaypalRefundTransactionId] =
     useState("");
   /*
+   * Crediting a wallet moves money, so it takes two clicks: the first arms the
+   * button with the amount, the second settles. A wallet-only refund goes
+   * through the same endpoint as a PayPal one, with no PayPal share.
+   */
+  const [walletConfirm, setWalletConfirm] = useState(false);
+  /*
    * Only display this card when a customer
    * has actually requested a refund.
    */
@@ -173,12 +179,42 @@ function RefundActionCard({ request }: Props) {
 
   /*
    * ========================================
-   * WALLET REFUND NAVIGATION
+   * WALLET REFUND
    * ========================================
    */
 
-  function openWalletRefund() {
-    router.push(`/admin/wallet?refundRequest=${request.id}`);
+  async function creditWalletRefund() {
+    if (processing || walletRefund <= 0) {
+      return;
+    }
+
+    if (!walletConfirm) {
+      setWalletConfirm(true);
+      return;
+    }
+
+    try {
+      setProcessing(true);
+
+      await adminApi<void>(`/api/admin/requests/${request.id}/refund/settle`, {
+        method: "POST",
+        body: {},
+      });
+
+      toast.success("Wallet refund credited.");
+      setWalletConfirm(false);
+      router.refresh();
+    } catch (error) {
+      console.error("Failed to credit wallet refund:", error);
+
+      toast.error(
+        error instanceof AdminApiError
+          ? error.message
+          : "Unable to credit the wallet refund."
+      );
+    } finally {
+      setProcessing(false);
+    }
   }
 
   /*
@@ -202,7 +238,7 @@ function RefundActionCard({ request }: Props) {
     try {
       setProcessing(true);
 
-      await adminApi<void>(`/api/admin/requests/${request.id}/refund/paypal`, {
+      await adminApi<void>(`/api/admin/requests/${request.id}/refund/settle`, {
         method: "POST",
         body: {
           amount: paypalRefund,
@@ -496,7 +532,7 @@ function RefundActionCard({ request }: Props) {
             ) : (
               <button
                 type="button"
-                onClick={openWalletRefund}
+                onClick={creditWalletRefund}
                 disabled={processing}
                 className="
                   flex
@@ -517,7 +553,9 @@ function RefundActionCard({ request }: Props) {
                 "
               >
                 <Wallet size={18} />
-                Process ${walletRefund.toFixed(2)} Wallet Refund
+                {walletConfirm
+                  ? `Confirm $${walletRefund.toFixed(2)} Wallet Credit`
+                  : `Process $${walletRefund.toFixed(2)} Wallet Refund`}
               </button>
             )}
           </div>

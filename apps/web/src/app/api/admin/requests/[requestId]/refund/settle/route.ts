@@ -6,8 +6,8 @@ import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import { settleRefund } from "@/lib/paypal/settleRefund";
 import {
-  paypalRefundBodySchema,
   requestIdSchema,
+  settleRefundBodySchema,
   validateBody,
 } from "@/lib/validation";
 
@@ -26,18 +26,19 @@ async function requireAdminOrThrow(request: NextRequest) {
 }
 
 /**
- * POST /api/admin/requests/[requestId]/refund/paypal
+ * POST /api/admin/requests/[requestId]/refund/settle
  *
- * Finishes a full refund: records the PayPal transaction the admin just made
- * and credits the wallet share, in one transaction.
+ * The one endpoint that finishes a full refund. A refund that owes a PayPal
+ * share is settled here with the PayPal transaction id the admin just refunded;
+ * a wallet-only refund is settled with an empty body. Either way the wallet
+ * share is credited, the PayPal share (when there is one) is registered, and the
+ * request closes in the same transaction, so a refund cannot be left with one
+ * portion returned.
  *
- * The money itself was already returned through the PayPal dashboard, so this
- * endpoint never talks to PayPal. What it guarantees is that the two portions
- * land together: the request closes in the same commit that credits the wallet
- * and registers the transaction id, so there is no state where the PayPal side
- * is recorded and the customer's wallet is still owed (or the reverse). A retry
- * of a committed refund is refused as already completed rather than paying
- * twice.
+ * The money itself was already moved by the admin (through the PayPal dashboard
+ * or by this wallet credit), so nothing here talks to PayPal. What it guarantees
+ * is that both portions are recorded together and that a retry of a committed
+ * refund is refused as already completed rather than paying twice.
  */
 export const POST = withErrorHandler(
   async (
@@ -53,14 +54,15 @@ export const POST = withErrorHandler(
 
     const { requestId } = validatedParams.data;
 
-    let body: unknown;
+    // A wallet-only refund sends no body at all.
+    let body: unknown = {};
     try {
       body = await request.json();
     } catch {
-      throw createShipINError("Invalid request body.", "VALIDATION_ERROR", 400);
+      body = {};
     }
 
-    const parsedBody = validateBody(body, paypalRefundBodySchema);
+    const parsedBody = validateBody(body ?? {}, settleRefundBodySchema);
     if (!parsedBody.success) {
       throw createShipINError("Invalid request body.", "VALIDATION_ERROR", 400);
     }
@@ -69,7 +71,9 @@ export const POST = withErrorHandler(
 
     const settlement = await settleRefund({
       requestRef: adminDb.collection("requests").doc(requestId),
-      paypal: { transactionId, amount },
+      ...(transactionId !== undefined && amount !== undefined
+        ? { paypal: { transactionId, amount } }
+        : {}),
       walletTransactionRef: adminDb.collection("walletTransactions").doc(),
       actor: { uid: admin.uid, email: admin.email ?? null },
     });
@@ -85,14 +89,13 @@ export const POST = withErrorHandler(
     await recordAdminAudit({
       actorUid: admin.uid,
       actorEmail: admin.email,
-      action: "refund.paypal_recorded",
+      action: "refund.settled",
       targetType: "request",
       targetId: requestId,
       detail: {
-        amount: settlement.paypalRecorded,
-        transactionId,
         walletCredited: settlement.walletCredited,
-        fullyRefunded: true,
+        paypalAmount: settlement.paypalRecorded,
+        transactionId: transactionId ?? null,
       },
     });
 
@@ -100,10 +103,10 @@ export const POST = withErrorHandler(
       success: true,
       requestId,
       refund: {
-        amount: settlement.paypalRecorded,
-        transactionId,
-        walletCredited: settlement.walletCredited,
         status: "completed",
+        walletCredited: settlement.walletCredited,
+        paypalAmount: settlement.paypalRecorded,
+        transactionId: transactionId ?? null,
       },
     });
   }

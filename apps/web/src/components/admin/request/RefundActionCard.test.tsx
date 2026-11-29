@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Request } from "@/types/request";
@@ -12,6 +12,10 @@ vi.mock("@/lib/adminApiClient", () => ({
   AdminApiError: class AdminApiError extends Error {},
   adminApi: vi.fn(),
 }));
+
+import { adminApi } from "@/lib/adminApiClient";
+
+const settle = () => vi.mocked(adminApi);
 
 import RequestDetailsView from "./RefundActionCard";
 
@@ -63,6 +67,41 @@ describe("RefundActionCard", () => {
     expect(
       screen.getByRole("button", { name: "Complete Refund" })
     ).toBeDisabled();
+  });
+
+  it("settles a wallet-only refund through the refund endpoint after a confirm", async () => {
+    settle().mockClear();
+
+    render(
+      <RequestDetailsView
+        request={requestWith({
+          preference: "wallet",
+          amount: 25,
+          walletAmount: 25,
+          paypalAmount: 0,
+        })}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Process $25.00 Wallet Refund" })
+    );
+
+    // The first click only arms the button: crediting a wallet moves money.
+    expect(settle()).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Confirm $25.00 Wallet Credit",
+      })
+    );
+
+    await waitFor(() =>
+      expect(settle()).toHaveBeenCalledWith(
+        "/api/admin/requests/req-1/refund/settle",
+        { method: "POST", body: {} }
+      )
+    );
   });
 
   it("offers the wallet step once the PayPal share is already recorded", () => {

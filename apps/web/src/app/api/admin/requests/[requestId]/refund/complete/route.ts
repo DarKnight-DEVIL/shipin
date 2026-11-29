@@ -35,8 +35,9 @@ async function requireAdminOrThrow(request: NextRequest) {
  * Finalises an admin-initiated refund once every portion has been handled.
  *
  * No money moves here: the wallet portion is credited by
- * `/api/admin/wallet/credit` (which also sets `walletStatus`) and the PayPal
- * portion is recorded by `/refund/paypal`. This endpoint is the explicit
+ * `/api/admin/wallet/credit` (wallet-only refunds) or by `/refund/settle`,
+ * which credits the wallet share in the same transaction it records the PayPal
+ * portion. This endpoint is the explicit
  * "everything is done" transition, and it refuses to run while a portion is
  * still outstanding so a request can never be marked refunded with money
  * unreturned.

@@ -24,7 +24,7 @@ function windowAt(pathname: string) {
       set.add(listener);
       listeners.set(name, set);
     },
-    removeEventListener: (name: string, listener: EventListener) => {
+    removeEventListener: (name: string, _listener: EventListener) => {
       listeners.delete(name);
     },
     emit(name: string, event: unknown) {

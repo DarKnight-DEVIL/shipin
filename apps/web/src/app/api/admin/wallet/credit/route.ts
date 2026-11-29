@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 
 import crypto from "crypto";
 
-import { FieldValue } from "firebase-admin/firestore";
-
 import { adminDb } from "@/lib/firebaseAdmin";
 
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
@@ -15,9 +13,7 @@ import {
   readIdempotentResponse,
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
-import { minorFromStored } from "@/lib/money";
 import { creditWallet } from "@/lib/wallet/creditWallet";
-import { refundCompletionFields, refundPortions } from "@/lib/paypal/refundSettlement";
 import { walletCreditMax } from "@/config/walletCreditLimit";
 
 interface CreditResponse {
@@ -27,8 +23,8 @@ interface CreditResponse {
   creditAdded: number;
   newBalance: number;
   transactionId: string;
-  type: "refund" | "admin_credit";
-  /** Set on a manual credit when the customer has a refund still pending. */
+  type: "admin_credit";
+  /** Set when the customer has a refund still pending. */
   warning?: string;
 }
 
@@ -56,10 +52,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    const { customerId, amount, description, type } = parsed.data;
-    const requestId = parsed.data.requestId ?? null;
-
-    const isRefund = type === "refund";
+    const { customerId, amount, description } = parsed.data;
 
     const idempotencyKey = readIdempotencyKey(request);
     const replayScope = {
@@ -74,29 +67,30 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     }
 
     /*
-     * A manual credit is not linked to any refundRequest. If the customer has
-     * one pending, say so on the response: an admin who meant to process that
-     * refund has just issued an unlinked credit, and completing the refund
-     * later would credit the wallet a second time. Advisory only — a goodwill
-     * credit while a refund is pending is legitimate, so this warns rather
-     * than refuses; the reconciliation job remains the backstop.
+     * A refund is settled by `/api/admin/requests/[id]/refund/settle`, never by
+     * this route: that endpoint credits the wallet share and records the PayPal
+     * share in one transaction. This route issues credits an admin chooses, so a
+     * credit landing while the customer has a refund pending is unlinked to it,
+     * and completing that refund later would credit the wallet a second time.
+     * Advisory only — a goodwill credit while a refund is pending is legitimate,
+     * so this warns rather than refuses; the reconciliation job remains the
+     * backstop.
      */
     let pendingRefundWarning: string | undefined;
-    if (!isRefund) {
-      const pendingRefund = await adminDb
-        .collection("requests")
-        .where("userId", "==", customerId)
-        .where("refundRequest.status", "==", "requested")
-        // firestore-list: internal — existence check; one document decides the warning.
-        .limit(1)
-        .get();
 
-      if (!pendingRefund.empty) {
-        pendingRefundWarning =
-          "This customer has a pending refund request. This credit is not " +
-          "linked to it — completing the refund later will credit the wallet " +
-          "again.";
-      }
+    const pendingRefund = await adminDb
+      .collection("requests")
+      .where("userId", "==", customerId)
+      .where("refundRequest.status", "==", "requested")
+      // firestore-list: internal — existence check; one document decides the warning.
+      .limit(1)
+      .get();
+
+    if (!pendingRefund.empty) {
+      pendingRefundWarning =
+        "This customer has a pending refund request. This credit is not " +
+        "linked to it — completing the refund later will credit the wallet " +
+        "again.";
     }
 
     /*
@@ -119,39 +113,13 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      */
     const creditMax = walletCreditMax();
 
-    /*
-     * The rail bounds what an admin may add by hand. A refund is not a
-     * discretionary credit: the customer is owed an amount the refund already
-     * fixed, and the refund branch below checks it equals the recorded wallet
-     * portion, so capping it would only stop a legitimate refund until someone
-     * raised `WALLET_CREDIT_MAX`. `/refund/paypal` credits the same share and
-     * never applied the cap, so capping here made the two paths disagree.
-     */
-    if (!isRefund && creditAmount > creditMax) {
+    if (creditAmount > creditMax) {
       return NextResponse.json(
         {
           success: false,
           error: `A maximum of ${creditMax.toLocaleString("en-US")} credits can be added at once.`,
           code: "CREDIT_LIMIT_EXCEEDED",
           limit: creditMax,
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    /*
-     * ========================================
-     * REFUND VALIDATION
-     * ========================================
-     */
-
-    if (isRefund && !requestId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Request ID is required for a refund.",
         },
         {
           status: 400,
@@ -189,16 +157,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     /*
      * ========================================
-     * REQUEST REFERENCE
-     * ========================================
-     */
-
-    const requestRef = requestId
-      ? adminDb.collection("requests").doc(requestId)
-      : null;
-
-    /*
-     * ========================================
      * ATOMIC WALLET CREDIT
      * ========================================
      */
@@ -210,15 +168,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
        */
 
       const customerSnapshot = await transaction.get(customerRef);
-
-      /*
-       * If this is a refund, read the
-       * request inside the same transaction.
-       */
-
-      const requestSnapshot = requestRef
-        ? await transaction.get(requestRef)
-        : null;
 
       /*
        * The real idempotency guard. It has to run inside the transaction,
@@ -259,87 +208,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
       /*
        * ====================================
-       * REFUND REQUEST VALIDATION
-       * ====================================
-       */
-
-      if (isRefund) {
-        if (!requestSnapshot || !requestSnapshot.exists) {
-          throw new Error("REQUEST_NOT_FOUND");
-        }
-
-        const requestData = requestSnapshot.data();
-
-        /*
-         * Make absolutely sure the
-         * request belongs to this user.
-         */
-
-        if (requestData?.userId !== customerId) {
-          throw new Error("REQUEST_CUSTOMER_MISMATCH");
-        }
-
-        /*
-         * Only an active refund request
-         * can be processed.
-         */
-
-        if (requestData?.refundRequest?.status !== "requested") {
-          throw new Error("REFUND_NOT_REQUESTED");
-        }
-
-        /*
-         * Prevent accidental double
-         * wallet refunds.
-         */
-
-        if (requestData?.refundRequest?.walletStatus === "completed") {
-          throw new Error("WALLET_REFUND_ALREADY_COMPLETED");
-        }
-
-        const recordedWalletMinor = minorFromStored(
-          requestData?.refundRequest?.walletAmount ?? 0
-        );
-        const requestedCreditMinor = minorFromStored(creditAmount);
-
-        if (recordedWalletMinor <= 0) {
-          throw new Error("REFUND_HAS_NO_WALLET_PORTION");
-        }
-
-        if (recordedWalletMinor !== requestedCreditMinor) {
-          throw new Error("REFUND_AMOUNT_MISMATCH");
-        }
-
-        /*
-         * A refund that also returns money through PayPal is finished by
-         * `/refund/paypal`, which credits this share in the same transaction
-         * that records the PayPal refund. Crediting the wallet here would commit
-         * one portion and leave the request open — the half-settled state the
-         * single-transaction refund exists to prevent.
-         */
-        const portions = refundPortions(requestData?.refundRequest);
-
-        if (portions.paypalAmount > 0 && !portions.paypalDone) {
-          throw new Error("REFUND_HAS_PAYPAL_PORTION");
-        }
-      }
-
-      /*
-       * ====================================
-       * CURRENT BALANCE
-       * ====================================
-       */
-
-      /*
-       * ====================================
        * CREDIT THE WALLET
        * ====================================
        *
        * The balance and its ledger entry are written by the shared credit, the
-       * same one every refund route uses: adding money to a wallet is one
+       * same one the refund settlement uses: adding money to a wallet is one
        * operation, whichever workflow asked for it. The replay copy an
-       * idempotent request returns names the new balance, so it is built from
-       * the credit's result rather than predicted before it.
+       * idempotent request stores names the new balance, so it is built from the
+       * credit's result rather than predicted before it.
        */
 
       const buildResponse = (balances: {
@@ -352,7 +228,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         creditAdded: creditAmount,
         newBalance: balances.balance,
         transactionId: transactionRef.id,
-        type: isRefund ? "refund" : "admin_credit",
+        type: "admin_credit",
         ...(pendingRefundWarning ? { warning: pendingRefundWarning } : {}),
       });
 
@@ -364,9 +240,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         ledgerRef: transactionRef,
         userId: customerId,
         amount: creditAmount,
-        type: isRefund ? "refund" : "admin_credit",
+        type: "admin_credit",
         description,
-        requestId,
+        requestId: null,
         createdBy: admin.uid,
         createdByEmail: admin.email || null,
         ...(idempotencyKey
@@ -381,36 +257,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       });
 
       const response: CreditResponse = replayResponse ?? buildResponse(change);
-
-      /*
-       * ====================================
-       * MARK REFUND PORTION COMPLETE
-       * ====================================
-       */
-
-      if (isRefund && requestRef) {
-        const refundRequest = requestSnapshot?.data()?.refundRequest;
-
-        /*
-         * Ask the shared helper about the state this write produces, not the
-         * one it read: the wallet portion is completed here, so a refund whose
-         * PayPal side is already recorded is finished by this transaction.
-         */
-        const { settled } = refundPortions({
-          ...refundRequest,
-          walletStatus: "completed",
-        });
-
-        transaction.update(requestRef, {
-          "refundRequest.walletStatus": "completed",
-
-          "refundRequest.walletCompletedAt": FieldValue.serverTimestamp(),
-
-          ...(settled ? refundCompletionFields() : {}),
-
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      }
 
       return { replayed: false as const, response };
     });
@@ -433,13 +279,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     await recordAdminAudit({
       actorUid: admin.uid,
       actorEmail: admin.email,
-      action: isRefund ? "wallet.refund" : "wallet.credit",
+      action: "wallet.credit",
       targetType: "user",
       targetId: customerId,
       detail: {
-        type: isRefund ? "refund" : "admin_credit",
+        type: "admin_credit",
         amount: creditAmount,
-        requestId,
       },
     });
 
@@ -499,89 +344,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           {
             status: 404,
           }
-        );
-      }
-
-      if (error.message === "REQUEST_NOT_FOUND") {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "Refund request could not be found.",
-          },
-          {
-            status: 404,
-          }
-        );
-      }
-
-      if (error.message === "REQUEST_CUSTOMER_MISMATCH") {
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              "This refund request does not belong to the selected customer.",
-          },
-          {
-            status: 400,
-          }
-        );
-      }
-
-      if (error.message === "REFUND_NOT_REQUESTED") {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "This request does not have an active refund request.",
-          },
-          {
-            status: 400,
-          }
-        );
-      }
-
-      if (error.message === "WALLET_REFUND_ALREADY_COMPLETED") {
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              "The wallet portion of this refund has already been completed.",
-          },
-          {
-            status: 400,
-          }
-        );
-      }
-
-      if (error.message === "REFUND_HAS_NO_WALLET_PORTION") {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "This refund has no wallet portion to credit.",
-          },
-          { status: 400 }
-        );
-      }
-
-      if (error.message === "REFUND_HAS_PAYPAL_PORTION") {
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              "This refund also returns money through PayPal. Record the PayPal refund from the request, which credits the wallet share in the same transaction.",
-            code: "REFUND_HAS_PAYPAL_PORTION",
-          },
-          { status: 400 }
-        );
-      }
-
-      if (error.message === "REFUND_AMOUNT_MISMATCH") {
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              "The wallet credit must equal the recorded wallet portion of this refund.",
-          },
-          { status: 400 }
         );
       }
 

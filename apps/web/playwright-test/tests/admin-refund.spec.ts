@@ -80,6 +80,7 @@ type RefundBody = {
     status?: string;
     // Present when the same settlement also returned the wallet share.
     walletCredited?: number;
+    paypalAmount?: number;
   };
   refundRequest?: {
     status?: string;
@@ -241,8 +242,8 @@ test.describe("Admin refund (staging)", () => {
     });
 
     if (initiated.paypalAmount > 0) {
-      await test.step("the PayPal portion cannot be recorded twice over", async () => {
-        const response = await request.post(`${requestPath}/refund/paypal`, {
+      await test.step("settlement refuses a PayPal amount that is not the portion", async () => {
+        const response = await request.post(`${requestPath}/refund/settle`, {
           headers: await adminHeaders(idToken),
           data: {
             amount: round(initiated.paypalAmount + 10),
@@ -258,62 +259,42 @@ test.describe("Admin refund (staging)", () => {
     }
 
     /*
-     * Order matters. A refund that still owes a PayPal portion cannot be
-     * half-settled through /api/admin/wallet/credit: that rail bounds what an
-     * admin may add by hand and refuses with PAYPAL_PORTION_OUTSTANDING while a
-     * PayPal share is outstanding. Recording the PayPal portion credits the
-     * wallet share in the same transaction, so the mixed case is one call and
-     * the wallet-only case keeps the credit rail.
+     * One call settles the refund. A refund that still owes a PayPal portion
+     * cannot be half-settled through /api/admin/wallet/credit - that rail
+     * bounds what an admin may add by hand and refuses with
+     * PAYPAL_PORTION_OUTSTANDING while a PayPal share is outstanding - so the
+     * wallet share is credited inside this settlement instead. A wallet-only
+     * refund keeps the credit rail.
      */
     const transactionId = `SMOKE-${Date.now()}`;
 
-    if (initiated.paypalAmount > 0) {
-      await test.step("record the PayPal portion, which also returns the wallet share", async () => {
-        const response = await request.post(`${requestPath}/refund/paypal`, {
-          headers: await adminHeaders(idToken),
-          data: { amount: round(initiated.paypalAmount), transactionId },
-        });
-        const body = await readJson(response);
+    await test.step("settle every portion in one call", async () => {
+      const response = await request.post(`${requestPath}/refund/settle`, {
+        headers: await adminHeaders(idToken),
+        data:
+          initiated.paypalAmount > 0
+            ? { amount: round(initiated.paypalAmount), transactionId }
+            : {},
+      });
+      const body = await readJson(response);
 
-        expect(
-          response.status(),
-          `PayPal portion failed: ${body.error ?? "unknown error"}`
-        ).toBe(200);
+      expect(
+        response.status(),
+        `settlement failed: ${body.error ?? "unknown error"}`
+      ).toBe(200);
 
+      expect(body.refund?.status).toBe("completed");
+      expect(round(Number(body.refund?.walletCredited ?? 0))).toBe(
+        round(initiated.walletAmount)
+      );
+      expect(round(Number(body.refund?.paypalAmount ?? 0))).toBe(
+        round(initiated.paypalAmount)
+      );
+
+      if (initiated.paypalAmount > 0) {
         expect(body.refund?.transactionId).toBe(transactionId);
-        // The last portion to land finalises the request by itself.
-        expect(body.refund?.status).toBe("completed");
-        expect(round(Number(body.refund?.walletCredited ?? 0))).toBe(
-          round(initiated.walletAmount)
-        );
-      });
-    }
-
-    if (initiated.paypalAmount === 0 && initiated.walletAmount > 0) {
-      await test.step("return the wallet portion of a wallet-only refund", async () => {
-        const response = await request.post("/api/admin/wallet/credit", {
-          headers: await adminHeaders(idToken),
-          data: {
-            customerId: settings.customerId,
-            amount: initiated.walletAmount,
-            type: "refund",
-            requestId: settings.requestId,
-            description: "Staging smoke test refund",
-          },
-        });
-        const body = await readJson(response);
-
-        expect(
-          response.status(),
-          `wallet credit failed: ${body.error ?? "unknown error"}`
-        ).toBe(200);
-
-        expect(body.creditAdded).toBe(round(initiated.walletAmount));
-        expect(
-          round(Number(body.previousBalance) + initiated.walletAmount)
-        ).toBe(body.newBalance);
-      });
-    }
+      }
+    });
 
     await test.step("completing is a no-op once every portion is settled", async () => {
       const response = await request.post(`${requestPath}/refund/complete`, {
@@ -343,13 +324,19 @@ test.describe("Admin refund (staging)", () => {
       expect(body.success).toBe(false);
     });
 
-    await test.step("a second PayPal record is refused", async () => {
-      const response = await request.post(`${requestPath}/refund/paypal`, {
+    await test.step("a second settlement is refused rather than paying twice", async () => {
+      const response = await request.post(`${requestPath}/refund/settle`, {
         headers: await adminHeaders(idToken),
-        data: { amount: 1, transactionId: `SMOKE-DUP-${Date.now()}` },
+        data:
+          initiated.paypalAmount > 0
+            ? { amount: round(initiated.paypalAmount), transactionId }
+            : {},
       });
 
-      expect(response.status()).toBe(400);
+      expect([400, 409]).toContain(response.status());
+
+      const body = await readJson(response);
+      expect(body.success).toBe(false);
     });
   });
 });

@@ -61,7 +61,7 @@ vi.mock("@/lib/firebaseAdmin", async () => {
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { stableHash } from "@/lib/stableHash";
-import { POST as completeFullRefund } from "@/app/api/admin/requests/[requestId]/refund/paypal/route";
+import { POST as completeFullRefund } from "@/app/api/admin/requests/[requestId]/refund/settle/route";
 import { POST as completePartialRefund } from "@/app/api/admin/requests/[requestId]/partial-refund/complete/route";
 
 const context = (requestId: string) => ({

@@ -74,7 +74,7 @@ clients branch on it rather than on the status alone.
 | `/api/admin/requests/[requestId]/refund` | admin |
 | `/api/admin/requests/[requestId]/refund-offer` | admin |
 | `/api/admin/requests/[requestId]/refund/complete` | admin |
-| `/api/admin/requests/[requestId]/refund/paypal` | admin |
+| `/api/admin/requests/[requestId]/refund/settle` | admin |
 | `/api/admin/requests/[requestId]/shipment` | admin |
 | `/api/admin/requests/[requestId]/tracking/refresh` | admin |
 | `/api/admin/requests/[requestId]/warehouse/checklist` | admin |

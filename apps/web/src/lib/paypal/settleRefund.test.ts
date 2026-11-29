@@ -159,6 +159,49 @@ describe("settleRefund", () => {
     );
   });
 
+  it("settles a wallet-only refund and closes it", async () => {
+    mocks.requestGet.mockResolvedValue({
+      exists: true,
+      data: () => requestDocument({ paypalAmount: 0 }),
+    });
+
+    await expect(settleRefund(input({ paypal: undefined }))).resolves.toEqual({
+      ok: true,
+      walletCredited: 20,
+      paypalRecorded: 0,
+    });
+
+    expect(writes().wallet?.[1]).toMatchObject({ balance: 70 });
+    expect(writes().ledger?.[1]).toMatchObject({ amount: 20, type: "refund" });
+    // Nothing was returned through PayPal, so no transaction is registered.
+    expect(writes().registry).toBeUndefined();
+    expect(writes().request?.[1]).toMatchObject({
+      "refundRequest.walletStatus": "completed",
+      "refundRequest.status": "completed",
+      status: "refunded",
+    });
+    expect(writes().request?.[1]).not.toHaveProperty(
+      "refundRequest.paypalRefundStatus"
+    );
+  });
+
+  it("refuses a wallet-only call while the PayPal share is still owed", async () => {
+    mocks.requestGet.mockResolvedValue({
+      exists: true,
+      data: () => requestDocument(),
+    });
+
+    await expect(settleRefund(input({ paypal: undefined }))).resolves.toMatchObject({
+      ok: false,
+      status: 400,
+      code: "PAYPAL_PORTION_OUTSTANDING",
+    });
+
+    // Nothing was committed: the wallet share cannot land on its own.
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
   it("completes a refund that has no wallet portion", async () => {
     mocks.requestGet.mockResolvedValue({
       exists: true,

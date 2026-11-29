@@ -3,12 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
-  searchRef: { value: null as string | null },
-  replace: vi.fn(),
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
   customerApi: vi.fn(),
   getCustomersWithWallets: vi.fn(),
-  getRefundRequestDetails: vi.fn(),
   /** Class-shaped so `instanceof CustomerApiError` works in the hook. */
   CustomerApiError: class CustomerApiError extends Error {
     code?: string;
@@ -19,10 +16,6 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace, push: vi.fn() }),
-  useSearchParams: () => ({ get: () => mocks.searchRef.value }),
-}));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("@/lib/customerApiClient", () => ({
   customerApi: mocks.customerApi,
@@ -32,7 +25,6 @@ vi.mock("@/lib/customerApiClient", () => ({
 }));
 vi.mock("@/features/admin/client/customersClient", () => ({
   getCustomersWithWallets: mocks.getCustomersWithWallets,
-  getRefundRequestDetails: mocks.getRefundRequestDetails,
 }));
 
 import { useAdminWallet } from "./useAdminWallet";
@@ -43,15 +35,9 @@ const customers = [
 ] as unknown as AdminCustomer[];
 
 beforeEach(() => {
-  mocks.searchRef.value = null;
-  mocks.replace.mockReset();
   Object.values(mocks.toast).forEach((fn) => fn.mockReset());
   mocks.customerApi.mockReset().mockResolvedValue({ success: true });
   mocks.getCustomersWithWallets.mockReset().mockResolvedValue(customers);
-  mocks.getRefundRequestDetails.mockReset().mockResolvedValue({
-    userId: "c1",
-    walletRefundAmount: 25.5,
-  });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -135,7 +121,6 @@ describe("useAdminWallet — crediting", () => {
     expect(result.current.amount).toBe("");
     expect(result.current.description).toBe("");
     expect(mocks.getCustomersWithWallets).toHaveBeenCalledTimes(2);
-    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it("uses the default description when none is given", async () => {
@@ -257,77 +242,3 @@ describe("useAdminWallet — crediting", () => {
   });
 });
 
-describe("useAdminWallet — refund mode", () => {
-  it("loads the refund request from the query string", async () => {
-    mocks.searchRef.value = "req-9";
-    const { result } = renderHook(() => useAdminWallet());
-
-    await waitFor(() => expect(result.current.refundLoading).toBe(false));
-
-    expect(mocks.getRefundRequestDetails).toHaveBeenCalledWith("req-9");
-    expect(result.current.refundMode).toBe(true);
-    expect(result.current.refundRequestId).toBe("req-9");
-    await waitFor(() => expect(result.current.selectedCustomer?.id).toBe("c1"));
-    expect(result.current.amount).toBe("25.5");
-  });
-
-  it("returns to the wallet page after a refund credit", async () => {
-    mocks.searchRef.value = "req-9";
-    const { result } = renderHook(() => useAdminWallet());
-
-    await waitFor(() => expect(result.current.amount).toBe("25.5"));
-    await act(async () => {
-      await result.current.handleAddCredits();
-    });
-
-    expect(result.current.successMessage).toBe("Refund of $25.50 authorized.");
-    expect(mocks.replace).toHaveBeenCalledWith("/admin/wallet");
-    // Refund mode must travel the route's refund path: the type and request id
-    // are what trigger the amount-match validation and the in-transaction
-    // completion of the refundRequest state.
-    expect(mocks.customerApi).toHaveBeenCalledWith("/api/admin/wallet/credit", {
-      method: "POST",
-      body: {
-        customerId: "c1",
-        amount: 25.5,
-        description: "Refund",
-        type: "refund",
-        requestId: "req-9",
-      },
-    });
-  });
-
-  it("posts a plain manual credit outside refund mode", async () => {
-    const { result } = await mount();
-
-    await act(async () => {
-      result.current.setSelectedCustomer(customers[0]);
-      result.current.setAmount("12.5");
-    });
-    await act(async () => {
-      await result.current.handleAddCredits();
-    });
-
-    expect(mocks.customerApi).toHaveBeenCalledWith("/api/admin/wallet/credit", {
-      method: "POST",
-      body: {
-        customerId: "c1",
-        amount: 12.5,
-        description: "Admin credit",
-      },
-    });
-  });
-
-  it("reports a refund load failure", async () => {
-    mocks.searchRef.value = "req-9";
-    mocks.getRefundRequestDetails.mockRejectedValue(new Error("missing"));
-    const { result } = renderHook(() => useAdminWallet());
-
-    await waitFor(() =>
-      expect(result.current.errorMessage).toBe(
-        "Failed to load refund request details."
-      )
-    );
-    expect(result.current.refundLoading).toBe(false);
-  });
-});

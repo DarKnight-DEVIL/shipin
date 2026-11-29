@@ -174,14 +174,12 @@ export const supportMessageBodySchema = z.object({
 export const adminCreditBodySchema = z.object({
   customerId: idSchema,
   amount: moneySchema,
-  type: z.enum(["credit", "refund"]).optional(),
   description: z
     .string()
     .trim()
     .max(200)
     .optional()
     .default("Credit issued by admin"),
-  requestId: idSchema.optional().nullable(),
 });
 
 /** POST /api/admin/requests/[id]/refund */
@@ -201,15 +199,26 @@ export const completePartialRefundBodySchema = z.object({
   paypalRefundTransactionId: z.string().trim().max(128).optional().default(""),
 });
 
-/** POST /api/admin/requests/[id]/refund/paypal */
-export const paypalRefundBodySchema = z.object({
-  amount: moneySchema,
-  transactionId: z
-    .string()
-    .trim()
-    .min(1, "Transaction ID is required.")
-    .max(128, "Transaction ID is too long."),
-});
+/**
+ * POST /api/admin/requests/[id]/refund/settle
+ *
+ * A wallet-only refund sends an empty body; a refund with a PayPal share sends
+ * both fields. Sending only one of them is a mistake either way, so it is
+ * refused rather than guessed.
+ */
+export const settleRefundBodySchema = z
+  .object({
+    amount: moneySchema.optional(),
+    transactionId: z.string().trim().min(1).max(128).optional(),
+  })
+  .refine(
+    (body) =>
+      (body.amount === undefined) === (body.transactionId === undefined),
+    {
+      message: "A PayPal refund needs both an amount and a transaction ID.",
+      path: ["transactionId"],
+    }
+  );
 
 /** POST /api/requests/[id]/refund (customer) */
 export const customerRefundBodySchema = z.object({
