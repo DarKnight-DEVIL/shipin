@@ -136,12 +136,8 @@ export const GET = withErrorHandler(
       );
     }
 
-    const from = parsedQuery.data.from
-      ? new Date(`${parsedQuery.data.from}T00:00:00Z`)
-      : undefined;
-    const to = parsedQuery.data.to
-      ? new Date(`${parsedQuery.data.to}T23:59:59Z`)
-      : undefined;
+    // Both ends are resolved by the schema: an omitted range is the last 92 days.
+    const { from, to } = parsedQuery.data;
 
     let header: string[];
     let rows: string[][];
@@ -253,7 +249,11 @@ export const GET = withErrorHandler(
       action: "report.exported",
       targetType: "user",
       targetId: type,
-      detail: { rows: rows.length, from: parsedQuery.data.from ?? null, to: parsedQuery.data.to ?? null },
+      detail: {
+        rows: rows.length,
+        from: from.toISOString(),
+        to: to.toISOString(),
+      },
     });
 
     const csv = [header, ...rows].map(csvRow).join("\r\n");

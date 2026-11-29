@@ -660,29 +660,35 @@ export const broadcastBodySchema = z.object({
 });
 
 /** GET /api/admin/reports/[type] - bounded export window. */
+/** A quarter of data: exports are for analysis, not archival. */
+export const REPORT_WINDOW_DAYS = 92;
+
+const REPORT_WINDOW_MS = REPORT_WINDOW_DAYS * 86_400_000;
+
 export const reportQuerySchema = z
   .object({
     from: z.string().date().optional(),
     to: z.string().date().optional(),
   })
-  .refine(
-    (q) => {
-      if (!q.from && !q.to) return true;
-      const from = q.from ? new Date(`${q.from}T00:00:00Z`) : null;
-      const to = q.to ? new Date(`${q.to}T23:59:59Z`) : null;
-      if (from && Number.isNaN(from.getTime())) return false;
-      if (to && Number.isNaN(to.getTime())) return false;
-      if (from && to && from > to) return false;
-      // A quarter of data is the ceiling: exports are for analysis, not archival.
-      const days =
-        from && to ? Math.round((to.getTime() - from.getTime()) / 86_400_000) : 92;
-      return days <= 92;
-    },
-    {
-      message:
-        "Give a from/to range of at most 92 days, with from not after to.",
-    }
-  );
+  /*
+   * Both ends are always resolved, because an export with no range used to mean
+   * "read the collection from the oldest document". A missing end is filled
+   * from the other, so the span check below applies to one supplied bound too:
+   * `from=2020-01-01` alone is refused rather than spanning six years.
+   */
+  .transform((q) => {
+    const to = q.to ? new Date(`${q.to}T23:59:59Z`) : new Date();
+    const from = q.from
+      ? new Date(`${q.from}T00:00:00Z`)
+      : new Date(to.getTime() - REPORT_WINDOW_MS);
+    return { from, to };
+  })
+  .refine((window) => window.from <= window.to, {
+    message: "Give a from/to range of at most 92 days, with from not after to.",
+  })
+  .refine((window) => window.to.getTime() - window.from.getTime() <= REPORT_WINDOW_MS, {
+    message: "Give a from/to range of at most 92 days, with from not after to.",
+  });
 
 /**
  * POST /api/admin/users/[uid]/delete - removing a throwaway account.

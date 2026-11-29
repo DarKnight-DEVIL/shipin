@@ -274,12 +274,62 @@ describe("GET /api/admin/reports/[type]", () => {
       ["createdAt", ">=", new Date("2026-10-01T00:00:00Z")],
       ["createdAt", "<=", new Date("2026-12-01T23:59:59Z")],
     ]);
-    // The window is recorded in the audit entry.
+    // The window that actually applied is recorded in the audit entry.
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: expect.objectContaining({ from: "2026-10-01", to: "2026-12-01" }),
+        detail: expect.objectContaining({
+          from: "2026-10-01T00:00:00.000Z",
+          to: "2026-12-01T23:59:59.000Z",
+        }),
       })
     );
+  });
+
+  it("defaults to the last 92 days when no range is given", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"));
+
+    try {
+      const whereCalls: unknown[][] = [];
+      const chain: Record<string, unknown> = {};
+      chain.where = (...args: unknown[]) => {
+        whereCalls.push(args);
+        return chain;
+      };
+      for (const method of ["orderBy", "limit", "startAfter"]) {
+        chain[method] = () => chain;
+      }
+      chain.get = async () => page([requestDoc()]);
+      mocks.collection.mockReturnValue(chain);
+
+      const res = await GET(REQUEST_URL("requests"), context("requests"));
+
+      expect(res.status).toBe(200);
+      // An export without dates is a quarter of data, not the whole collection.
+      expect(whereCalls).toEqual([
+        ["createdAt", ">=", new Date("2026-08-29T12:00:00.000Z")],
+        ["createdAt", "<=", new Date("2026-11-29T12:00:00.000Z")],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses a single from bound older than the 92-day ceiling", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"));
+
+    try {
+      const res = await GET(
+        REQUEST_URL("requests", "?from=2026-01-01"),
+        context("requests")
+      );
+
+      expect(res.status).toBe(400);
+      expect(mocks.collection).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("pages with the last document so a window larger than one page is exported whole", async () => {
