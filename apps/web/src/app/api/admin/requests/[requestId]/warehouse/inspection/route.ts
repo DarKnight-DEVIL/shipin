@@ -25,7 +25,7 @@ export const PUT = withErrorHandler(
   ) => {
     try {
       try {
-        await requireAdmin(request);
+        await requireAdmin(request, "warehouse");
       } catch (error) {
         const authError = getAdminAuthError(error);
 

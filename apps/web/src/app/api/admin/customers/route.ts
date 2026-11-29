@@ -35,7 +35,7 @@ export interface RefundRequestDetails {
 }
 
 async function handleGetCustomers(request: NextRequest): Promise<NextResponse> {
-  await requireAdmin(request);
+  await requireAdmin(request, "users");
 
   const url = new URL(request.url);
   const requestId = url.searchParams.get("requestId") || null;

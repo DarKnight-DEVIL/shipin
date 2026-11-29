@@ -30,7 +30,7 @@ export const POST = withErrorHandler(
 
       let admin;
       try {
-        admin = await requireAdmin(req);
+        admin = await requireAdmin(req, "money");
       } catch (error) {
         const authErr = getAdminAuthError(error);
         if (

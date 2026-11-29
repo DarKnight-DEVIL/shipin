@@ -186,6 +186,32 @@ describe("requireAdmin — profile and role", () => {
     ).rejects.toThrow(code);
   });
 
+  it("grants every scope when the profile lists none", async () => {
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }), "money")
+    ).resolves.toMatchObject({ uid: UID });
+  });
+
+  it("refuses a scope the profile does not carry", async () => {
+    mocks.users.set(UID, adminUser({ adminScopes: ["reports"] }));
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }), "money")
+    ).rejects.toThrow("ADMIN_SCOPE_REQUIRED");
+  });
+
+  it("grants a scope the profile lists", async () => {
+    mocks.users.set(UID, adminUser({ adminScopes: ["money", "reports"] }));
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }), "reports")
+    ).resolves.toMatchObject({ uid: UID });
+  });
+
   it("verifies a supplied TOTP code before rejecting it", async () => {
     //
     // The work happens either way, so response time does not reveal whether the

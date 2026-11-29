@@ -21,6 +21,11 @@ export type AdminAuditAction =
   | "wallet.refund"
   | "wallet.balance_read"
   | "mfa.reset"
+  | "user.blocked"
+  | "user.unblocked"
+  | "user.scopes_changed"
+  | "notification.broadcast"
+  | "report.exported"
   // Bypasses a security control, so the reason is mandatory and stored in detail.
   | "user.email.verify_override"
   // Irreversible: the reason and the address typed to confirm go into detail.

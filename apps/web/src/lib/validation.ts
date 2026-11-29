@@ -634,6 +634,76 @@ export const adminEmailVerifyBodySchema = z.object({
     .max(200, "Keep the reason under 200 characters."),
 });
 
+/** POST /api/admin/users/[uid]/block - suspend or re-enable an account. */
+export const userBlockBodySchema = z.object({
+  action: z.enum(["suspend", "unsuspend"]),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Give a reason of at least 3 characters.")
+    .max(200, "Keep the reason under 200 characters."),
+});
+
+/** POST /api/admin/notifications/broadcast - an announcement to customers. */
+export const broadcastBodySchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Give the announcement a title of at least 3 characters.")
+    .max(80, "Keep the title under 80 characters."),
+  message: z
+    .string()
+    .trim()
+    .min(3, "Give the announcement a body of at least 3 characters.")
+    .max(500, "Keep the message under 500 characters."),
+  audience: z.enum(["all", "verified"]).default("all"),
+});
+
+const ADMIN_SCOPE_COUNT = 6;
+
+/** PATCH /api/admin/users/[uid]/scopes - the capability list for an admin. */
+export const userScopesBodySchema = z.object({
+  // Mirrors ADMIN_SCOPES in lib/adminAuth.ts; kept literal here so validation
+  // stays import-cycle-free.
+  scopes: z
+    .array(
+      z.enum([
+        "users",
+        "money",
+        "warehouse",
+        "support",
+        "reports",
+        "broadcast",
+      ])
+    )
+    .max(ADMIN_SCOPE_COUNT),
+});
+
+/** GET /api/admin/reports/[type] - bounded export window. */
+export const reportQuerySchema = z
+  .object({
+    from: z.string().date().optional(),
+    to: z.string().date().optional(),
+  })
+  .refine(
+    (q) => {
+      if (!q.from && !q.to) return true;
+      const from = q.from ? new Date(`${q.from}T00:00:00Z`) : null;
+      const to = q.to ? new Date(`${q.to}T23:59:59Z`) : null;
+      if (from && Number.isNaN(from.getTime())) return false;
+      if (to && Number.isNaN(to.getTime())) return false;
+      if (from && to && from > to) return false;
+      // A quarter of data is the ceiling: exports are for analysis, not archival.
+      const days =
+        from && to ? Math.round((to.getTime() - from.getTime()) / 86_400_000) : 92;
+      return days <= 92;
+    },
+    {
+      message:
+        "Give a from/to range of at most 92 days, with from not after to.",
+    }
+  );
+
 /**
  * POST /api/admin/users/[uid]/delete - removing a throwaway account.
  *

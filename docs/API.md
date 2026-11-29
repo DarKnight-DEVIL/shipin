@@ -82,10 +82,14 @@ clients branch on it rather than on the status alone.
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin |
 | `/api/admin/requests/quotes/expire` | public |
+| `/api/admin/notifications/broadcast` | admin |
+| `/api/admin/reports/[type]` | admin |
 | `/api/admin/shipments/[shipmentId]` | admin |
 | `/api/admin/users` | admin |
+| `/api/admin/users/[uid]/block` | admin |
 | `/api/admin/users/[uid]/delete` | admin |
 | `/api/admin/users/[uid]/mfa/reset` | admin |
+| `/api/admin/users/[uid]/scopes` | admin |
 | `/api/admin/users/[uid]/verify-email` | admin |
 | `/api/admin/wallet/balance` | admin |
 | `/api/admin/wallet/credit` | admin |

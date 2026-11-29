@@ -25,6 +25,10 @@ interface AdminUserRow {
   mfaEnabled: boolean;
   /** From Auth: the profile copy is only written by the override below. */
   emailVerified: boolean;
+  /** True while a suspension set through /block is in force. */
+  blocked: boolean;
+  /** Present only on admins whose access has been narrowed. */
+  adminScopes: string[];
   createdAt: number | null;
 }
 
@@ -44,6 +48,10 @@ export default function AdminUsersPage() {
   // Which row has the reason prompt open, and what has been typed into it.
   const [verifyingUid, setVerifyingUid] = useState<string | null>(null);
   const [verifyReason, setVerifyReason] = useState("");
+  const [blockingUid, setBlockingUid] = useState<string | null>(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [scopeDraftUid, setScopeDraftUid] = useState<string | null>(null);
+  const [scopeDraft, setScopeDraft] = useState<string>("");
   /*
    * The row whose deletion panel is open, plus what has been typed into it. Kept as
    * the whole row rather than a uid so the panel can name the account it will delete
@@ -133,6 +141,88 @@ export default function AdminUsersPage() {
           ? caught.message
           : "Could not change that role."
       );
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  /**
+   * Suspend or re-enable an account. The flag is the one every authenticated
+   * request already checks, so the block bites on the customer's next call.
+   * Like the verification override, the reason is mandatory and audited.
+   */
+  async function setBlocked(user: AdminUserRow, action: "suspend" | "unsuspend", reason: string) {
+    setBusyUid(user.uid);
+    setError(null);
+    setMessage(null);
+
+    try {
+      await customerApi(`/api/admin/users/${user.uid}/block`, {
+        method: "POST",
+        body: { action, reason: reason.trim() },
+      });
+
+      setUsers((rows) =>
+        rows.map((row) =>
+          row.uid === user.uid ? { ...row, blocked: action === "suspend" } : row
+        )
+      );
+      setMessage(
+        action === "suspend"
+          ? `${user.email || user.uid} is suspended. They are refused on their next request.`
+          : `${user.email || user.uid} is active again.`
+      );
+      setBlockingUid(null);
+      setBlockReason("");
+    } catch {
+      setError(
+        action === "suspend"
+          ? "Could not suspend that account."
+          : "Could not re-enable that account."
+      );
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  /**
+   * Apply a capability preset to an administrator. The server replaces the
+   * whole list, so the select sends the complete set every time.
+   */
+  async function applyScopes(user: AdminUserRow, preset: string) {
+    const presets: Record<string, string[]> = {
+      full: [],
+      finance: ["money", "reports"],
+      warehouse: ["warehouse"],
+      support: ["support", "broadcast"],
+      users: ["users"],
+    };
+    const scopes = presets[preset];
+    if (!scopes) return;
+
+    setBusyUid(user.uid);
+    setError(null);
+    setMessage(null);
+
+    try {
+      await customerApi(`/api/admin/users/${user.uid}/scopes`, {
+        method: "PATCH",
+        body: { scopes },
+      });
+
+      setUsers((rows) =>
+        rows.map((row) =>
+          row.uid === user.uid ? { ...row, adminScopes: scopes } : row
+        )
+      );
+      setMessage(
+        scopes.length > 0
+          ? `${user.email || user.uid} is now limited to: ${scopes.join(", ")}.`
+          : `${user.email || user.uid} has full access again.`
+      );
+      setScopeDraftUid(null);
+    } catch {
+      setError("Could not update those capabilities.");
     } finally {
       setBusyUid(null);
     }
@@ -330,6 +420,17 @@ export default function AdminUsersPage() {
                       {user.role === "admin" ? <ShieldCheck size={12} /> : null}
                       {user.role}
                     </span>
+                    {user.blocked ? (
+                      <span className="ml-1 inline-flex items-center rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                        suspended
+                      </span>
+                    ) : null}
+                    {user.role === "admin" &&
+                    (user.adminScopes ?? []).length > 0 ? (
+                      <span className="ml-1 text-[10px] text-slate-500">
+                        {user.adminScopes.join(", ")}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-400">
                     {user.mfaEnabled ? "Enabled" : "Not set up"}
@@ -352,6 +453,64 @@ export default function AdminUsersPage() {
                             ? "Revoke admin"
                             : "Make admin"}
                       </button>
+
+                      {user.uid === signedInUid ? null : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBlockingUid(user.uid);
+                            setBlockReason("");
+                            setError(null);
+                            setMessage(null);
+                          }}
+                          disabled={busyUid !== null || blockingUid !== null}
+                          className={
+                            user.blocked
+                              ? "rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                              : "rounded-lg bg-orange-500/15 px-3 py-1.5 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/25 disabled:opacity-50"
+                          }
+                        >
+                          {user.blocked ? "Unsuspend" : "Suspend"}
+                        </button>
+                      )}
+
+                      {user.role === "admin" && user.uid !== signedInUid ? (
+                        scopeDraftUid === user.uid ? (
+                          <select
+                            value={scopeDraft}
+                            onChange={(event) => {
+                              setScopeDraft(event.target.value);
+                              if (event.target.value) {
+                                void applyScopes(user, event.target.value);
+                              }
+                            }}
+                            autoFocus
+                            disabled={busyUid !== null}
+                            className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white outline-none focus:border-amber-400"
+                          >
+                            <option value="">Choose access…</option>
+                            <option value="full">Full access</option>
+                            <option value="finance">Finance (money, reports)</option>
+                            <option value="warehouse">Warehouse</option>
+                            <option value="support">Support (support, broadcast)</option>
+                            <option value="users">Users</option>
+                          </select>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScopeDraftUid(user.uid);
+                              setScopeDraft("");
+                              setError(null);
+                              setMessage(null);
+                            }}
+                            disabled={busyUid !== null}
+                            className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+                          >
+                            Access
+                          </button>
+                        )
+                      ) : null}
 
                       {user.emailVerified ? null : (
                         <button
@@ -394,6 +553,59 @@ export default function AdminUsersPage() {
                         </button>
                       )}
                     </div>
+
+                    {blockingUid === user.uid ? (
+                      <form
+                        className="mt-2 flex flex-wrap items-center justify-end gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void setBlocked(
+                            user,
+                            user.blocked ? "unsuspend" : "suspend",
+                            blockReason
+                          );
+                        }}
+                      >
+                        <label
+                          htmlFor={`block-reason-${user.uid}`}
+                          className="sr-only"
+                        >
+                          Reason for {user.blocked ? "unsuspending" : "suspending"} {user.email || user.uid}
+                        </label>
+                        <input
+                          id={`block-reason-${user.uid}`}
+                          value={blockReason}
+                          onChange={(event) => setBlockReason(event.target.value)}
+                          autoFocus
+                          required
+                          minLength={3}
+                          maxLength={200}
+                          placeholder={user.blocked ? "Why re-enable, e.g. customer appealed" : "Why, e.g. chargeback under review"}
+                          className="w-full max-w-xs rounded-lg border border-orange-500/40 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-orange-400"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busyUid !== null || blockReason.trim().length < 3}
+                          className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-orange-400 disabled:opacity-50"
+                        >
+                          {busyUid === user.uid
+                            ? "Saving…"
+                            : user.blocked
+                              ? "Confirm unsuspend"
+                              : "Confirm suspend"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBlockingUid(null);
+                            setBlockReason("");
+                          }}
+                          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : null}
 
                     {verifyingUid === user.uid ? (
                       <form

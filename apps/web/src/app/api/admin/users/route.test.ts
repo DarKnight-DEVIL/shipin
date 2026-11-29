@@ -207,6 +207,8 @@ describe("GET /api/admin/users", () => {
       role: "admin",
       mfaEnabled: true,
       emailVerified: false,
+      blocked: false,
+      adminScopes: [],
       createdAt: 2_000,
     });
     expect(body.users[1]).toMatchObject({ uid: "u-old", mfaEnabled: false });
