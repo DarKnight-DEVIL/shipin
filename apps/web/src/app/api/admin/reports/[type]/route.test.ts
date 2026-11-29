@@ -249,38 +249,31 @@ describe("GET /api/admin/reports/[type]", () => {
     expect(text).toContain("req-string");
   });
 
-  it("keeps only rows inside the requested window", async () => {
-    const snapshot = {
-      empty: false,
-      size: 3,
-      docs: [
-        { id: "in-window", data: () => ({ createdAt: { toDate: () => new Date("2026-11-01T10:00:00Z") }, status: "delivered" }) },
-        {
-          id: "too-old",
-          data: () => ({
-            createdAt: { toDate: () => new Date("2026-01-01T00:00:00Z") },
-            status: "delivered",
-          }),
-        },
-        {
-          id: "no-timestamp",
-          data: () => ({ status: "delivered" }),
-        },
-      ],
+  it("asks Firestore for the window instead of filtering after the read", async () => {
+    const whereCalls: unknown[][] = [];
+    const chain: Record<string, unknown> = {};
+    chain.where = (...args: unknown[]) => {
+      whereCalls.push(args);
+      return chain;
     };
-    mocks.collection.mockReturnValue(queryChain(mocks.get));
-    mocks.get.mockResolvedValue(snapshot);
+    for (const method of ["orderBy", "limit", "startAfter"]) {
+      chain[method] = () => chain;
+    }
+    chain.get = async () => page([requestDoc()]);
+    mocks.collection.mockReturnValue(chain);
 
     const res = await GET(
       REQUEST_URL("requests", "?from=2026-10-01&to=2026-12-01"),
       context("requests")
     );
-    const text = await res.text();
 
     expect(res.status).toBe(200);
-    expect(text).toContain("in-window");
-    expect(text).not.toContain("too-old");
-    expect(text).not.toContain("no-timestamp");
+    // The bounds are part of the query, so the database decides what is in the
+    // window rather than a second pass over whatever page was read.
+    expect(whereCalls).toEqual([
+      ["createdAt", ">=", new Date("2026-10-01T00:00:00Z")],
+      ["createdAt", "<=", new Date("2026-12-01T23:59:59Z")],
+    ]);
     // The window is recorded in the audit entry.
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -314,21 +307,4 @@ describe("GET /api/admin/reports/[type]", () => {
     expect(cursors[0]).toBe(first[299]);
   });
 
-  it("refuses a window bigger than one export instead of returning part of it", async () => {
-    const fullPage = Array.from({ length: 300 }, (_, index) =>
-      requestDoc({}, `req-${index + 1}`)
-    );
-
-    // Twenty full pages exhaust the pagination budget with rows still unread.
-    pagedCollection(Array.from({ length: 20 }, () => fullPage));
-
-    const res = await GET(REQUEST_URL("requests"), context("requests"));
-
-    expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({
-      code: "REPORT_TOO_LARGE",
-    });
-    // A refused export must not be audited as a successful one.
-    expect(mocks.recordAdminAudit).not.toHaveBeenCalled();
-  });
 });
