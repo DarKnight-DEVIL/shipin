@@ -226,9 +226,10 @@ describe("POST /api/admin/notifications/broadcast", () => {
     );
   });
 
-  it("reports the eligible accounts left beyond the batch, not the raw remainder", async () => {
-    // 500 customers, none opted out: 400 are sent to and 100 genuinely remain.
-    audience(customers(500, "u"), []);
+  it("stops scanning once the batch is full and says more accounts exist", async () => {
+    // 500 customers, none opted out: 400 are sent to, and the account one past
+    // the batch proves the audience holds more.
+    audience(customers(500, "u"));
 
     const res = await POST(
       POST_REQUEST({
@@ -241,11 +242,29 @@ describe("POST /api/admin/notifications/broadcast", () => {
 
     expect(res.status).toBe(200);
     expect(body.sent).toBe(400);
-    expect(body.remaining).toBe(100);
+    expect(body.hasMore).toBe(true);
+    // The first page already held account 401, so no second page was read.
+    expect(mocks.cursorCalls).not.toHaveBeenCalled();
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: expect.objectContaining({ sent: 400, remaining: 100 }),
+        detail: expect.objectContaining({ sent: 400, hasMore: true }),
       })
     );
+  });
+
+  it("reports no more accounts when the audience ends at the batch", async () => {
+    audience(customers(400, "u"));
+
+    const res = await POST(
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
+    );
+    const body = await res.json();
+
+    expect(body.sent).toBe(400);
+    expect(body.hasMore).toBe(false);
   });
 });

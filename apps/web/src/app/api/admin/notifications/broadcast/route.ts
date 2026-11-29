@@ -28,8 +28,8 @@ const AUDIENCE_PAGE_LIMIT = 500;
  * Guardrails:
  *   - admin only, behind the MFA gate, scoped to `broadcast`;
  *   - the audience is bounded: one call sends at most BATCH_LIMIT notifications
- *     and reports how many eligible accounts are left as `remaining`, so a
- *     mistyped filter cannot turn into a notification storm;
+ *     and reports whether more eligible accounts were found, so a mistyped
+ *     filter cannot turn into a notification storm;
  *   - each recipient's preferences are honoured: customers who turned in-app
  *     notifications off do not receive one (the per-user service applies the
  *     same rule for transactional mail);
@@ -90,14 +90,13 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
    * Filtering a single capped page let collection order decide who was
    * eligible: a "verified" broadcast inspected the oldest BATCH_LIMIT + 1
    * profiles, so an unverified first page meant the announcement reached
-   * nobody while `remaining` read 0. Suspended and deleted profiles are
-   * filtered here too, for the same reason - the per-request account block
-   * would hide their notifications anyway, so sending them is wasted writes.
+   * nobody. Every rule that decides membership lives here - live account,
+   * verified address, in-app notifications on - so the batch is filled from the
+   * real audience and `sent` cannot disagree with the opt-out rule.
    *
-   * `remaining` is therefore the real number of eligible accounts beyond this
-   * batch, not a remainder of the raw query. Broadcasts are rare,
-   * operator-initiated actions, so paging every customer is the cost of an
-   * honest count rather than a read worth avoiding.
+   * The scan stops as soon as it holds one account more than the batch can
+   * carry: that single extra proves more eligible accounts exist, and reading
+   * the rest of the collection would only produce a number nobody consumes.
    */
   const eligible: QueryDocumentSnapshot[] = [];
   let cursor: QueryDocumentSnapshot | undefined;
@@ -114,30 +113,33 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     const snapshot = await pageQuery.get();
 
     for (const doc of snapshot.docs) {
-      const data = doc.data();
-      if (data.suspended || data.deletedAt) continue;
+      // One past the batch is enough to know another account exists.
+      if (eligible.length > BATCH_LIMIT) break;
+
+      const profile = doc.data();
+      if (profile.suspended || profile.deletedAt) continue;
       if (verifiedFilter && !verifiedUids.has(doc.id)) continue;
+
+      const preferences = profile.notificationPreferences as
+        | { channels?: { inApp?: boolean } }
+        | undefined;
+      if (preferences?.channels?.inApp === false) continue;
+
       eligible.push(doc);
     }
 
+    if (eligible.length > BATCH_LIMIT) break;
     if (snapshot.empty || snapshot.size < AUDIENCE_PAGE_LIMIT) break;
     cursor = snapshot.docs[snapshot.docs.length - 1];
   }
 
   const recipients = eligible.slice(0, BATCH_LIMIT);
-  const remaining = eligible.length - recipients.length;
+  /** Another eligible account exists beyond this batch. */
+  const hasMore = eligible.length > recipients.length;
 
-  let sent = 0;
   // Firestore caps a batch at 500 writes; BATCH_LIMIT leaves headroom.
   const batch = adminDb.batch();
   for (const doc of recipients) {
-    const profile = doc.data();
-
-    const preferences = profile.notificationPreferences as
-      | { channels?: { inApp?: boolean } }
-      | undefined;
-    if (preferences?.channels?.inApp === false) continue;
-
     // Top-level collection, matching the per-user notification service.
     batch.create(adminDb.collection("notifications").doc(), {
       userId: doc.id,
@@ -147,8 +149,10 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       read: false,
       createdAt: new Date(),
     });
-    sent += 1;
   }
+
+  // Every recipient is an eligible account, so the count is the batch size.
+  const sent = recipients.length;
 
   if (sent > 0) {
     await batch.commit();
@@ -160,14 +164,14 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     action: "notification.broadcast",
     targetType: "user",
     targetId: "*",
-    detail: { audience, title, sent, remaining },
+    detail: { audience, title, sent, hasMore },
   });
 
   return NextResponse.json(
     {
       success: true,
       sent,
-      remaining,
+      hasMore,
       audience,
     },
     { headers: NO_STORE }
