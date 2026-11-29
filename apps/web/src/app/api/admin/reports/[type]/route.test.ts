@@ -34,8 +34,11 @@ const REQUEST_URL = (type: string, query = "") =>
   });
 
 /** One Firestore doc shaped like a request with a captured payment. */
-const requestDoc = (overrides: Record<string, unknown> = {}) => ({
-  id: "req-1",
+const requestDoc = (
+  overrides: Record<string, unknown> = {},
+  id = "req-1"
+) => ({
+  id,
   data: () => ({
     createdAt: { toDate: () => new Date("2026-11-01T10:00:00Z") },
     status: "delivered",
@@ -56,14 +59,42 @@ const requestDoc = (overrides: Record<string, unknown> = {}) => ({
   }),
 });
 
+/**
+ * A query whose builder methods all return the same object, so `where`,
+ * `orderBy`, `limit` and `startAfter` can be chained in any order.
+ */
+function queryChain(get: () => unknown) {
+  const chain: Record<string, unknown> = {};
+  for (const method of ["where", "orderBy", "limit", "startAfter"]) {
+    chain[method] = () => chain;
+  }
+  chain.get = get;
+  return chain;
+}
+
+function page(docs: unknown[]) {
+  return { empty: docs.length === 0, size: docs.length, docs };
+}
+
+function pagedCollection(pages: unknown[][]) {
+  const cursors: unknown[] = [];
+  let call = 0;
+  const chain: Record<string, unknown> = {};
+  for (const method of ["where", "orderBy", "limit"]) {
+    chain[method] = () => chain;
+  }
+  chain.startAfter = (cursor: unknown) => {
+    cursors.push(cursor);
+    return chain;
+  };
+  chain.get = async () => page(pages[Math.min(call++, pages.length - 1)]);
+  mocks.collection.mockReturnValue(chain);
+  return cursors;
+}
+
 function mockRequestsCollection(docs: unknown[]) {
-  const snapshot = { empty: docs.length === 0, size: docs.length, docs };
-  mocks.collection.mockReturnValue({
-    orderBy: () => ({
-      limit: () => ({ get: mocks.get }),
-    }),
-  });
-  mocks.get.mockResolvedValue(snapshot);
+  mocks.collection.mockReturnValue(queryChain(mocks.get));
+  mocks.get.mockResolvedValue(page(docs));
 }
 
 describe("GET /api/admin/reports/[type]", () => {
@@ -157,9 +188,7 @@ describe("GET /api/admin/reports/[type]", () => {
     };
     mocks.collection.mockImplementation((name: string) => {
       expect(name).toBe("walletTransactions");
-      return {
-        orderBy: () => ({ limit: () => ({ get: mocks.get }) }),
-      };
+      return queryChain(mocks.get);
     });
     mocks.get.mockResolvedValue(snapshot);
 
@@ -209,9 +238,7 @@ describe("GET /api/admin/reports/[type]", () => {
         },
       ],
     };
-    mocks.collection.mockReturnValue({
-      orderBy: () => ({ limit: () => ({ get: mocks.get }) }),
-    });
+    mocks.collection.mockReturnValue(queryChain(mocks.get));
     mocks.get.mockResolvedValue(snapshot);
 
     const res = await GET(REQUEST_URL("requests"), context("requests"));
@@ -241,9 +268,7 @@ describe("GET /api/admin/reports/[type]", () => {
         },
       ],
     };
-    mocks.collection.mockReturnValue({
-      orderBy: () => ({ limit: () => ({ get: mocks.get }) }),
-    });
+    mocks.collection.mockReturnValue(queryChain(mocks.get));
     mocks.get.mockResolvedValue(snapshot);
 
     const res = await GET(
@@ -262,5 +287,48 @@ describe("GET /api/admin/reports/[type]", () => {
         detail: expect.objectContaining({ from: "2026-10-01", to: "2026-12-01" }),
       })
     );
+  });
+
+  it("pages with the last document so a window larger than one page is exported whole", async () => {
+    const first = Array.from({ length: 300 }, (_, index) =>
+      requestDoc({}, `req-${index + 1}`)
+    );
+    const second = Array.from({ length: 5 }, (_, index) =>
+      requestDoc({}, `req-${301 + index}`)
+    );
+
+    const cursors = pagedCollection([first, second]);
+
+    const res = await GET(REQUEST_URL("requests"), context("requests"));
+    const text = await res.text();
+    const lines = text.split("\r\n");
+
+    expect(res.status).toBe(200);
+    // 305 data rows plus the header: the second page reached the file.
+    expect(lines).toHaveLength(306);
+    expect(text).toContain("req-305");
+    // The second page is requested after the first page's last document. A copy
+    // of its timestamp as an ISO string sorts past every Firestore Timestamp,
+    // which is what emptied page two before.
+    expect(cursors).toHaveLength(1);
+    expect(cursors[0]).toBe(first[299]);
+  });
+
+  it("refuses a window bigger than one export instead of returning part of it", async () => {
+    const fullPage = Array.from({ length: 300 }, (_, index) =>
+      requestDoc({}, `req-${index + 1}`)
+    );
+
+    // Twenty full pages exhaust the pagination budget with rows still unread.
+    pagedCollection(Array.from({ length: 20 }, () => fullPage));
+
+    const res = await GET(REQUEST_URL("requests"), context("requests"));
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({
+      code: "REPORT_TOO_LARGE",
+    });
+    // A refused export must not be audited as a successful one.
+    expect(mocks.recordAdminAudit).not.toHaveBeenCalled();
   });
 });
