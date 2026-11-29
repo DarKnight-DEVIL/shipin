@@ -474,16 +474,21 @@ describe("getAdminAuthError", () => {
 
     expect(result.status).toBe(status);
     expect(result.error).toContain(error);
+    // The refusal code is the client's only non-text signal: `MFA_REQUIRED`
+    // means "retry after verifying"; every other code will not improve.
+    expect(result.code).toBe(message);
   });
 
   it("falls back to 500 for unknown errors and non-errors", () => {
     expect(getAdminAuthError(new Error("boom"))).toEqual({
       status: 500,
       error: "Unable to verify administrator access.",
+      code: "ADMIN_AUTH_FAILED",
     });
     expect(getAdminAuthError("boom")).toEqual({
       status: 500,
       error: "Unable to verify administrator access.",
+      code: "ADMIN_AUTH_FAILED",
     });
   });
 });

@@ -81,6 +81,7 @@ beforeEach(() => {
   mocks.getAdminAuthError.mockReset().mockReturnValue({
     status: 401,
     error: "Multi-factor authentication required.",
+    code: "MFA_REQUIRED",
   });
 });
 
@@ -207,6 +208,8 @@ describe("POST /api/r2/view", () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({
       error: "Multi-factor authentication required.",
+      // The gallery switches to its "verify your factor" state on this code.
+      code: "MFA_REQUIRED",
     });
     expect(mocks.getSignedUrl).not.toHaveBeenCalled();
   });

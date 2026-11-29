@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { ImageOff } from "lucide-react";
+import { ImageOff, ShieldAlert } from "lucide-react";
 
 import { auth, getAppCheckToken } from "@/lib/firebase";
 import EmptyState from "@/components/ui/EmptyState";
@@ -20,6 +20,12 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
   const [resolvedPhotos, setResolvedPhotos] = useState<Photo[]>([]);
 
   const [loading, setLoading] = useState(false);
+  /**
+   * The route refused because the admin session is not elevated. This is not an
+   * empty request: showing "No inspection photos" here told a non-elevated
+   * admin that the warehouse had uploaded nothing.
+   */
+  const [needsMfa, setNeedsMfa] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +38,8 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
 
       try {
         setLoading(true);
+
+        setNeedsMfa(false);
 
         const currentUser = auth.currentUser;
 
@@ -67,9 +75,15 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
             const result = await response.json();
 
             if (!response.ok || !result.success || !result.url) {
-              throw new Error(
+              // Carry the refusal code so the catch can tell "verify your second
+              // factor" from a failure no retry will fix.
+              const failure = new Error(
                 result.error || "Unable to load inspection photo."
-              );
+              ) as Error & { code?: string };
+
+              failure.code = result.code;
+
+              throw failure;
             }
 
             return {
@@ -87,6 +101,10 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
 
         if (!cancelled) {
           setResolvedPhotos([]);
+
+          setNeedsMfa(
+            (error as { code?: string } | null)?.code === "MFA_REQUIRED"
+          );
         }
       } finally {
         if (!cancelled) {
@@ -108,6 +126,16 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
         icon={<ImageOff size={26} />}
         title="No inspection photos"
         description="Inspection photos uploaded by the warehouse team will appear here."
+      />
+    );
+  }
+
+  if (needsMfa) {
+    return (
+      <EmptyState
+        icon={<ShieldAlert size={26} />}
+        title="Verify your second factor to view these photos"
+        description="Inspection photos are evidence, so the route needs an elevated session. Verify with your second factor and the gallery reloads."
       />
     );
   }

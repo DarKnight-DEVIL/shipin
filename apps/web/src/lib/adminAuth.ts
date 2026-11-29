@@ -290,85 +290,79 @@ export async function requireAdmin(
 }
 
 /**
+ * Status and message for each refusal `requireAdmin` can throw.
+ *
+ * The thrown message is the code; it is kept in the response as `code` so a
+ * client can tell a missing second factor (retry after verifying) from a
+ * refusal that no retry will fix, without matching on human-readable text.
+ */
+const ADMIN_AUTH_DENIALS: Record<string, { status: number; error: string }> = {
+  AUTHENTICATION_REQUIRED: { status: 401, error: "Authentication required." },
+  INVALID_AUTHENTICATION: { status: 401, error: "Invalid authentication." },
+  USER_PROFILE_NOT_FOUND: { status: 403, error: "User profile not found." },
+  ADMIN_ACCESS_REQUIRED: {
+    status: 403,
+    error: "Administrator access required.",
+  },
+  MFA_REQUIRED: {
+    status: 401,
+    error:
+      "Multi-factor authentication required. Provide a TOTP code, a backup code, or sign in again so Identity Platform completes your SMS second factor.",
+  },
+  ACCOUNT_DELETED: {
+    status: 403,
+    error:
+      "This account is no longer allowed to access the administrator console.",
+  },
+  ACCOUNT_BANNED: {
+    status: 403,
+    error:
+      "This account is no longer allowed to access the administrator console.",
+  },
+  ACCOUNT_SUSPENDED: {
+    status: 403,
+    error:
+      "This account is no longer allowed to access the administrator console.",
+  },
+  ACCOUNT_DISABLED: {
+    status: 403,
+    error:
+      "This account is no longer allowed to access the administrator console.",
+  },
+  APP_CHECK_FAILED: {
+    status: 401,
+    error: "App verification failed. Reload the page and try again.",
+  },
+  EMAIL_VERIFICATION_REQUIRED: {
+    status: 403,
+    error: "Please verify your email address before accessing this resource.",
+  },
+  MFA_SETUP_REQUIRED: {
+    status: 403,
+    error:
+      "Multi-factor authentication is required for administrator accounts. Set up TOTP, WebAuthn, or SMS MFA before accessing admin routes.",
+  },
+};
+
+/**
  * Converts admin authorization errors
  * into the appropriate HTTP response.
  */
-export function getAdminAuthError(error: unknown) {
-  const message = error instanceof Error ? error.message : "";
+export function getAdminAuthError(error: unknown): {
+  status: number;
+  error: string;
+  code: string;
+} {
+  const code = error instanceof Error ? error.message : "";
+  const denial = ADMIN_AUTH_DENIALS[code];
 
-  if (message === "AUTHENTICATION_REQUIRED") {
+  if (!denial) {
     return {
-      status: 401,
-      error: "Authentication required.",
+      status: 500,
+      error: "Unable to verify administrator access.",
+      code: "ADMIN_AUTH_FAILED",
     };
   }
 
-  if (message === "INVALID_AUTHENTICATION") {
-    return {
-      status: 401,
-      error: "Invalid authentication.",
-    };
-  }
-
-  if (message === "USER_PROFILE_NOT_FOUND") {
-    return {
-      status: 403,
-      error: "User profile not found.",
-    };
-  }
-
-  if (message === "ADMIN_ACCESS_REQUIRED") {
-    return {
-      status: 403,
-      error: "Administrator access required.",
-    };
-  }
-
-  if (message === "MFA_REQUIRED") {
-    return {
-      status: 401,
-      error:
-        "Multi-factor authentication required. Provide a TOTP code, a backup code, or sign in again so Identity Platform completes your SMS second factor.",
-    };
-  }
-
-  if (
-    message === "ACCOUNT_DELETED" ||
-    message === "ACCOUNT_BANNED" ||
-    message === "ACCOUNT_SUSPENDED" ||
-    message === "ACCOUNT_DISABLED"
-  ) {
-    return {
-      status: 403,
-      error:
-        "This account is no longer allowed to access the administrator console.",
-    };
-  }
-
-  if (message === "APP_CHECK_FAILED") {
-    return {
-      status: 401,
-      error: "App verification failed. Reload the page and try again.",
-    };
-  }
-
-  if (message === "EMAIL_VERIFICATION_REQUIRED") {
-    return {
-      status: 403,
-      error: "Please verify your email address before accessing this resource.",
-    };
-  }
-
-  if (message === "MFA_SETUP_REQUIRED") {
-    return {
-      status: 403,
-      error:
-        "Multi-factor authentication is required for administrator accounts. Set up TOTP, WebAuthn, or SMS MFA before accessing admin routes.",
-    };
-  }
-
-  return {
-    status: 500,
-    error: "Unable to verify administrator access.",
-  };
+  return { ...denial, code };
 }

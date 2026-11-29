@@ -24,8 +24,12 @@ vi.mock("next/image", () => ({
 import InspectionPhotoGallery from "./InspectionPhotoGallery";
 
 const fetchMock = vi.fn();
+let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  consoleError = vi
+    .spyOn(console, "error")
+    .mockImplementation(() => undefined);
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({ success: true, url: "https://r2.example/a.jpg" }),
@@ -66,6 +70,47 @@ describe("InspectionPhotoGallery — the request the panel sends", () => {
     await waitFor(() =>
       expect(screen.getByAltText("Warehouse inspection")).toBeTruthy()
     );
+  });
+
+  it("asks for second-factor verification instead of claiming there are no photos", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        success: false,
+        error: "Multi-factor authentication required.",
+        code: "MFA_REQUIRED",
+      }),
+    });
+
+    render(<InspectionPhotoGallery photos={["inspection/req-1/a.jpg"]} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Verify your second factor to view these photos/i)
+      ).toBeTruthy()
+    );
+
+    expect(screen.queryByText("No inspection photos")).toBeNull();
+  });
+
+  it("does not ask for a second factor when the refusal has no MFA code", async () => {
+    // A refusal that verifying cannot fix (a stranger's key, a deleted request)
+    // must not send the admin looking for their authenticator.
+    fetchMock.mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false, error: "Request not found." }),
+    });
+
+    const { container } = render(
+      <InspectionPhotoGallery photos={["inspection/req-1/a.jpg"]} />
+    );
+
+    await waitFor(() => expect(consoleError).toHaveBeenCalled());
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+
+    expect(
+      screen.queryByText(/Verify your second factor to view these photos/i)
+    ).toBeNull();
   });
 
   it("sends no App Check header when the SDK returns no token", async () => {

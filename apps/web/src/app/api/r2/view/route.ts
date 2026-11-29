@@ -123,7 +123,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       const authError = getAdminAuthError(error);
 
       return NextResponse.json(
-        { success: false, error: authError.error },
+        { success: false, error: authError.error, code: authError.code },
         { status: authError.status, headers: NO_STORE }
       );
     }
