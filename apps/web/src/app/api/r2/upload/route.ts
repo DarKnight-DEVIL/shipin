@@ -6,9 +6,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 
 import { getR2Client, getR2BucketName } from "@/lib/r2";
 
-import { requireAuthAccount } from "@/lib/auth";
-
-import { authorizeInspectionUpload } from "@/lib/r2Access";
+import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
 
 export const runtime = "nodejs";
 
@@ -29,21 +27,25 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const POST = withErrorHandler(async (request: Request) => {
+  /*
+   * Uploading warehouse evidence is staff work, so it takes the admin gate —
+   * App Check, a verified email, the profile's role and MFA — rather than the
+   * customer gate plus a role read. That role read was the gap: a valid admin
+   * ID token without an elevated session could write evidence, which is exactly
+   * what the MFA requirement exists to prevent.
+   */
   try {
-    /*
-     * The shared gate, not a hand-rolled token check: App Check (when
-     * enforced), a verified email and an account that has not been disabled,
-     * suspended, banned or deleted. A bare verifyIdToken kept working for up
-     * to an hour after a ban, because the token outlives the account state
-     * that the users/{uid} document carries.
-     */
-    const auth = await requireAuthAccount(request);
-    if (auth instanceof NextResponse) {
-      return auth;
-    }
+    await requireAdmin(request);
+  } catch (error) {
+    const authError = getAdminAuthError(error);
 
-    const uid = auth.token.uid;
+    return NextResponse.json(
+      { success: false, error: authError.error },
+      { status: authError.status }
+    );
+  }
 
+  try {
     const declaredLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
       return NextResponse.json(
@@ -123,20 +125,6 @@ export const POST = withErrorHandler(async (request: Request) => {
           code: "INVALID_REQUEST_ID",
         },
         { status: 400 }
-      );
-    }
-
-    /*
-     * Ownership: without this, any signed-in account could write objects into
-     * another customer's request folder — warehouse evidence is shown to that
-     * customer and to admins.
-     */
-    const denial = await authorizeInspectionUpload(uid);
-
-    if (denial) {
-      return NextResponse.json(
-        { success: false, error: denial.error, code: denial.code },
-        { status: denial.status }
       );
     }
 

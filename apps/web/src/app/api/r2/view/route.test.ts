@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   requireAuthAccount: vi.fn(),
+  requireAdmin: vi.fn(),
+  getAdminAuthError: vi.fn(),
   getSignedUrl: vi.fn(),
   getR2Client: vi.fn(),
   getR2BucketName: vi.fn(),
@@ -33,6 +35,13 @@ vi.mock("@/lib/auth", () => ({
   requireAuthAccount: mocks.requireAuthAccount,
 }));
 
+// The admin gate (role plus MFA) is covered in lib/adminAuth's own tests; here
+// the route must simply be shown to run it for a staff read.
+vi.mock("@/lib/adminAuth", () => ({
+  requireAdmin: mocks.requireAdmin,
+  getAdminAuthError: mocks.getAdminAuthError,
+}));
+
 // The ownership rules themselves live in lib/r2Access.test.ts; here only the
 // wiring matters, so the decision is stubbed and the key parser stays real.
 vi.mock("@/lib/r2Access", async (importOriginal) => {
@@ -61,7 +70,18 @@ beforeEach(() => {
   mocks.getR2Client.mockReset().mockReturnValue({ client: true });
   mocks.getR2BucketName.mockReset().mockReturnValue("shipin-bucket");
   mocks.command.mockReset();
-  mocks.authorize.mockReset().mockResolvedValue(null);
+  mocks.authorize
+    .mockReset()
+    .mockResolvedValue({ allowed: true, via: "owner" });
+  mocks.requireAdmin.mockReset().mockResolvedValue({
+    uid: "staff-1",
+    email: "staff@shipin.test",
+    mfaVerified: true,
+  });
+  mocks.getAdminAuthError.mockReset().mockReturnValue({
+    status: 401,
+    error: "Multi-factor authentication required.",
+  });
 });
 
 afterEach(() => {
@@ -149,9 +169,12 @@ describe("POST /api/r2/view", () => {
 
   it("refuses a key whose request belongs to somebody else", async () => {
     mocks.authorize.mockResolvedValue({
-      status: 404,
-      error: "Request not found.",
-      code: "REQUEST_NOT_FOUND",
+      allowed: false,
+      denial: {
+        status: 404,
+        error: "Request not found.",
+        code: "REQUEST_NOT_FOUND",
+      },
     });
 
     const response = await POST(request({ token: "good" }));
@@ -174,11 +197,37 @@ describe("POST /api/r2/view", () => {
     expect(mocks.getSignedUrl).not.toHaveBeenCalled();
   });
 
+  it("refuses a staff read that has not passed the admin gate", async () => {
+    // An admin token without MFA elevation must not turn a leaked key into a URL.
+    mocks.authorize.mockResolvedValue({ allowed: true, via: "staff" });
+    mocks.requireAdmin.mockRejectedValue(new Error("MFA_REQUIRED"));
+
+    const response = await POST(request({ token: "good" }));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "Multi-factor authentication required.",
+    });
+    expect(mocks.getSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("signs for staff once the admin gate has passed", async () => {
+    mocks.authorize.mockResolvedValue({ allowed: true, via: "staff" });
+
+    const response = await POST(request({ token: "good" }));
+
+    expect(response.status).toBe(200);
+    expect(mocks.requireAdmin).toHaveBeenCalled();
+    expect(mocks.getSignedUrl).toHaveBeenCalled();
+  });
+
   it("signs an inspection photo for the review window, not 15 minutes", async () => {
     const response = await POST(request({ token: "good" }));
 
     // The key's request id is what authorization is keyed on.
     expect(mocks.authorize).toHaveBeenCalledWith("user-1", "req-1");
+    // The owner path is the customer gate; it must not pay for an admin check.
+    expect(mocks.requireAdmin).not.toHaveBeenCalled();
     expect(mocks.command).toHaveBeenCalledWith({
       Bucket: "shipin-bucket",
       Key: "inspection/req-1/box.jpg",

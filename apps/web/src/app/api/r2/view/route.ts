@@ -8,6 +8,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getR2Client, getR2BucketName } from "@/lib/r2";
 
 import { requireAuthAccount } from "@/lib/auth";
+import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
 
 import { authorizeInspectionAccess, parseInspectionKey } from "@/lib/r2Access";
 import { purposeForKey, r2UrlTtlSeconds } from "@/lib/r2UrlPolicy";
@@ -96,13 +97,36 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  const denial = await authorizeInspectionAccess(uid, keyRequestId);
+  const access = await authorizeInspectionAccess(uid, keyRequestId);
 
-  if (denial) {
+  if (!access.allowed) {
     return NextResponse.json(
-      { success: false, error: denial.error, code: denial.code },
-      { status: denial.status, headers: NO_STORE }
+      {
+        success: false,
+        error: access.denial.error,
+        code: access.denial.code,
+      },
+      { status: access.denial.status, headers: NO_STORE }
     );
+  }
+
+  /*
+   * The owner reads their own photos with the customer gate. A staff read is an
+   * administrator action, so it takes the admin gate: role plus MFA (a TOTP or
+   * backup code, or the elevated session cookie). Authorising on the role alone
+   * let a valid admin token without MFA elevation mint URLs for any request.
+   */
+  if (access.via === "staff") {
+    try {
+      await requireAdmin(request);
+    } catch (error) {
+      const authError = getAdminAuthError(error);
+
+      return NextResponse.json(
+        { success: false, error: authError.error },
+        { status: authError.status, headers: NO_STORE }
+      );
+    }
   }
 
   /*

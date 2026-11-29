@@ -1,26 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  requireAuthAccount: vi.fn(),
+  requireAdmin: vi.fn(),
+  getAdminAuthError: vi.fn(),
   send: vi.fn(),
   getR2Client: vi.fn(),
   getR2BucketName: vi.fn(),
   command: vi.fn(),
-  authorize: vi.fn(),
 }));
 
-// The shared gate (App Check, token, verified email, account block) is covered
-// in lib/auth's own tests; this file asserts the route runs it and honours its
-// denials before touching R2.
-vi.mock("@/lib/auth", () => ({
-  requireAuthAccount: mocks.requireAuthAccount,
-}));
-// Ownership rules are covered in lib/r2Access.test.ts; this file asserts the
-// route consults them before writing anything.
-vi.mock("@/lib/r2Access", () => ({
-  authorizeInspectionAccess: mocks.authorize,
-  authorizeInspectionUpload: mocks.authorize,
-  parseInspectionKey: () => "req-1",
+// The admin gate (App Check, token, verified email, role, MFA) is covered in
+// lib/adminAuth's own tests; this file asserts the route runs it and honours
+// its denials before touching R2.
+vi.mock("@/lib/adminAuth", () => ({
+  requireAdmin: mocks.requireAdmin,
+  getAdminAuthError: mocks.getAdminAuthError,
 }));
 vi.mock("@/lib/r2", () => ({
   getR2Client: mocks.getR2Client,
@@ -37,7 +31,6 @@ vi.mock("@aws-sdk/client-s3", () => ({
 }));
 
 import { POST } from "./route";
-import { NextResponse } from "next/server";
 
 function uploadRequest(
   options: {
@@ -72,14 +65,19 @@ function uploadRequest(
 }
 
 beforeEach(() => {
-  mocks.requireAuthAccount
-    .mockReset()
-    .mockResolvedValue({ token: { uid: "admin-1" }, profile: null });
+  mocks.requireAdmin.mockReset().mockResolvedValue({
+    uid: "admin-1",
+    email: "admin@shipin.test",
+    mfaVerified: true,
+  });
+  mocks.getAdminAuthError.mockReset().mockReturnValue({
+    status: 401,
+    error: "Authentication required.",
+  });
   mocks.send.mockReset().mockResolvedValue({});
   mocks.getR2Client.mockReset().mockReturnValue({ send: mocks.send });
   mocks.getR2BucketName.mockReset().mockReturnValue("shipin-bucket");
   mocks.command.mockReset();
-  mocks.authorize.mockReset().mockResolvedValue(null);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -89,13 +87,8 @@ afterEach(() => {
 });
 
 describe("POST /api/r2/upload", () => {
-  it("requires a bearer token", async () => {
-    mocks.requireAuthAccount.mockResolvedValue(
-      NextResponse.json(
-        { success: false, error: "Authentication required." },
-        { status: 401 }
-      )
-    );
+  it("requires the admin gate, so an unauthenticated caller is refused", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("AUTHENTICATION_REQUIRED"));
 
     const response = await POST(uploadRequest());
 
@@ -103,42 +96,34 @@ describe("POST /api/r2/upload", () => {
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid token", async () => {
-    mocks.requireAuthAccount.mockResolvedValue(
-      NextResponse.json(
-        { success: false, error: "Invalid authentication token." },
-        { status: 401 }
-      )
-    );
-
-    const response = await POST(uploadRequest({ token: "bad" }));
-
-    expect(response.status).toBe(401);
-    expect(mocks.send).not.toHaveBeenCalled();
-  });
-
-  it("rejects a banned or unverified account before touching R2", async () => {
-    // The gate's account-state and email-verification denials must pass
-    // through unchanged: a valid-but-stale token used to slip past a bare
-    // verifyIdToken for up to an hour after a ban.
-    mocks.requireAuthAccount.mockResolvedValue(
-      NextResponse.json(
-        {
-          success: false,
-          error: "This account has been suspended.",
-          code: "ACCOUNT_SUSPENDED",
-        },
-        { status: 403 }
-      )
-    );
+  it("refuses a customer, who has no staff access to evidence", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_ACCESS_REQUIRED"));
+    mocks.getAdminAuthError.mockReturnValue({
+      status: 403,
+      error: "Administrator access required.",
+    });
 
     const response = await POST(uploadRequest({ token: "good" }));
 
     expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toMatchObject({
-      code: "ACCOUNT_SUSPENDED",
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses an administrator without MFA before touching R2", async () => {
+    // The gate this route used to skip: a valid admin ID token with no elevated
+    // session must not be able to write warehouse evidence.
+    mocks.requireAdmin.mockRejectedValue(new Error("MFA_REQUIRED"));
+    mocks.getAdminAuthError.mockReturnValue({
+      status: 401,
+      error: "Multi-factor authentication required.",
     });
-    expect(mocks.authorize).not.toHaveBeenCalled();
+
+    const response = await POST(uploadRequest({ token: "good" }));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "Multi-factor authentication required.",
+    });
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
@@ -238,15 +223,14 @@ describe("POST /api/r2/upload", () => {
     expect(body.success).toBe(true);
   });
 
-  it("checks ownership of the target request before uploading", async () => {
+  it("runs the admin gate before uploading", async () => {
     const file = new File([new Uint8Array([1])], "photo.jpg", {
       type: "image/jpeg",
     });
 
     await POST(uploadRequest({ token: "good", file, requestId: "req-1" }));
 
-    // The id that is authorised is the id the object key uses, byte for byte.
-    expect(mocks.authorize).toHaveBeenCalledWith("admin-1");
+    expect(mocks.requireAdmin).toHaveBeenCalled();
   });
 
   it("refuses to rewrite a request id instead of validating it", async () => {
@@ -267,7 +251,6 @@ describe("POST /api/r2/upload", () => {
     await expect(response.json()).resolves.toMatchObject({
       code: "INVALID_REQUEST_ID",
     });
-    expect(mocks.authorize).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
@@ -316,23 +299,6 @@ describe("POST /api/r2/upload", () => {
     // Firestore ids are case-sensitive, so `Req_1-2` and `req_1-2` are two requests: the
     // key must not collapse them.
     expect(body.key).toContain("inspection/Req_1-2/");
-    expect(mocks.authorize).toHaveBeenCalledWith("admin-1");
-  });
-
-  it("refuses to upload into a request the caller does not own", async () => {
-    mocks.authorize.mockResolvedValue({
-      status: 404,
-      error: "Request not found.",
-      code: "REQUEST_NOT_FOUND",
-    });
-
-    const response = await POST(uploadRequest({ token: "good" }));
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toMatchObject({
-      code: "REQUEST_NOT_FOUND",
-    });
-    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it("reports an upload failure without leaking details", async () => {

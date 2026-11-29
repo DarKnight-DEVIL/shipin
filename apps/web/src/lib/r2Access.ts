@@ -1,11 +1,11 @@
 /**
  * Ownership rules for inspection photos in R2.
  *
- * Both R2 routes only proved "you are signed in": any account could upload into
- * another customer's `inspection/<requestId>/` folder, and any signed-in user
- * could exchange an object key for a signed URL once they had it. The key is
- * derived from the request id, so the request document is the authorization
- * boundary.
+ * Both R2 routes used to prove only "you are signed in": any account could
+ * exchange an object key for a signed URL once they had it, and uploads were
+ * authorised on the profile's role alone. The key is derived from the request
+ * id, so the request document is the authorization boundary, and a staff action
+ * has to pass the same admin gate (MFA included) as every other admin action.
  *
  * Keys are `inspection/<requestId>/<uuid>.<ext>` (see /api/r2/upload).
  */
@@ -17,6 +17,10 @@ export interface R2AccessDenial {
   code: string;
 }
 
+export type InspectionAccess =
+  | { allowed: true; via: "owner" | "staff" }
+  | { allowed: false; denial: R2AccessDenial };
+
 /** Extract the request id from an inspection object key, or null. */
 export function parseInspectionKey(key: string): string | null {
   const match = /^inspection\/([^/]+)\/[^/]+$/.exec(key);
@@ -24,30 +28,13 @@ export function parseInspectionKey(key: string): string | null {
 }
 
 /**
- * Inspection evidence is written only by staff. Customers can read the photos
- * for their own request, but an upload from a customer account is refused: the
- * evidence is warehouse-created and an owner-supplied file would be
- * indistinguishable from it once stored.
- */
-export async function authorizeInspectionUpload(
-  uid: string
-): Promise<R2AccessDenial | null> {
-  const profileSnapshot = await adminDb.collection("users").doc(uid).get();
-  const role = profileSnapshot.exists
-    ? profileSnapshot.data()?.role
-    : undefined;
-
-  if (role === "admin") return null;
-
-  return {
-    status: 403,
-    error: "Only staff can upload inspection photos.",
-    code: "ADMIN_ACCESS_REQUIRED",
-  };
-}
-
-/**
- * Allow the request's owner or an admin (warehouse staff work every request).
+ * Who may read a request's inspection photos.
+ *
+ * The owner reads their own evidence through the customer gate. A staff read is
+ * an administrator action, reported as `via: "staff"` so the route can put it
+ * behind `requireAdmin` — the gate that enforces MFA. Deciding on the role here
+ * and stopping was the gap: a valid admin ID token without an elevated session
+ * could mint URLs for any customer's evidence.
  *
  * A request that does not exist and a request owned by somebody else return the
  * same 404: telling a caller "this exists but is not yours" turns the endpoint
@@ -56,12 +43,15 @@ export async function authorizeInspectionUpload(
 export async function authorizeInspectionAccess(
   uid: string,
   requestId: string
-): Promise<R2AccessDenial | null> {
+): Promise<InspectionAccess> {
   if (!requestId) {
     return {
-      status: 400,
-      error: "Invalid inspection photo path.",
-      code: "INVALID_REQUEST_BODY",
+      allowed: false,
+      denial: {
+        status: 400,
+        error: "Invalid inspection photo path.",
+        code: "INVALID_REQUEST_BODY",
+      },
     };
   }
 
@@ -77,7 +67,7 @@ export async function authorizeInspectionAccess(
     : "";
 
   if (ownerId && ownerId === uid) {
-    return null;
+    return { allowed: true, via: "owner" };
   }
 
   const role = profileSnapshot.exists
@@ -85,12 +75,15 @@ export async function authorizeInspectionAccess(
     : undefined;
 
   if (role === "admin") {
-    return null;
+    return { allowed: true, via: "staff" };
   }
 
   return {
-    status: 404,
-    error: "Request not found.",
-    code: "REQUEST_NOT_FOUND",
+    allowed: false,
+    denial: {
+      status: 404,
+      error: "Request not found.",
+      code: "REQUEST_NOT_FOUND",
+    },
   };
 }
