@@ -80,8 +80,8 @@ describe("GET /api/admin/reports/[type]", () => {
     mocks.recordAdminAudit.mockResolvedValue(undefined);
   });
 
-  it("refuses a caller without the reports scope", async () => {
-    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_SCOPE_REQUIRED"));
+  it("refuses a caller without administrator access", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_ACCESS_REQUIRED"));
 
     const res = await GET(REQUEST_URL("payments"), context("payments"));
 

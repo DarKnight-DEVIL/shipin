@@ -27,8 +27,6 @@ interface AdminUserRow {
   emailVerified: boolean;
   /** True while a suspension set through /block is in force. */
   blocked: boolean;
-  /** Present only on admins whose access has been narrowed. */
-  adminScopes: string[];
   createdAt: number | null;
 }
 
@@ -50,8 +48,6 @@ export default function AdminUsersPage() {
   const [verifyReason, setVerifyReason] = useState("");
   const [blockingUid, setBlockingUid] = useState<string | null>(null);
   const [blockReason, setBlockReason] = useState("");
-  const [scopeDraftUid, setScopeDraftUid] = useState<string | null>(null);
-  const [scopeDraft, setScopeDraft] = useState<string>("");
   /*
    * The row whose deletion panel is open, plus what has been typed into it. Kept as
    * the whole row rather than a uid so the panel can name the account it will delete
@@ -180,49 +176,6 @@ export default function AdminUsersPage() {
           ? "Could not suspend that account."
           : "Could not re-enable that account."
       );
-    } finally {
-      setBusyUid(null);
-    }
-  }
-
-  /**
-   * Apply a capability preset to an administrator. The server replaces the
-   * whole list, so the select sends the complete set every time.
-   */
-  async function applyScopes(user: AdminUserRow, preset: string) {
-    const presets: Record<string, string[]> = {
-      full: [],
-      finance: ["money", "reports"],
-      warehouse: ["warehouse"],
-      support: ["support", "broadcast"],
-      users: ["users"],
-    };
-    const scopes = presets[preset];
-    if (!scopes) return;
-
-    setBusyUid(user.uid);
-    setError(null);
-    setMessage(null);
-
-    try {
-      await customerApi(`/api/admin/users/${user.uid}/scopes`, {
-        method: "PATCH",
-        body: { scopes },
-      });
-
-      setUsers((rows) =>
-        rows.map((row) =>
-          row.uid === user.uid ? { ...row, adminScopes: scopes } : row
-        )
-      );
-      setMessage(
-        scopes.length > 0
-          ? `${user.email || user.uid} is now limited to: ${scopes.join(", ")}.`
-          : `${user.email || user.uid} has full access again.`
-      );
-      setScopeDraftUid(null);
-    } catch {
-      setError("Could not update those capabilities.");
     } finally {
       setBusyUid(null);
     }
@@ -425,10 +378,9 @@ export default function AdminUsersPage() {
                         suspended
                       </span>
                     ) : null}
-                    {user.role === "admin" &&
-                    (user.adminScopes ?? []).length > 0 ? (
-                      <span className="ml-1 text-[10px] text-slate-500">
-                        {user.adminScopes.join(", ")}
+                    {user.blocked ? (
+                      <span className="ml-1 text-[10px] font-semibold text-orange-400">
+                        suspended
                       </span>
                     ) : null}
                   </td>
@@ -473,44 +425,6 @@ export default function AdminUsersPage() {
                           {user.blocked ? "Unsuspend" : "Suspend"}
                         </button>
                       )}
-
-                      {user.role === "admin" && user.uid !== signedInUid ? (
-                        scopeDraftUid === user.uid ? (
-                          <select
-                            value={scopeDraft}
-                            onChange={(event) => {
-                              setScopeDraft(event.target.value);
-                              if (event.target.value) {
-                                void applyScopes(user, event.target.value);
-                              }
-                            }}
-                            autoFocus
-                            disabled={busyUid !== null}
-                            className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white outline-none focus:border-amber-400"
-                          >
-                            <option value="">Choose access…</option>
-                            <option value="full">Full access</option>
-                            <option value="finance">Finance (money, reports)</option>
-                            <option value="warehouse">Warehouse</option>
-                            <option value="support">Support (support, broadcast)</option>
-                            <option value="users">Users</option>
-                          </select>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setScopeDraftUid(user.uid);
-                              setScopeDraft("");
-                              setError(null);
-                              setMessage(null);
-                            }}
-                            disabled={busyUid !== null}
-                            className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
-                          >
-                            Access
-                          </button>
-                        )
-                      ) : null}
 
                       {user.emailVerified ? null : (
                         <button

@@ -22,7 +22,7 @@ export const POST = withErrorHandler(
        * ========================================
        */
 
-      const admin = await requireAdmin(req, "money");
+      const admin = await requireAdmin(req);
 
       /*
        * ========================================

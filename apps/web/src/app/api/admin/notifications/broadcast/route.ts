@@ -38,7 +38,7 @@ const BATCH_LIMIT = 400;
 export const POST = withErrorHandler(async (req: NextRequest) => {
   let admin;
   try {
-    admin = await requireAdmin(req, "broadcast");
+    admin = await requireAdmin(req);
   } catch (error) {
     const authError = getAdminAuthError(error);
     throw createShipINError(

@@ -23,7 +23,7 @@ import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
 /** Turn a requireAdmin rejection into the 401/403 the admin client expects. */
 async function requireAdminOrThrow(request: NextRequest) {
   try {
-    return await requireAdmin(request, "money");
+    return await requireAdmin(request);
   } catch (error) {
     const authError = getAdminAuthError(error);
     throw createShipINError(

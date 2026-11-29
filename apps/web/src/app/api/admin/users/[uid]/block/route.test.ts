@@ -60,7 +60,7 @@ describe("POST /api/admin/users/[uid]/block", () => {
   });
 
   it("refuses a caller who is not an admin with the users scope", async () => {
-    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_SCOPE_REQUIRED"));
+    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_ACCESS_REQUIRED"));
 
     const res = await POST(
       POST_REQUEST({ action: "suspend", reason: "chargeback filed" }),

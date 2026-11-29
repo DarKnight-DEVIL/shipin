@@ -29,7 +29,7 @@ export const PATCH = withErrorHandler(
   ) => {
     try {
       try {
-        await requireAdmin(request, "warehouse");
+        await requireAdmin(request);
       } catch (error) {
         const authError = getAdminAuthError(error);
 

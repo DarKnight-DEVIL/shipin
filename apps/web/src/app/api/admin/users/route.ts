@@ -30,7 +30,6 @@ export interface AdminUserRow {
   /** True while a suspension set through /block is in force. */
   blocked: boolean;
   /** Present only on admins whose access has been narrowed. */
-  adminScopes: string[];
   createdAt: number | null;
 }
 
@@ -56,7 +55,7 @@ function mfaSummary(mfa: unknown): boolean {
  * MFA secrets, or tokens.
  */
 async function handleGet(request: NextRequest): Promise<NextResponse> {
-  await requireAdmin(request, "users");
+  await requireAdmin(request);
 
   const url = new URL(request.url);
 
@@ -124,11 +123,6 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       emailVerified:
         verifiedFromAuth.get(doc.id) ?? data.emailVerified === true,
       blocked: data.suspended === true || data.disabled === true,
-      adminScopes: Array.isArray(data.adminScopes)
-        ? (data.adminScopes as string[]).filter(
-            (scope) => typeof scope === "string"
-          )
-        : [],
       createdAt:
         typeof createdAt?.toMillis === "function" ? createdAt.toMillis() : null,
     };
@@ -154,7 +148,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
  * demoted (that is how everyone loses admin access).
  */
 async function handlePatch(request: NextRequest): Promise<NextResponse> {
-  const admin = await requireAdmin(request, "users");
+  const admin = await requireAdmin(request);
 
   const parsed = await readAndValidateBody(request, adminUserRoleBodySchema);
 

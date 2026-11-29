@@ -89,7 +89,6 @@ clients branch on it rather than on the status alone.
 | `/api/admin/users/[uid]/block` | admin |
 | `/api/admin/users/[uid]/delete` | admin |
 | `/api/admin/users/[uid]/mfa/reset` | admin |
-| `/api/admin/users/[uid]/scopes` | admin |
 | `/api/admin/users/[uid]/verify-email` | admin |
 | `/api/admin/wallet/balance` | admin |
 | `/api/admin/wallet/credit` | admin |

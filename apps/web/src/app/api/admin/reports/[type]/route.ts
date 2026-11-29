@@ -112,7 +112,7 @@ export const GET = withErrorHandler(
   async (req: NextRequest, context: { params: Promise<{ type: string }> }) => {
     let admin;
     try {
-      admin = await requireAdmin(req, "reports");
+      admin = await requireAdmin(req);
     } catch (error) {
       const authError = getAdminAuthError(error);
       throw createShipINError(

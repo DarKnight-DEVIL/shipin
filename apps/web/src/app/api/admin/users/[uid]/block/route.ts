@@ -34,7 +34,7 @@ export const POST = withErrorHandler(
   async (req: NextRequest, context: { params: Promise<{ uid: string }> }) => {
     let admin;
     try {
-      admin = await requireAdmin(req, "users");
+      admin = await requireAdmin(req);
     } catch (error) {
       const authError = getAdminAuthError(error);
       throw createShipINError(

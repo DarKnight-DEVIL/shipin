@@ -81,8 +81,8 @@ describe("POST /api/admin/notifications/broadcast", () => {
     mocks.recordAdminAudit.mockResolvedValue(undefined);
   });
 
-  it("refuses a caller without the broadcast scope", async () => {
-    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_SCOPE_REQUIRED"));
+  it("refuses a caller without administrator access", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_ACCESS_REQUIRED"));
 
     const res = await POST(
       POST_REQUEST({ title: "Price update", message: "Rates change Monday.", audience: "all" })

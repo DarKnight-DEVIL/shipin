@@ -36,7 +36,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * ========================================
      */
 
-    const admin = await requireAdmin(request, "money");
+    const admin = await requireAdmin(request);
 
     /*
      * ========================================

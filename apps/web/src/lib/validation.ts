@@ -659,26 +659,6 @@ export const broadcastBodySchema = z.object({
   audience: z.enum(["all", "verified"]).default("all"),
 });
 
-const ADMIN_SCOPE_COUNT = 6;
-
-/** PATCH /api/admin/users/[uid]/scopes - the capability list for an admin. */
-export const userScopesBodySchema = z.object({
-  // Mirrors ADMIN_SCOPES in lib/adminAuth.ts; kept literal here so validation
-  // stays import-cycle-free.
-  scopes: z
-    .array(
-      z.enum([
-        "users",
-        "money",
-        "warehouse",
-        "support",
-        "reports",
-        "broadcast",
-      ])
-    )
-    .max(ADMIN_SCOPE_COUNT),
-});
-
 /** GET /api/admin/reports/[type] - bounded export window. */
 export const reportQuerySchema = z
   .object({

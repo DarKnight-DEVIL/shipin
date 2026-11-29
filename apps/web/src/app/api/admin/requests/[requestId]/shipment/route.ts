@@ -23,7 +23,7 @@ interface RouteContext {
 export const POST = withErrorHandler(
   async (request: Request, context: RouteContext) => {
     try {
-      await requireAdmin(request, "warehouse");
+      await requireAdmin(request);
     } catch (error) {
       const authError = getAdminAuthError(error);
       return NextResponse.json(

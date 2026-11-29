@@ -72,7 +72,7 @@ const HISTORY_CHECKS = [
 export const POST = withErrorHandler(
   async (req: NextRequest, context: { params: Promise<{ uid: string }> }) => {
     try {
-      const admin = await requireAdmin(req, "users");
+      const admin = await requireAdmin(req);
 
       const { uid } = await context.params;
 

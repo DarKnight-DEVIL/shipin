@@ -46,26 +46,8 @@ export interface AdminUser {
  * honored by this gate: the header alone proves nothing. The verified
  * session cookie above is the supported path for security keys.
  */
-/**
- * The scopes an admin can be limited to. An admin profile without
- * `adminScopes` (every account created before scoping existed) has all of
- * them, so granting access stays the default and narrowing is the explicit
- * act.
- */
-export const ADMIN_SCOPES = [
-  "users",
-  "money",
-  "warehouse",
-  "support",
-  "reports",
-  "broadcast",
-] as const;
-
-export type AdminScope = (typeof ADMIN_SCOPES)[number];
-
 export async function requireAdmin(
-  request: Request,
-  scope?: AdminScope
+  request: Request
 ): Promise<AdminUser> {
   /*
    * ========================================
@@ -181,19 +163,6 @@ export async function requireAdmin(
 
   if (userData?.role !== "admin") {
     throw new Error("ADMIN_ACCESS_REQUIRED");
-  }
-
-  /*
-   * Scoped roles: a profile that lists `adminScopes` is limited to them, and a
-   * route that asks for a scope the profile does not carry is refused before
-   * any of its logic runs. An absent list means unrestricted - the default for
-   * existing admins, and how full access is granted.
-   */
-  if (scope) {
-    const scopes = userData?.adminScopes;
-    if (Array.isArray(scopes) && !scopes.includes(scope)) {
-      throw new Error("ADMIN_SCOPE_REQUIRED");
-    }
   }
 
   /*
@@ -352,13 +321,6 @@ export function getAdminAuthError(error: unknown) {
     return {
       status: 403,
       error: "Administrator access required.",
-    };
-  }
-
-  if (message === "ADMIN_SCOPE_REQUIRED") {
-    return {
-      status: 403,
-      error: "Your administrator role does not include this capability.",
     };
   }
 

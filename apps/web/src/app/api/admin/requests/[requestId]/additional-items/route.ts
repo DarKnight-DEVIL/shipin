@@ -14,7 +14,7 @@ export const PATCH = withErrorHandler(
     { params }: { params: Promise<{ requestId: string }> }
   ) => {
     try {
-      await requireAdmin(req, "money");
+      await requireAdmin(req);
 
       const { requestId } = await params;
 
