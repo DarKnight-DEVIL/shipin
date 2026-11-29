@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 
 import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { recordAdminAudit } from "@/lib/adminAudit";
@@ -14,6 +15,9 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /** One write batch under the 500-operation Firestore limit. */
 const BATCH_LIMIT = 400;
 
+/** Firestore page size while building the audience. */
+const AUDIENCE_PAGE_LIMIT = 500;
+
 /**
  * POST /api/admin/notifications/broadcast
  *
@@ -23,9 +27,9 @@ const BATCH_LIMIT = 400;
  *
  * Guardrails:
  *   - admin only, behind the MFA gate, scoped to `broadcast`;
- *   - the audience is bounded: one call touches at most BATCH_LIMIT accounts
- *     and reports the remainder as `remaining`, so a mistyped filter cannot
- *     turn into an unbounded fan-out and a notification storm;
+ *   - the audience is bounded: one call sends at most BATCH_LIMIT notifications
+ *     and reports how many eligible accounts are left as `remaining`, so a
+ *     mistyped filter cannot turn into a notification storm;
  *   - each recipient's preferences are honoured: customers who turned in-app
  *     notifications off do not receive one (the per-user service applies the
  *     same rule for transactional mail);
@@ -80,25 +84,48 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     } while (pageToken);
   }
 
-  // Only live accounts: a suspended or deleted profile must not accumulate
-  // announcements, and the per-request account block would hide them anyway.
-  // `where` on the profile fields the block checks, so the audience and the
-  // enforcement cannot drift apart.
-  const usersQuery = adminDb
-    .collection("users")
-    .where("role", "==", "customer")
-    .limit(BATCH_LIMIT + 1);
+  /*
+   * Build the audience first, then cap it.
+   *
+   * Filtering a single capped page let collection order decide who was
+   * eligible: a "verified" broadcast inspected the oldest BATCH_LIMIT + 1
+   * profiles, so an unverified first page meant the announcement reached
+   * nobody while `remaining` read 0. Suspended and deleted profiles are
+   * filtered here too, for the same reason - the per-request account block
+   * would hide their notifications anyway, so sending them is wasted writes.
+   *
+   * `remaining` is therefore the real number of eligible accounts beyond this
+   * batch, not a remainder of the raw query. Broadcasts are rare,
+   * operator-initiated actions, so paging every customer is the cost of an
+   * honest count rather than a read worth avoiding.
+   */
+  const eligible: QueryDocumentSnapshot[] = [];
+  let cursor: QueryDocumentSnapshot | undefined;
 
-  const snapshot = await usersQuery.get();
-  const profiles = snapshot.docs.filter((doc) => {
-    const data = doc.data();
-    if (data.suspended || data.deletedAt) return false;
-    if (verifiedFilter && !verifiedUids.has(doc.id)) return false;
-    return true;
-  });
+  for (;;) {
+    let pageQuery = adminDb
+      .collection("users")
+      .where("role", "==", "customer")
+      // firestore-list: pagination — audience scan, one page at a time.
+      .limit(AUDIENCE_PAGE_LIMIT);
 
-  const remaining = Math.max(0, profiles.length - BATCH_LIMIT);
-  const recipients = profiles.slice(0, BATCH_LIMIT);
+    if (cursor) pageQuery = pageQuery.startAfter(cursor);
+
+    const snapshot = await pageQuery.get();
+
+    for (const doc of snapshot.docs) {
+      const data = doc.data();
+      if (data.suspended || data.deletedAt) continue;
+      if (verifiedFilter && !verifiedUids.has(doc.id)) continue;
+      eligible.push(doc);
+    }
+
+    if (snapshot.empty || snapshot.size < AUDIENCE_PAGE_LIMIT) break;
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+  }
+
+  const recipients = eligible.slice(0, BATCH_LIMIT);
+  const remaining = eligible.length - recipients.length;
 
   let sent = 0;
   // Firestore caps a batch at 500 writes; BATCH_LIMIT leaves headroom.

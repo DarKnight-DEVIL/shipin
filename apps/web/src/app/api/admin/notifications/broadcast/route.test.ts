@@ -4,7 +4,9 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   getAdminAuthError: vi.fn(),
-  usersGet: vi.fn(),
+  usersPages: [] as { empty: boolean; size: number; docs: unknown[] }[],
+  usersCall: 0,
+  cursorCalls: vi.fn(),
   batchCreate: vi.fn(),
   batchCommit: vi.fn(),
   listUsers: vi.fn(),
@@ -21,11 +23,20 @@ vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: (name: string) => {
       if (name === "users") {
-        return {
-          where: () => ({
-            limit: () => ({ get: mocks.usersGet }),
-          }),
+        const query: Record<string, unknown> = {};
+        for (const method of ["where", "limit"]) {
+          query[method] = () => query;
+        }
+        query.startAfter = (cursor: unknown) => {
+          mocks.cursorCalls(cursor);
+          return query;
         };
+        query.get = async () => {
+          const index = Math.min(mocks.usersCall, mocks.usersPages.length - 1);
+          mocks.usersCall += 1;
+          return mocks.usersPages[index];
+        };
+        return query;
       }
       // notifications
       return {
@@ -54,9 +65,28 @@ const userDoc = (id: string, data: Record<string, unknown>) => ({
   data: () => data,
 });
 
+const page = (docs: unknown[]) => ({
+  empty: docs.length === 0,
+  size: docs.length,
+  docs,
+});
+
+const audience = (...pages: unknown[][]) => {
+  mocks.usersPages = pages.map(page);
+  mocks.usersCall = 0;
+};
+
+const customers = (count: number, prefix: string) =>
+  Array.from({ length: count }, (_, index) =>
+    userDoc(`${prefix}-${index + 1}`, { role: "customer" })
+  );
+
 describe("POST /api/admin/notifications/broadcast", () => {
   beforeEach(() => {
-    for (const fn of Object.values(mocks)) fn.mockReset();
+    for (const fn of Object.values(mocks)) {
+      if (typeof fn === "function" && "mockReset" in fn) fn.mockReset();
+    }
+    mocks.usersCall = 0;
     mocks.requireAdmin.mockResolvedValue({
       uid: "admin-1",
       email: "admin@shipin.test",
@@ -65,17 +95,13 @@ describe("POST /api/admin/notifications/broadcast", () => {
       status: 403,
       error: "Access denied.",
     });
-    mocks.usersGet.mockResolvedValue({
-      empty: false,
-      size: 2,
-      docs: [
-        userDoc("u-1", { role: "customer" }),
-        userDoc("u-2", {
-          role: "customer",
-          notificationPreferences: { channels: { inApp: false } },
-        }),
-      ],
-    });
+    audience([
+      userDoc("u-1", { role: "customer" }),
+      userDoc("u-2", {
+        role: "customer",
+        notificationPreferences: { channels: { inApp: false } },
+      }),
+    ]);
     mocks.batchCreate.mockReturnThis();
     mocks.batchCommit.mockResolvedValue(undefined);
     mocks.recordAdminAudit.mockResolvedValue(undefined);
@@ -85,7 +111,11 @@ describe("POST /api/admin/notifications/broadcast", () => {
     mocks.requireAdmin.mockRejectedValue(new Error("ADMIN_ACCESS_REQUIRED"));
 
     const res = await POST(
-      POST_REQUEST({ title: "Price update", message: "Rates change Monday.", audience: "all" })
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
     );
 
     expect(res.status).toBe(403);
@@ -122,17 +152,18 @@ describe("POST /api/admin/notifications/broadcast", () => {
   });
 
   it("skips suspended and deleted profiles", async () => {
-    mocks.usersGet.mockResolvedValue({
-      empty: false,
-      size: 2,
-      docs: [
-        userDoc("u-1", { role: "customer" }),
-        userDoc("u-3", { role: "customer", suspended: true }),
-      ],
-    });
+    audience([
+      userDoc("u-1", { role: "customer" }),
+      userDoc("u-3", { role: "customer", suspended: true }),
+      userDoc("u-4", { role: "customer", deletedAt: new Date() }),
+    ]);
 
     const res = await POST(
-      POST_REQUEST({ title: "Price update", message: "Rates change Monday.", audience: "all" })
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
     );
     const body = await res.json();
 
@@ -160,5 +191,61 @@ describe("POST /api/admin/notifications/broadcast", () => {
     expect(res.status).toBe(200);
     // Both are verified; u-2 still opted out of in-app, so one lands.
     expect(body.sent).toBe(1);
+  });
+
+  it("keeps looking past an ineligible first page for a filtered audience", async () => {
+    // 500 unverified customers fill the first page. Capping the raw query before
+    // filtering meant the verified customer on page two was never considered.
+    audience(customers(500, "unverified"), [
+      userDoc("verified-1", { role: "customer" }),
+    ]);
+    mocks.listUsers.mockResolvedValue({
+      users: [{ uid: "verified-1", emailVerified: true }],
+      pageToken: undefined,
+    });
+
+    const res = await POST(
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "verified",
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.sent).toBe(1);
+    expect(mocks.batchCreate).toHaveBeenCalledWith(
+      "notification-doc-ref",
+      expect.objectContaining({ userId: "verified-1" })
+    );
+    // Page two was requested after the last document of page one.
+    expect(mocks.cursorCalls).toHaveBeenCalledTimes(1);
+    expect(mocks.cursorCalls).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "unverified-500" })
+    );
+  });
+
+  it("reports the eligible accounts left beyond the batch, not the raw remainder", async () => {
+    // 500 customers, none opted out: 400 are sent to and 100 genuinely remain.
+    audience(customers(500, "u"), []);
+
+    const res = await POST(
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.sent).toBe(400);
+    expect(body.remaining).toBe(100);
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({ sent: 400, remaining: 100 }),
+      })
+    );
   });
 });
