@@ -87,6 +87,9 @@ export default function LicencesPage() {
               <strong>Tailwind CSS</strong> and the framework itself — MIT Licence.
             </li>
             <li>
+              <strong>three.js</strong> (the home-page 3D globe) — MIT Licence.
+            </li>
+            <li>
               <strong>Sonner</strong> (notifications), <strong>Framer Motion</strong>{" "}
               (animation) and the PDF libraries — MIT Licence.
             </li>
@@ -101,9 +104,8 @@ export default function LicencesPage() {
               created for ShipIN and are our property.
             </li>
             <li>
-              The home-page 3D scene is rendered by <strong>Spline</strong> under
-              Spline&apos;s terms of service; the account holding the scene is
-              ours.
+              The home-page 3D globe is rendered with <strong>three.js</strong>{" "}
+              (MIT Licence); the scene itself is our own.
             </li>
             <li>
               Inspection and packing photographs are uploaded by ShipIN
@@ -120,7 +122,7 @@ export default function LicencesPage() {
         <section id="trademarks" className="mb-12">
           <h2>4. Third-party trademarks</h2>
           <p>
-            PayPal, Google, Firebase, Cloudflare, Vercel and Spline are trademarks
+            PayPal, Google, Firebase, Cloudflare and Vercel are trademarks
             of their respective owners. They are named on this site to describe
             services we integrate with; no endorsement is implied.
           </p>

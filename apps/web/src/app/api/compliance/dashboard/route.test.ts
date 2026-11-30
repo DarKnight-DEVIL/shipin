@@ -48,10 +48,43 @@ const rights = [
   { id: "r6", status: "pending", right: "nominee" },
 ];
 
+const overdueAt = new Date("2026-03-01T00:00:00.000Z");
+
+const activeBreach = {
+  id: "b1",
+  status: "open",
+  severity: "critical",
+  discoveredAt: overdueAt,
+  boardReportDueAt: new Date("2026-03-04T00:00:00.000Z"),
+  cyberIncident: true,
+  filing: null,
+};
+
 const breaches = [
-  { id: "b1", status: "open", severity: "critical" },
-  { id: "b2", status: "contained", severity: "high" },
-  { id: "b3", status: "resolved", severity: "low" },
+  activeBreach,
+  {
+    id: "b2",
+    status: "contained",
+    severity: "high",
+    discoveredAt: new Date(Date.now() - 60 * 60 * 1000),
+    cyberIncident: false,
+    filing: {
+      principalsNotifiedAt: new Date(),
+      boardIntimatedAt: new Date(),
+    },
+  },
+  {
+    id: "b3",
+    status: "resolved",
+    severity: "low",
+    discoveredAt: overdueAt,
+    cyberIncident: false,
+    filing: {
+      principalsNotifiedAt: overdueAt,
+      boardIntimatedAt: overdueAt,
+      boardDetailedReportAt: overdueAt,
+    },
+  },
 ];
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -61,7 +94,7 @@ beforeEach(() => {
   mocks.getOverdueRightsRequests.mockReset().mockResolvedValue([{ id: "r1" }]);
   mocks.getAllRightsRequests.mockReset().mockResolvedValue(rights);
   mocks.escalateRightsRequest.mockReset().mockResolvedValue(undefined);
-  mocks.getActiveBreaches.mockReset().mockResolvedValue([{ id: "b1" }]);
+  mocks.getActiveBreaches.mockReset().mockResolvedValue([activeBreach]);
   mocks.getAllBreaches.mockReset().mockResolvedValue(breaches);
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -111,9 +144,32 @@ describe("GET /api/compliance/dashboard", () => {
     const body = await (await GET(request())).json();
 
     expect(body.overdueRights).toEqual([{ id: "r1" }]);
-    expect(body.activeBreaches).toEqual([{ id: "b1" }]);
+    expect(body.activeBreaches).toHaveLength(1);
+    expect(body.activeBreaches[0].id).toBe("b1");
     expect(body.recentBreaches).toHaveLength(3);
     expect(body.recentRights).toHaveLength(6);
+  });
+
+  it("surfaces each breach's filing status and aggregates the clocks", async () => {
+    const body = await (await GET(request())).json();
+
+    expect(body.activeBreaches[0].filingStatus).toMatchObject({
+      boardReportOverdue: true,
+      certInOverdue: true,
+      principalsNotified: false,
+      complete: false,
+    });
+    expect(body.recentBreaches[1].filingStatus).toMatchObject({
+      boardReportOverdue: false,
+      certInOverdue: false,
+    });
+    expect(body.recentBreaches[2].filingStatus.complete).toBe(true);
+    expect(body.stats.breachFilings).toEqual({
+      boardReportOverdue: 1,
+      certInOverdue: 1,
+      dueWithin24Hours: 0,
+      complete: 1,
+    });
   });
 });
 

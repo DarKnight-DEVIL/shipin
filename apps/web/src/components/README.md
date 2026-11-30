@@ -17,7 +17,7 @@
 | `address/` | Address book: picker, form, country select, phone input |
 | `invoice/` | Invoice preview & summary |
 | `payment/` | PayPal checkout wrapper |
-| `landing/` | Public landing sections: proof, pricing, network, spline hero |
+| `landing/` | Public landing sections: proof, pricing, network, three.js globe |
 | `globe-dashboard/` | 3D globe visualization for the analytics dashboard |
 
 ## Naming Conventions

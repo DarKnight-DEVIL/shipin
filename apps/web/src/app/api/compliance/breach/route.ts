@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import {
   recordBreach,
   updateBreach,
+  updateBreachFiling,
   getAllBreaches,
 } from "@/lib/compliance/breach";
 import {
@@ -49,6 +50,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     description,
     affectedCategories,
     estimatedAffectedUsers,
+    cyberIncident,
     discoveredAt,
     containedAt,
     rootCause,
@@ -62,6 +64,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     description,
     affectedCategories,
     estimatedAffectedUsers,
+    cyberIncident: cyberIncident === true,
     discoveredAt: new Date(discoveredAt),
     containedAt: containedAt ? new Date(containedAt) : undefined,
     rootCause,
@@ -106,15 +109,18 @@ export const PATCH = withErrorHandler(async (request: NextRequest) => {
     containedAt,
     rootCause,
     remediationSteps,
+    cyberIncident,
     reportedToBoard,
     reportedToUsers,
     status,
+    filing,
   } = parsed.data;
 
   const updates: Partial<{
     containedAt: Date;
     rootCause: string;
     remediationSteps: string[];
+    cyberIncident: boolean;
     reportedToBoard: boolean;
     reportedToUsers: boolean;
     status: "open" | "contained" | "resolved" | "closed";
@@ -123,6 +129,7 @@ export const PATCH = withErrorHandler(async (request: NextRequest) => {
   if (containedAt) updates.containedAt = new Date(containedAt);
   if (rootCause) updates.rootCause = rootCause;
   if (remediationSteps) updates.remediationSteps = remediationSteps;
+  if (cyberIncident !== undefined) updates.cyberIncident = cyberIncident;
   if (reportedToBoard !== undefined) updates.reportedToBoard = reportedToBoard;
   if (reportedToUsers !== undefined) updates.reportedToUsers = reportedToUsers;
   if (status) {
@@ -130,6 +137,25 @@ export const PATCH = withErrorHandler(async (request: NextRequest) => {
   }
 
   await updateBreach(breachId, updates);
+
+  if (filing) {
+    await updateBreachFiling(breachId, {
+      principalsNotifiedAt: filing.principalsNotifiedAt
+        ? new Date(filing.principalsNotifiedAt)
+        : undefined,
+      boardIntimatedAt: filing.boardIntimatedAt
+        ? new Date(filing.boardIntimatedAt)
+        : undefined,
+      boardDetailedReportAt: filing.boardDetailedReportAt
+        ? new Date(filing.boardDetailedReportAt)
+        : undefined,
+      boardExtensionGranted: filing.boardExtensionGranted,
+      certInReportedAt: filing.certInReportedAt
+        ? new Date(filing.certInReportedAt)
+        : undefined,
+      notes: filing.notes,
+    });
+  }
 
   return NextResponse.json({
     success: true,

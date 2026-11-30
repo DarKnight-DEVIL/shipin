@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong>Phone number</strong> (optional, for shipment
-                coordination and SMS notifications)
+                coordination)
               </li>
               <li>
                 <strong>Profile photo</strong> (from Google, if you use Google
@@ -406,7 +406,7 @@ export default function PrivacyPolicyPage() {
                   <tr>
                     <td className="px-4 py-3">Backups</td>
                     <td className="px-4 py-3">
-                      7-day point-in-time recovery, 90-day daily exports
+                      Nightly snapshot to Cloudflare R2, kept for 30 days
                     </td>
                   </tr>
                 </tbody>
@@ -493,8 +493,8 @@ export default function PrivacyPolicyPage() {
                 processing
               </li>
               <li>
-                <strong>Withdraw consent</strong> for optional features (SMS
-                notifications)
+                <strong>Withdraw consent</strong> for optional features
+                (WhatsApp updates)
               </li>
             </ul>
             <p className="mt-4">
@@ -616,9 +616,10 @@ export default function PrivacyPolicyPage() {
               <a href="/cookie-policy" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
                 Cookie Policy
               </a>
-              : Google Firebase, PayPal, Cloudflare, Resend, Vercel and Spline.
-              Each is engaged for a specific purpose and receives only
-              the data that purpose needs.
+              : Google Firebase, PayPal, Cloudflare, Resend, Vercel, Upstash,
+              the WhatsApp Business API (Meta) and the carrier that handles
+              your shipment. Each is engaged for a specific purpose and
+              receives only the data that purpose needs.
             </p>
             <p className="mb-4">
               Each provider is used under the data processing terms it publishes

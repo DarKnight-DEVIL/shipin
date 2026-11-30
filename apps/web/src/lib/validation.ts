@@ -601,6 +601,8 @@ export const breachRecordBodySchema = z.object({
   description: z.string().trim().min(1).max(2000),
   affectedCategories: z.array(z.string().trim().min(1).max(64)).min(1).max(20),
   estimatedAffectedUsers: z.number().int().min(0),
+  /** Whether the CERT-In six-hour reporting duty applies. */
+  cyberIncident: z.boolean().optional(),
   discoveredAt: z.string().trim().min(1).max(40),
   containedAt: z.string().trim().max(40).optional(),
   rootCause: z.string().trim().max(2000).optional(),
@@ -609,15 +611,31 @@ export const breachRecordBodySchema = z.object({
   reportedToUsers: z.boolean().optional(),
 });
 
-/** PATCH /api/compliance/breach — update an existing breach record. */
+/**
+ * PATCH /api/compliance/breach — update an existing breach record.
+ *
+ * `filing` records when the Rule 7 notices actually went out, so the register
+ * can prove the 72-hour and CERT-In clocks were met rather than asserting it.
+ */
 export const breachUpdateBodySchema = z.object({
   breachId: idSchema,
   containedAt: z.string().trim().max(40).optional(),
   rootCause: z.string().trim().max(2000).optional(),
   remediationSteps: z.array(z.string().trim().max(500)).max(50).optional(),
+  cyberIncident: z.boolean().optional(),
   reportedToBoard: z.boolean().optional(),
   reportedToUsers: z.boolean().optional(),
   status: z.enum(["open", "contained", "resolved", "closed"]).optional(),
+  filing: z
+    .object({
+      principalsNotifiedAt: z.string().trim().max(40).optional(),
+      boardIntimatedAt: z.string().trim().max(40).optional(),
+      boardDetailedReportAt: z.string().trim().max(40).optional(),
+      boardExtensionGranted: z.boolean().optional(),
+      certInReportedAt: z.string().trim().max(40).optional(),
+      notes: z.string().trim().max(2000).optional(),
+    })
+    .optional(),
 });
 
 /** POST /api/compliance/dashboard — the admin compliance console actions. */

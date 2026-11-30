@@ -169,9 +169,21 @@ export default function CookiePolicyPage() {
                   <td className="px-4 py-3">Aggregate, cookieless usage data</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3">Spline</td>
-                  <td className="px-4 py-3">Hero visual on the home page</td>
-                  <td className="px-4 py-3">Standard request data (IP, user agent)</td>
+                  <td className="px-4 py-3">Upstash</td>
+                  <td className="px-4 py-3">Rate limiting and security counters</td>
+                  <td className="px-4 py-3">
+                    IP address and request identifiers; no account content
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3">WhatsApp Business API (Meta)</td>
+                  <td className="px-4 py-3">Opt-in status updates</td>
+                  <td className="px-4 py-3">Phone number, message content</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3">Carrier services</td>
+                  <td className="px-4 py-3">Shipping labels and delivery</td>
+                  <td className="px-4 py-3">Recipient name, address, phone</td>
                 </tr>
               </tbody>
             </table>

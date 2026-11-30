@@ -14,6 +14,7 @@ import { serverEnv } from "@/config/env";
 import {
   recordBreach,
   updateBreach,
+  updateBreachFiling,
   getBreach,
   getAllBreaches,
   getActiveBreaches,
@@ -321,5 +322,147 @@ describe("compliance breach ops", () => {
     const result = await getActiveBreaches();
     expect(result).toHaveLength(1);
     expect(result[0].status).toBe("open");
+  });
+
+  it("recordBreach fixes the Rule 7 and CERT-In deadlines on the document", async () => {
+    const collection = fakeCollection([]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+    collection.add.mockReturnValue({ id: "breach-6" });
+
+    await recordBreach({
+      severity: "medium",
+      description: "Deadline test",
+      affectedCategories: ["account"],
+      estimatedAffectedUsers: 1,
+      discoveredAt: new Date("2026-01-01T00:00:00.000Z"),
+      reportedToBoard: false,
+      reportedToUsers: false,
+    });
+
+    expect(collection.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        boardReportDueAt: new Date("2026-01-04T00:00:00.000Z"),
+        certInReportDueAt: new Date("2026-01-01T06:00:00.000Z"),
+        filing: {
+          principalsNotifiedAt: null,
+          boardIntimatedAt: null,
+          boardDetailedReportAt: null,
+          boardExtensionGranted: false,
+          certInReportedAt: null,
+          notes: null,
+        },
+      })
+    );
+  });
+
+  it("updateBreachFiling writes nested timestamps and mirrors the legacy booleans", async () => {
+    const collection = fakeCollection([fakeDoc({ id: "b-2" })]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+
+    await updateBreachFiling("b-2", {
+      principalsNotifiedAt: new Date("2026-01-01T01:00:00.000Z"),
+      boardDetailedReportAt: new Date("2026-01-03T12:00:00.000Z"),
+      boardExtensionGranted: true,
+      notes: "Extension requested in writing",
+    });
+
+    expect(collection.doc("b-2").update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "filing.principalsNotifiedAt": new Date("2026-01-01T01:00:00.000Z"),
+        "filing.boardDetailedReportAt": new Date("2026-01-03T12:00:00.000Z"),
+        "filing.boardExtensionGranted": true,
+        "filing.notes": "Extension requested in writing",
+        reportedToUsers: true,
+        reportedToBoard: true,
+      })
+    );
+  });
+
+  it("getBreach exposes the stored deadlines and filing record", async () => {
+    const collection = fakeCollection([
+      fakeDoc({
+        severity: "high",
+        description: "With filing",
+        boardReportDueAt: { toDate: () => new Date("2026-01-04T00:00:00.000Z") },
+        certInReportDueAt: { toDate: () => new Date("2026-01-01T06:00:00.000Z") },
+        filing: {
+          principalsNotifiedAt: { toDate: () => new Date("2026-01-01T01:00:00.000Z") },
+          boardExtensionGranted: false,
+        },
+        status: "open",
+      }),
+    ]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+
+    const result = await getBreach("b-1");
+
+    expect(result?.boardReportDueAt).toEqual(new Date("2026-01-04T00:00:00.000Z"));
+    expect(result?.certInReportDueAt).toEqual(new Date("2026-01-01T06:00:00.000Z"));
+    expect(result?.filing?.principalsNotifiedAt).toEqual(
+      new Date("2026-01-01T01:00:00.000Z")
+    );
+  });
+
+  it("reads Date and ISO-string timestamps and ignores junk", async () => {
+    const collection = fakeCollection([
+      fakeDoc({
+        severity: "medium",
+        description: "Mixed timestamp shapes",
+        discoveredAt: "2026-01-01T00:00:00.000Z",
+        containedAt: new Date("2026-01-02T00:00:00.000Z"),
+        createdAt: "not-a-date",
+        updatedAt: 42,
+        status: "contained",
+      }),
+    ]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+
+    const result = await getBreach("b-1");
+
+    expect(result?.discoveredAt).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+    expect(result?.containedAt).toEqual(new Date("2026-01-02T00:00:00.000Z"));
+    expect(result?.createdAt).toBeInstanceOf(Date);
+    expect(result?.updatedAt).toBeInstanceOf(Date);
+    expect(result?.filing).toBeNull();
+  });
+
+  it("logs the unknown-error fallback when the webhook throws a non-Error", async () => {
+    const collection = fakeCollection([]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+    collection.add.mockReturnValue({ id: "breach-7" });
+    serverEnv.BREACH_ALERT_WEBHOOK_URL = "https://alerts.example.test/hook";
+    loggerMocks.error.mockReset();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue("network down");
+
+    await recordBreach(criticalBreach());
+
+    expect(loggerMocks.error).toHaveBeenCalledWith(
+      "Breach alert webhook failed",
+      expect.objectContaining({ error: "Unknown error" })
+    );
+    fetchSpy.mockRestore();
+    serverEnv.BREACH_ALERT_WEBHOOK_URL = "";
+  });
+
+  it("writes only the filing fields that were supplied", async () => {
+    const collection = fakeCollection([fakeDoc({ id: "b-3" })]);
+    mocks.adminDb.collection.mockImplementation(() => collection);
+
+    await updateBreachFiling("b-3", {
+      boardExtensionGranted: false,
+      notes: "Logged for the register",
+    });
+
+    const written = collection.doc("b-3").update.mock.calls[0][0];
+    expect(written).toEqual(
+      expect.objectContaining({
+        "filing.boardExtensionGranted": false,
+        "filing.notes": "Logged for the register",
+      })
+    );
+    expect(written).not.toHaveProperty("reportedToUsers");
+    expect(written).not.toHaveProperty("reportedToBoard");
   });
 });

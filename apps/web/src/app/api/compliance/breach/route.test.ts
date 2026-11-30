@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
   recordBreach: vi.fn(),
   updateBreach: vi.fn(),
+  updateBreachFiling: vi.fn(),
   getAllBreaches: vi.fn(),
 }));
 
@@ -20,6 +21,7 @@ vi.mock("@/lib/auth", () => ({ requireAdmin: mocks.admin }));
 vi.mock("@/lib/compliance/breach", () => ({
   recordBreach: mocks.recordBreach,
   updateBreach: mocks.updateBreach,
+  updateBreachFiling: mocks.updateBreachFiling,
   getAllBreaches: mocks.getAllBreaches,
 }));
 
@@ -46,6 +48,7 @@ beforeEach(() => {
   mocks.admin.mockReset().mockResolvedValue({ uid: "admin-1" });
   mocks.recordBreach.mockReset().mockResolvedValue("breach-1");
   mocks.updateBreach.mockReset().mockResolvedValue(undefined);
+  mocks.updateBreachFiling.mockReset().mockResolvedValue(undefined);
   mocks.getAllBreaches.mockReset().mockResolvedValue([]);
 });
 
@@ -107,6 +110,7 @@ describe("POST /api/compliance/breach", () => {
         containedAt: "2026-03-02T00:00:00.000Z",
         rootCause: "Public-read ACL",
         remediationSteps: ["Revoke ACL", "Rotate keys"],
+        cyberIncident: true,
         reportedToBoard: true,
         reportedToUsers: false,
       })
@@ -121,6 +125,7 @@ describe("POST /api/compliance/breach", () => {
       description: "S3 bucket misconfiguration",
       affectedCategories: ["shipping"],
       estimatedAffectedUsers: 42,
+      cyberIncident: true,
       discoveredAt: new Date("2026-03-01T00:00:00.000Z"),
       containedAt: new Date("2026-03-02T00:00:00.000Z"),
       rootCause: "Public-read ACL",
@@ -138,6 +143,7 @@ describe("POST /api/compliance/breach", () => {
         containedAt: undefined,
         rootCause: undefined,
         remediationSteps: undefined,
+        cyberIncident: false,
         reportedToBoard: false,
         reportedToUsers: false,
       })
@@ -203,5 +209,37 @@ describe("PATCH /api/compliance/breach", () => {
     await PATCH(request("PATCH", { breachId: "breach-1" }));
 
     expect(mocks.updateBreach).toHaveBeenCalledWith("breach-1", {});
+  });
+
+  it("records the Rule 7 filing timestamps alongside the register update", async () => {
+    const response = await PATCH(
+      request("PATCH", {
+        breachId: "breach-1",
+        filing: {
+          principalsNotifiedAt: "2026-03-01T07:00:00.000Z",
+          boardIntimatedAt: "2026-03-01T06:30:00.000Z",
+          boardDetailedReportAt: "2026-03-03T12:00:00.000Z",
+          certInReportedAt: "2026-03-01T08:00:00.000Z",
+          boardExtensionGranted: false,
+          notes: "Filed by the founder",
+        },
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.updateBreachFiling).toHaveBeenCalledWith("breach-1", {
+      principalsNotifiedAt: new Date("2026-03-01T07:00:00.000Z"),
+      boardIntimatedAt: new Date("2026-03-01T06:30:00.000Z"),
+      boardDetailedReportAt: new Date("2026-03-03T12:00:00.000Z"),
+      boardExtensionGranted: false,
+      certInReportedAt: new Date("2026-03-01T08:00:00.000Z"),
+      notes: "Filed by the founder",
+    });
+  });
+
+  it("does not touch the filing record when none is supplied", async () => {
+    await PATCH(request("PATCH", { breachId: "breach-1", status: "resolved" }));
+
+    expect(mocks.updateBreachFiling).not.toHaveBeenCalled();
   });
 });

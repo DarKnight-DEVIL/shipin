@@ -19,7 +19,7 @@
  *   - CSP violation reports are sent to /api/csp-report via report-to.
  *
  * NOTE: If your app legitimately uses inline scripts or third-party
- * services (Google Analytics, PayPal, Spline), add their sources to the
+ * services (Google Analytics, PayPal), add their sources to the
  * appropriate CSP directives here.
  */
 

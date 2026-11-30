@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getOverdueRightsRequests } from "@/lib/compliance/rightsOps2";
 import { getActiveBreaches } from "@/lib/compliance/breach";
 import { getAllBreaches } from "@/lib/compliance/breach";
+import { breachFilingStatus } from "@/lib/compliance/breachFiling";
 import { getAllRightsRequests } from "@/lib/compliance/rightsOps2";
 import {
   complianceDashboardBodySchema,
@@ -25,6 +26,18 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       getAllRightsRequests(undefined, 100),
     ]);
 
+  const now = new Date();
+  const filingStatusOf = (breach: (typeof allBreaches)[number]) =>
+    breachFilingStatus({
+      discoveredAt: breach.discoveredAt,
+      boardReportDueAt: breach.boardReportDueAt,
+      certInReportDueAt: breach.certInReportDueAt,
+      filing: breach.filing,
+      cyberIncident: breach.cyberIncident,
+      now,
+    });
+  const filingStatuses = allBreaches.map(filingStatusOf);
+
   const stats = {
     rightsRequests: {
       total: allRights.length,
@@ -40,6 +53,18 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       resolved: allBreaches.filter((b) => b.status === "resolved").length,
       critical: allBreaches.filter((b) => b.severity === "critical").length,
     },
+    breachFilings: {
+      boardReportOverdue: filingStatuses.filter((s) => s.boardReportOverdue)
+        .length,
+      certInOverdue: filingStatuses.filter((s) => s.certInOverdue).length,
+      dueWithin24Hours: filingStatuses.filter(
+        (s) =>
+          !s.boardDetailedReportFiled &&
+          s.hoursUntilBoardReport >= 0 &&
+          s.hoursUntilBoardReport <= 24
+      ).length,
+      complete: filingStatuses.filter((s) => s.complete).length,
+    },
     rightsByType: {
       access: allRights.filter((r) => r.right === "access").length,
       correction: allRights.filter((r) => r.right === "correction").length,
@@ -54,8 +79,14 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     success: true,
     stats,
     overdueRights: overdueRights.slice(0, 10),
-    activeBreaches: activeBreaches.slice(0, 10),
-    recentBreaches: allBreaches.slice(0, 10),
+    activeBreaches: activeBreaches.slice(0, 10).map((breach) => ({
+      ...breach,
+      filingStatus: filingStatusOf(breach),
+    })),
+    recentBreaches: allBreaches.slice(0, 10).map((breach) => ({
+      ...breach,
+      filingStatus: filingStatusOf(breach),
+    })),
     recentRights: allRights.slice(0, 10),
   });
 });

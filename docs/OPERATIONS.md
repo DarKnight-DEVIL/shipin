@@ -234,7 +234,7 @@ record the run in the incident log with the exact script version and commit.
 
 | Asset | Backup mechanism | Owner |
 |---|---|---|
-| Firestore (all business data) | PITR + scheduled export (below) | infra |
+| Firestore (all business data) | Nightly JSON snapshot to R2, 30 days (below) | infra |
 | Firebase Auth users | included in Firestore exports of the Auth tenant; configure Auth export in console | infra |
 | Cloudflare R2 objects | R2 versioning / lifecycle replication | infra |
 | Code | GitHub (`main` is always deployable) | dev |
@@ -245,7 +245,7 @@ PayPal remains the source of truth for captured payments; Firestore only
 mirrors it. R2 object loss is recoverable from the source uploader, not from
 Firestore.
 
-### Enable both mechanisms
+### What runs today, and the Blaze upgrade
 
 The nightly snapshot runs on the **Spark** plan: `firestore-backup.yml` reads
 every collection through the Admin SDK and uploads one gzipped JSON snapshot a
@@ -295,21 +295,23 @@ gcloud firestore export gs://shipin-backups/$(date +%F) \
 Point-in-time recovery is the part the R2 snapshot cannot replace — it is
 continuous rather than nightly, so a bad write at 14:00 does not cost a day.
 
-**Decision:** the daily export is owned by Cloud Scheduler, not GitHub Actions.
-An export needs a GCP service account with `datastore.importExportAdmin` and
-bucket write access; putting that key in repository secrets would make the
-backup job a second production credential to rotate. There is intentionally no
-`.github/workflows` backup job. Verify the export exists in the bucket and that
-the Cloud Scheduler job is enabled; both are part of the restore drill below.
+**Decision:** the snapshot that runs today is the GitHub Actions workflow
+(`firestore-backup.yml`, 30 days in R2). If you adopt the Blaze export above, it
+would be owned by Cloud Scheduler, not GitHub Actions: an export needs a GCP
+service account with `datastore.importExportAdmin` and bucket write access, and
+putting that key in repository secrets would make the backup job a second
+production credential to rotate. Verify the export exists in the bucket and that
+the Cloud Scheduler job is enabled; the restore drill below proves the R2 path
+either way.
 
 ### Targets
 
 | Scenario | RPO | RTO | Procedure |
 |---|---|---|---|
 | Bad deploy | 0 | < 5 min | Roll back the deployment (§3) |
-| Bad migration / mass bad write | ≤ 5 min (PITR) | 30–60 min | PITR restore to a timestamp just before the write |
-| Region/data loss | ≤ 24 h (export) | 1–4 h | Import the latest export into a new database, repoint the app |
-| Single corrupted document | ≤ 24 h | 15 min | Read the doc from the export, rewrite it |
+| Bad migration / mass bad write | ≤ 24 h (snapshot) | 30–60 min | Restore the latest snapshot into a new database and repoint the app; Spark has no PITR, so writes after the snapshot are lost |
+| Region/data loss | ≤ 24 h (snapshot) | 1–4 h | Import the latest snapshot into a new database, repoint the app |
+| Single corrupted document | ≤ 24 h | 15 min | Read the document from the latest snapshot, rewrite it |
 
 ### Corruption playbook
 
@@ -383,14 +385,14 @@ A code rollback does **not** undo a backfill. Therefore:
 - keep each migration idempotent and write its inverse in the same PR;
 - never delete the old field in the same deploy that stops writing it;
 - if a migration was wrong, roll the code back and run the inverse script
-  (or restore from PITR if the data cannot be reconstructed).
+  (or restore the latest snapshot if the data cannot be reconstructed).
 
 ### Decision matrix
 
 | Symptom | Action |
 |---|---|
 | Errors after deploy, data intact | `vercel rollback`, then fix forward |
-| New code wrote bad data | Rollback + PITR restore to the pre-deploy timestamp |
+| New code wrote bad data | Rollback + restore the latest snapshot (Spark has no PITR) |
 | Health `degraded` | Read the response body: recent limiter errors, a store-less production boot (`RATE_LIMIT_STORE_OPTIONAL=1`), or App Check enforced without a site key. Requests are still served — the limiter fails **open** — so check the Upstash status page and the Discord alerts, and fix the configuration |
 | `/api/health` does not answer 200 | The deployment itself is unavailable (boot crash or platform outage): `vercel logs shipin --since 30m`, then `vercel rollback`. There is no `unhealthy` body state to look for — see §4 |
 | Rules reject legitimate writes | Roll back `firestore.rules` alone |
@@ -603,7 +605,7 @@ Two guards, and they behave differently on purpose:
 curl -s https://shipin-psi.vercel.app/api/health | jq
 vercel logs shipin --since 30m
 vercel rollback                      # last resort, ~30s
-gcloud firestore databases describe --database="(default)"   # PITR state
+npm run backup:firestore -- --dry-run                 # snapshot path reachable
 ```
 
 Escalation path: payment failures → PayPal status page → Upstash status page
@@ -816,32 +818,73 @@ documents removed.
 ## 9. Personal data breach response
 
 The regulator clock starts when a ShipIN person becomes aware of an incident, not
-when the post-mortem starts. GDPR allows 72 hours to notify the competent
-supervisory authority; DPDP requires notification to the Data Protection Board
-and to affected Data Principals.
+when the post-mortem starts, and the clocks are not the same length: CERT-In wants
+a cyber incident within six hours of noticing, DPDP wants the Board and each
+affected Data Principal intimated without delay (with the detailed Board report
+within 72 hours), and GDPR allows 72 hours to the supervisory authority.
 
 1. **Contain first (0–1h).** Rotate the exposed credential, revoke the session,
    or disable the route. Never delete logs or Firestore documents while
    investigating — the register needs them.
 2. **Record the incident.** `POST /api/compliance/breach` as an admin
    (`src/lib/compliance/breach.ts` keeps the register: severity, timeline, data
-   categories, affected users). An incident without a register entry is an
-   incident that cannot be reported accurately.
+   categories, affected users). Set `cyberIncident: true` when the event is also
+   a cyber incident (unauthorised access, malware, an exposed credential) — that
+   is what starts the CERT-In clock. The register fixes both deadlines at
+   creation: `boardReportDueAt` (72 hours) and `certInReportDueAt` (6 hours).
+   An incident without a register entry is an incident that cannot be reported
+   accurately.
 3. **Scope it (1–24h).** Which collections and fields were reachable? Use the
    `logRightsRequest` trail and Firestore audit fields to bound the affected
    user ids. Do not sample: enumerate.
-4. **Decide reportability (by 24h).** Risk to rights and freedoms — credentials,
-   payment identifiers, addresses, inspection photos — is reportable. A
-   theoretical exposure with no evidence of access may not be, and that decision
-   is written down with its reasoning.
-5. **Notify (by 72h).** Supervisory authority and, where high risk, affected
-   customers in plain language: what happened, when, what data, what we did,
-   what they should do, who to contact (`support@shipin.co`).
+4. **Decide reportability (by 24h).** DPDP has no risk threshold: every personal
+   data breach is intimated to the Board and to each affected Data Principal. The
+   risk to rights and freedoms — credentials, payment identifiers, addresses,
+   inspection photos — decides only the GDPR notices. Write the decision and its
+   reasoning down either way.
+5. **Notify (without delay, not at the deadline).** The wording lives in
+   `src/lib/compliance/breachFiling.ts`; each builder returns a `missing` list,
+   and a draft with anything missing is not ready to send.
+   - **Affected Data Principals** — `buildDataPrincipalBreachNotice()`, sent
+     through their account or the contact they registered, in plain language:
+     what happened, what it means for them, what was done, what they can do, and
+     the named contact below (r.7(1)).
+   - **Data Protection Board of India** — `buildBoardInitialIntimation()` without
+     delay (nature, extent, timing, location, likely impact), then
+     `buildBoardDetailedReport()` within 72 hours, or the longer period the Board
+     allows on a written request. File through the channel the Board prescribes
+     and put the acknowledgement reference in `filing.notes`.
+   - **CERT-In** — only when `cyberIncident` is true: report through the incident
+     form at `cert-in.org.in` within six hours of noticing it. Separate duty,
+     separate clock, separate authority from the DPDP notices.
+   - **GDPR/UK GDPR** — where it applies: supervisory authority within 72 hours
+     where there is a risk to rights, and affected individuals without delay
+     where the risk is high.
 6. **Rotate and fix.** The credential rotated in step 1 stays rotated. Add the
    regression test that would have caught it.
-7. **Close the entry** with the notification dates and the fix reference. The
-   register is the evidence of compliance; a closed entry with dates is worth
-   more than a perfect narrative.
+7. **Close the entry** with the filing timestamps and the fix reference. Record
+   each one as it happens, not retrospectively:
+
+   ```bash
+   curl -X PATCH "$PRODUCTION_URL/api/compliance/breach" \
+     -H "Authorization: Bearer <admin-id-token>" \
+     -H "X-MFA-TOTP: <code>" \
+     -H "content-type: application/json" \
+     -d '{"breachId":"<id>","filing":{"boardIntimatedAt":"2026-03-01T06:30:00Z","principalsNotifiedAt":"2026-03-01T07:10:00Z","certInReportedAt":"2026-03-01T08:00:00Z"}}'
+   ```
+
+   `filing.boardDetailedReportAt` and `filing.boardExtensionGranted` complete the
+   set. `GET /api/compliance/dashboard` reports `hoursUntilBoardReport`,
+   `boardReportOverdue`, `certInOverdue` and `complete` from these fields; an
+   overdue flag means the register has no record of the filing, not that it did
+   not happen. The register is the evidence of compliance; a closed entry with
+   timestamps is worth more than a perfect narrative.
+
+**The Rule 7 contact.** r.7(1)(e) requires the notice to name a person able to
+respond on ShipIN's behalf, not just a support address. The published route stays
+`support@shipin.co`, but the notice must also carry the name of the person on
+call for that incident, and the same name goes in `filing.notes`. If no one is
+named, the notice is not ready to send.
 
 Never state in public copy that a breach did not happen, or that data "may have"
 been accessed, before step 3 is complete.

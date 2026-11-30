@@ -50,9 +50,34 @@ clients branch on it rather than on the status alone.
 - Cron routes authenticate with a timestamp plus an HMAC of it signed with
   `CRON_SECRET`, not with a session.
 
+## Compliance breach register
+
+`POST /api/compliance/breach` records a breach and `PATCH` updates it. The
+register stores two deadlines at creation, both derived from `discoveredAt`, so
+the clock cannot move after the fact:
+
+| Field | Set by | Meaning |
+| --- | --- | --- |
+| `cyberIncident` | POST, PATCH | the event is also a cyber incident, so CERT-In reporting applies |
+| `boardReportDueAt` | POST (server) | detailed report to the Data Protection Board due, 72 hours after awareness (DPDP Rules 2025, r.7(2)(b)) |
+| `certInReportDueAt` | POST (server) | CERT-In incident report due, 6 hours after awareness |
+| `filing.principalsNotifiedAt` | PATCH | affected Data Principals were intimated (r.7(1)) |
+| `filing.boardIntimatedAt` | PATCH | initial intimation to the Board (r.7(2)(a)) |
+| `filing.boardDetailedReportAt` | PATCH | detailed report to the Board (r.7(2)(b)) |
+| `filing.boardExtensionGranted` | PATCH | the Board allowed longer than 72 hours in writing |
+| `filing.certInReportedAt` | PATCH | incident reported to CERT-In |
+| `filing.notes` | PATCH | free-text filing notes |
+
+GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
+`activeBreaches` and `recentBreaches` — `hoursUntilBoardReport`,
+`boardReportOverdue`, `certInOverdue`, `principalsNotified`,
+`boardDetailedReportFiled`, `complete` — and aggregates them in
+`stats.breachFilings`. `certInOverdue` is only ever true for a record whose
+`cyberIncident` is true.
+
 ## Routes
 
-83 route handlers:
+85 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -62,9 +87,11 @@ clients branch on it rather than on the status alone.
 | `/api/admin/analytics` | admin |
 | `/api/admin/compliance/retention/purge` | public |
 | `/api/admin/customers` | admin |
+| `/api/admin/notifications/broadcast` | admin |
 | `/api/admin/notifications/outbox/drain` | public |
 | `/api/admin/payments/reconcile` | public |
 | `/api/admin/payments/sweep` | public |
+| `/api/admin/reports/[type]` | admin |
 | `/api/admin/requests` | admin |
 | `/api/admin/requests/[requestId]/additional-items` | admin |
 | `/api/admin/requests/[requestId]/approve-international` | admin |
@@ -82,8 +109,6 @@ clients branch on it rather than on the status alone.
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin |
 | `/api/admin/requests/quotes/expire` | public |
-| `/api/admin/notifications/broadcast` | admin |
-| `/api/admin/reports/[type]` | admin |
 | `/api/admin/shipments/[shipmentId]` | admin |
 | `/api/admin/users` | admin |
 | `/api/admin/users/[uid]/block` | admin |
