@@ -315,6 +315,30 @@ describe("inspection photos", () => {
     });
   });
 
+  it("writes null, never undefined, into the run report", async () => {
+    // A completed pass has no cursor to continue from, and Firestore rejects
+    // undefined outright. This was the bug that made every successful purge
+    // answer 500 after its deletes had already run: the report write died on
+    // `lastRun.photos.nextCursor: undefined`, the heartbeat never recorded,
+    // and the job looked stale while quietly doing its work every night.
+    state.requests = [];
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
+    const report = state.sets.find((entry) => "lastRun" in entry.value);
+    expect(report).toBeDefined();
+    const lastRun = report!.value.lastRun as {
+      photos: { nextCursor: unknown };
+      support: { nextCursor: unknown };
+    };
+    expect(lastRun.photos.nextCursor).toBeNull();
+    expect(lastRun.support.nextCursor).toBeNull();
+    // And the write survives a JSON round-trip, which is exactly what Firestore
+    // does to it: undefined would vanish here and the write would be refused.
+    expect(JSON.parse(JSON.stringify(lastRun))).toEqual(lastRun);
+  });
+
   it("advances the cursor to the last row of a full page", async () => {
     state.requests = Array.from({ length: PAGE_SIZE }, (_, index) =>
       storedDoc(`r${index}`, {

@@ -105,7 +105,6 @@ import VerifyEmailClient from "./VerifyEmailClient";
  * (a refresh must not replay a spent token, and it should not sit in history).
  */
 let realReplaceState: History["replaceState"] | null = null;
-let originalReplaceState: History["replaceState"] | null = null;
 
 function withQuery(search: string) {
   /*
@@ -115,7 +114,6 @@ function withQuery(search: string) {
    */
   if (!realReplaceState) {
     realReplaceState = window.history.replaceState.bind(window.history);
-    originalReplaceState = realReplaceState;
   }
 
   realReplaceState({}, "", `/verify-email${search}`);
@@ -151,10 +149,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 
-  // Put the real method back, or the next test's URL change lands on a spy.
-  if (originalReplaceState) {
-    window.history.replaceState = originalReplaceState;
-    originalReplaceState = null;
+  // Put the real method back after every test that swapped a spy in, and leave
+  // no query behind: a spent ?token= in the address bar makes the next test's
+  // mount redeem it and render the verified state, which is how a shuffled run
+  // turned every resend test into a timeout. The spy swallowed the component's
+  // own clean-up call, so the URL reset happens here, with the real method.
+  if (realReplaceState) {
+    window.history.replaceState = realReplaceState;
+    realReplaceState({}, "/verify-email", "/verify-email");
   }
 });
 

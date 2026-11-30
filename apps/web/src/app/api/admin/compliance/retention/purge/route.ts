@@ -329,6 +329,19 @@ const purgeRetention = withErrorHandler(async (request: NextRequest) => {
     holdsFailed = true;
   }
 
+  // `nextCursor` is `undefined` whenever a pass completed - and Firestore
+  // rejects undefined values outright, so the raw results cannot be written as
+  // they are. A completed pass reports a null cursor: nothing left to resume.
+  // This was the bug that made every successful purge answer 500: the deletes
+  // had already run, and the run died writing its own report, so the heartbeat
+  // never recorded and the job looked stale while doing its work.
+  const lastRun = {
+    photos: { ...photos, nextCursor: photos.nextCursor ?? null },
+    support: { ...support, nextCursor: support.nextCursor ?? null },
+    webhookEvents,
+    holdsReleased,
+  };
+
   await adminDb
     .collection("system")
     .doc("retention")
@@ -341,7 +354,7 @@ const purgeRetention = withErrorHandler(async (request: NextRequest) => {
           ? FieldValue.delete()
           : (support.nextCursor ?? null),
         lastRunAt: FieldValue.serverTimestamp(),
-        lastRun: { photos, support, webhookEvents, holdsReleased },
+        lastRun,
       },
       { merge: true }
     );
