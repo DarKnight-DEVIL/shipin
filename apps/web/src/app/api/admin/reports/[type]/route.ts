@@ -28,7 +28,16 @@ function csvField(value: unknown): string {
       : value instanceof Date
         ? value.toISOString()
         : String(value);
-  const guarded = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  /*
+   * Neutralise the spreadsheet formula prefixes (=, +, @, and - followed by
+   * anything that is not a digit). A plain negative amount - the wallet
+   * ledger's refund rows - must survive as a number, or every sum over the
+   * refund column in the operator's spreadsheet silently breaks; a leading
+   * minus attached to anything non-numeric is still prefixed.
+   */
+  const guarded = /^[=+@]/.test(raw) || /^-\D/.test(raw) || raw === "-"
+    ? `'${raw}`
+    : raw;
   return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 

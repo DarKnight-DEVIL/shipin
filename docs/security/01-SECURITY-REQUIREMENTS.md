@@ -24,7 +24,7 @@ code are marked **operator** and tracked in `04-SECURITY-CHECKLIST.md`.
 |---|---|---|---|
 | Z1 | Every route is classified (public / customer / admin) at build time; an unclassified route fails the build | Met | `src/config/routeAuth.ts`, `src/config/apiRoutes.generated.ts`, `src/instrumentation.ts` |
 | Z2 | Admin routes verify the role server-side on every call; client guards are convenience only | Met | `src/lib/adminAuth.ts` |
-| Z3 | Firestore rules enforce ownership per document; admin claims are verified via `get()` on the users doc | Met | `firestore.rules`, `tests/rules/` (119 emulator tests) |
+| Z3 | Firestore rules enforce ownership per document; admin claims are verified via `get()` on the users doc | Met | Any collection's rules are covered in `tests/rules/` (emulator-backed; run with `npm run test:rules`) |
 | Z4 | Object access (inspection photos) is re-authorised per request against the request owner or an admin | Met | `src/lib/r2Access.ts` |
 | Z5 | Money-moving routes refuse half-settled states | Met | `src/lib/paypal/settleRefund.ts` (`PAYPAL_PORTION_OUTSTANDING`) |
 | Z6 | Single-operator shop: one `role === "admin"` level, no scope matrix | Met (decided) | `src/lib/adminAuth.ts`; scoped roles were built and removed as dead code |

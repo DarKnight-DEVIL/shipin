@@ -14,6 +14,14 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 /** One write batch under the 500-operation Firestore limit. */
 const BATCH_LIMIT = 400;
+/**
+ * The per-call ceiling on recipients. The audience is drained until it is
+ * exhausted or this ceiling is hit, so an announcement reaches everyone short
+ * of the ceiling in one call - the old stop-at-400 shape left customers past
+ * the first batch permanently unreachable, and a re-run double-sent the first
+ * 400. 5,000 is twelve batch commits, still bounded against a mistyped filter.
+ */
+const MAX_RECIPIENTS = 5000;
 
 /** Firestore page size while building the audience. */
 const AUDIENCE_PAGE_LIMIT = 500;
@@ -26,10 +34,11 @@ const AUDIENCE_PAGE_LIMIT = 500;
  * action: without it, reaching users means writing to the collection by hand.
  *
  * Guardrails:
- *   - admin only, behind the MFA gate, scoped to `broadcast`;
- *   - the audience is bounded: one call sends at most BATCH_LIMIT notifications
- *     and reports whether more eligible accounts were found, so a mistyped
- *     filter cannot turn into a notification storm;
+ *   - admin only, behind the MFA gate;
+ *   - the audience is drained up to MAX_RECIPIENTS per call in batches of
+ *     BATCH_LIMIT, and reports whether the ceiling stopped it, so a mistyped
+ *     filter cannot turn into an unbounded notification storm but a real
+ *     audience is not truncated at an arbitrary page either;
  *   - each recipient's preferences are honoured: customers who turned in-app
  *     notifications off do not receive one (the per-user service applies the
  *     same rule for transactional mail);
@@ -88,15 +97,15 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
    * Build the audience first, then cap it.
    *
    * Filtering a single capped page let collection order decide who was
-   * eligible: a "verified" broadcast inspected the oldest BATCH_LIMIT + 1
+   * eligible: a "verified" broadcast inspected the oldest few hundred
    * profiles, so an unverified first page meant the announcement reached
    * nobody. Every rule that decides membership lives here - live account,
    * verified address, in-app notifications on - so the batch is filled from the
    * real audience and `sent` cannot disagree with the opt-out rule.
    *
-   * The scan stops as soon as it holds one account more than the batch can
-   * carry: that single extra proves more eligible accounts exist, and reading
-   * the rest of the collection would only produce a number nobody consumes.
+   * The scan drains the audience until it holds one account more than the
+   * per-call ceiling: that single extra proves more eligible accounts exist,
+   * and reading past it would only produce a number nobody consumes.
    */
   const eligible: QueryDocumentSnapshot[] = [];
   let cursor: QueryDocumentSnapshot | undefined;
@@ -113,8 +122,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     const snapshot = await pageQuery.get();
 
     for (const doc of snapshot.docs) {
-      // One past the batch is enough to know another account exists.
-      if (eligible.length > BATCH_LIMIT) break;
+      // One past the ceiling is enough to know another account exists.
+      if (eligible.length > MAX_RECIPIENTS) break;
 
       const profile = doc.data();
       if (profile.suspended || profile.deletedAt) continue;
@@ -128,34 +137,36 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       eligible.push(doc);
     }
 
-    if (eligible.length > BATCH_LIMIT) break;
+    if (eligible.length > MAX_RECIPIENTS) break;
     if (snapshot.empty || snapshot.size < AUDIENCE_PAGE_LIMIT) break;
     cursor = snapshot.docs[snapshot.docs.length - 1];
   }
 
-  const recipients = eligible.slice(0, BATCH_LIMIT);
-  /** Another eligible account exists beyond this batch. */
+  const recipients = eligible.slice(0, MAX_RECIPIENTS);
+  /** The audience was still growing when the per-call ceiling stopped the scan. */
   const hasMore = eligible.length > recipients.length;
 
-  // Firestore caps a batch at 500 writes; BATCH_LIMIT leaves headroom.
-  const batch = adminDb.batch();
-  for (const doc of recipients) {
-    // Top-level collection, matching the per-user notification service.
-    batch.create(adminDb.collection("notifications").doc(), {
-      userId: doc.id,
-      title,
-      message,
-      type: "system",
-      read: false,
-      createdAt: new Date(),
-    });
-  }
-
-  // Every recipient is an eligible account, so the count is the batch size.
-  const sent = recipients.length;
-
-  if (sent > 0) {
+  /*
+   * Firestore caps one batch at 500 writes; BATCH_LIMIT leaves headroom. Larger
+   * audiences commit in sequential batches - a partial failure surfaces as a
+   * 500 with the audit entry recording how far the run got.
+   */
+  let sent = 0;
+  for (let offset = 0; offset < recipients.length; offset += BATCH_LIMIT) {
+    const batch = adminDb.batch();
+    for (const doc of recipients.slice(offset, offset + BATCH_LIMIT)) {
+      // Top-level collection, matching the per-user notification service.
+      batch.create(adminDb.collection("notifications").doc(), {
+        userId: doc.id,
+        title,
+        message,
+        type: "system",
+        read: false,
+        createdAt: new Date(),
+      });
+    }
     await batch.commit();
+    sent += Math.min(BATCH_LIMIT, recipients.length - offset);
   }
 
   await recordAdminAudit({

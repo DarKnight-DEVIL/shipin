@@ -32,9 +32,14 @@ vi.mock("@/lib/firebaseAdmin", () => ({
           return query;
         };
         query.get = async () => {
-          const index = Math.min(mocks.usersCall, mocks.usersPages.length - 1);
+          const index = mocks.usersCall;
           mocks.usersCall += 1;
-          return mocks.usersPages[index];
+          // Reading past the provided pages returns an empty snapshot - which is
+          // exactly how Firestore tells a draining scan the audience ended. A
+          // clamp to the last page instead made a full final page (size equal to
+          // the page limit) loop forever, because a full page is indistinguishable
+          // from "more pages exist".
+          return mocks.usersPages[index] ?? page([]);
         };
         return query;
       }
@@ -226,9 +231,10 @@ describe("POST /api/admin/notifications/broadcast", () => {
     );
   });
 
-  it("stops scanning once the batch is full and says more accounts exist", async () => {
-    // 500 customers, none opted out: 400 are sent to, and the account one past
-    // the batch proves the audience holds more.
+  it("drains the whole audience in batched commits when it exceeds one batch", async () => {
+    // 500 customers, none opted out: the drain loop keeps scanning and
+    // committing past the first 400, so an announcement reaches everyone short
+    // of the per-call ceiling instead of stopping at an arbitrary page.
     audience(customers(500, "u"));
 
     const res = await POST(
@@ -241,13 +247,38 @@ describe("POST /api/admin/notifications/broadcast", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body.sent).toBe(400);
-    expect(body.hasMore).toBe(true);
-    // The first page already held account 401, so no second page was read.
-    expect(mocks.cursorCalls).not.toHaveBeenCalled();
+    expect(body.sent).toBe(500);
+    expect(body.hasMore).toBe(false);
+    // 500 recipients in batches of 400: two commits, the second carrying the
+    // remaining 100.
+    expect(mocks.batchCommit).toHaveBeenCalledTimes(2);
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: expect.objectContaining({ sent: 400, hasMore: true }),
+        detail: expect.objectContaining({ sent: 500, hasMore: false }),
+      })
+    );
+  });
+
+  it("stops at the per-call ceiling and says the audience held more", async () => {
+    // MAX_RECIPIENTS + 1 eligible customers: the scan stops at the ceiling, and
+    // the one past it proves the audience held more than one call can carry.
+    audience(customers(5001, "u"));
+
+    const res = await POST(
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.sent).toBe(5000);
+    expect(body.hasMore).toBe(true);
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({ sent: 5000, hasMore: true }),
       })
     );
   });

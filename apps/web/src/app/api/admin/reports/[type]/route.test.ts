@@ -167,6 +167,59 @@ describe("GET /api/admin/reports/[type]", () => {
     expect(text.split("\r\n")[1]).not.toMatch(/(^|,)=HYPERLINK/);
   });
 
+  it("keeps negative ledger amounts numeric while still guarding minus-prefixed text", async () => {
+    // A refund row is a negative amount. Guarding every leading '-' made the
+    // wallet report's refund column text instead of numbers, so sums over it
+    // silently broke in the operator's spreadsheet.
+    const snapshot = {
+      empty: false,
+      size: 2,
+      docs: [
+        {
+          id: "wtx-refund",
+          data: () => ({
+            createdAt: { toDate: () => new Date("2026-11-02T09:00:00Z") },
+            userId: "u-1",
+            type: "refund",
+            amount: -40,
+            balanceAfter: 60,
+            description: "Refund",
+          }),
+        },
+        {
+          id: "wtx-evil",
+          data: () => ({
+            createdAt: { toDate: () => new Date("2026-11-03T09:00:00Z") },
+            userId: "u-2",
+            type: "adjustment",
+            amount: 1,
+            balanceAfter: 61,
+            description: "-SUM(A1:A9)",
+          }),
+        },
+      ],
+    };
+    mocks.collection.mockImplementation((name: string) => {
+      expect(name).toBe("walletTransactions");
+      // The route defaults the export window, so `where` is always in the chain.
+      const chain = {
+        where: () => chain,
+        orderBy: () => ({ limit: () => ({ get: mocks.get }) }),
+      };
+      return chain;
+    });
+    mocks.get.mockResolvedValue(snapshot);
+
+    const res = await GET(REQUEST_URL("wallet"), context("wallet"));
+    const text = await res.text();
+    const rows = text.split("\r\n");
+
+    // The refund amount survives as a number the spreadsheet can sum.
+    expect(rows[1]).toContain(",-40,");
+    // A description that merely starts with minus is still neutralised.
+    expect(rows[2]).toContain("'-SUM(A1:A9)");
+  });
+
   it("serves the wallet ledger from its own collection", async () => {
     const snapshot = {
       empty: false,
