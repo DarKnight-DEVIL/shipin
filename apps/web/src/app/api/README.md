@@ -34,7 +34,7 @@
  * | `/api/paypal/capture-order` | POST | Capture PayPal order |
  * | `/api/payment/complete-wallet` | POST | Complete wallet payment |
  * | `/api/r2/upload` | POST | Get signed upload URL |
- * | `/api/r2/view` | POST | Get signed view URL |
+ * | `/api/r2/view` | POST | Get signed view URLs (batched) |
  * | `/api/send-email` | POST | Send transactional email |
  * | `/api/support/:ticketId/message` | POST | Send message on ticket |
  * | `/api/tracking/:trackingId` | GET | Public tracking lookup |

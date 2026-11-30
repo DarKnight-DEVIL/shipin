@@ -98,32 +98,38 @@ export default function RequestDetailsPage() {
 
         const appCheckToken = await getAppCheckToken();
 
-        const urls = await Promise.all(
-          request.warehouse.inspectionPhotos.map(async (key) => {
-            const res = await fetch("/api/r2/view", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-                // The route runs the shared auth gate, which verifies App
-                // Check when enforcement is on. Null sends none.
-                ...(appCheckToken
-                  ? { "X-Firebase-AppCheck": appCheckToken }
-                  : {}),
-              },
-              body: JSON.stringify({ key }),
-            });
+        const keys = request.warehouse.inspectionPhotos;
 
-            const data = await res.json();
-            if (!res.ok) {
-              console.error(data);
-              return "";
-            }
-            return data.url;
-          })
+        // One request for the whole set: the route authorizes the request and
+        // runs its gate once, instead of once per photo.
+        const res = await fetch("/api/r2/view", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            // The route runs the shared auth gate, which verifies App
+            // Check when enforcement is on. Null sends none.
+            ...(appCheckToken
+              ? { "X-Firebase-AppCheck": appCheckToken }
+              : {}),
+          },
+          body: JSON.stringify({ keys }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          console.error(data);
+          return;
+        }
+
+        const urls = data.urls as Record<string, string> | undefined;
+
+        setInspectionUrls(
+          keys
+            .map((key) => urls?.[key])
+            .filter((url): url is string => Boolean(url))
         );
-
-        setInspectionUrls(urls.filter(Boolean));
       } catch (error) {
         console.error("Failed to load inspection photos:", error);
       }

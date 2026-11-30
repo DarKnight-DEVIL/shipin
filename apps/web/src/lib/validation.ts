@@ -620,9 +620,17 @@ export const complianceDashboardBodySchema = z.object({
   breachId: idSchema.optional(),
 });
 
-/** POST /api/r2/view — the key of the inspection photo to sign. */
+/**
+ * POST /api/r2/view — the inspection photo keys to sign.
+ *
+ * Batched: a gallery is one request, and the route's authorization and admin
+ * gate cost the same for one key as for a dozen.
+ */
 export const r2ViewBodySchema = z.object({
-  key: z.string().trim().min(1, "R2 object key is required.").max(1024),
+  keys: z
+    .array(z.string().trim().min(1).max(1024))
+    .min(1, "At least one R2 object key is required.")
+    .max(100, "Ask for at most 100 object keys at a time."),
 });
 
 /** POST /api/admin/users/[uid]/verify-email - the reason is the audit trail. */

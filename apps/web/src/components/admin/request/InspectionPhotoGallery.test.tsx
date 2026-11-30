@@ -32,7 +32,10 @@ beforeEach(() => {
     .mockImplementation(() => undefined);
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
-    json: async () => ({ success: true, url: "https://r2.example/a.jpg" }),
+    json: async () => ({
+      success: true,
+      urls: { "inspection/req-1/a.jpg": "https://r2.example/a.jpg" },
+    }),
   });
   vi.stubGlobal("fetch", fetchMock);
   mocks.getIdToken.mockReset().mockResolvedValue("id-token");
@@ -40,8 +43,12 @@ beforeEach(() => {
 });
 
 describe("InspectionPhotoGallery — the request the panel sends", () => {
-  it("posts the key with the bearer token and App Check, and no MFA header", async () => {
-    render(<InspectionPhotoGallery photos={["inspection/req-1/a.jpg"]} />);
+  it("posts the keys with the bearer token and App Check, and no MFA header", async () => {
+    render(
+      <InspectionPhotoGallery
+        photos={["inspection/req-1/a.jpg", "inspection/req-1/b.jpg"]}
+      />
+    );
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
@@ -65,7 +72,13 @@ describe("InspectionPhotoGallery — the request the panel sends", () => {
      */
     expect(init.headers).not.toHaveProperty("x-mfa-totp");
     expect(init.headers).not.toHaveProperty("x-mfa-backup");
-    expect(init.body).toBe(JSON.stringify({ key: "inspection/req-1/a.jpg" }));
+    // One request for the whole gallery, so the server runs the gate once.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(init.body).toBe(
+      JSON.stringify({
+        keys: ["inspection/req-1/a.jpg", "inspection/req-1/b.jpg"],
+      })
+    );
 
     await waitFor(() =>
       expect(screen.getByAltText("Warehouse inspection")).toBeTruthy()

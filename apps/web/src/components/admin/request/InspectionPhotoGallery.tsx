@@ -51,50 +51,51 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
 
         const appCheckToken = await getAppCheckToken();
 
-        const results = await Promise.all(
-          photos.map(async (key) => {
-            const response = await fetch("/api/r2/view", {
-              method: "POST",
+        /*
+         * One request for the gallery: the route authorizes the request and runs
+         * the admin gate once, rather than once per photo.
+         */
+        const response = await fetch("/api/r2/view", {
+          method: "POST",
 
-              headers: {
-                "Content-Type": "application/json",
+          headers: {
+            "Content-Type": "application/json",
 
-                Authorization: `Bearer ${idToken}`,
-                // The route runs the shared auth gate, which verifies App
-                // Check when enforcement is on. Null sends none.
-                ...(appCheckToken
-                  ? { "X-Firebase-AppCheck": appCheckToken }
-                  : {}),
-              },
+            Authorization: `Bearer ${idToken}`,
+            // The route runs the shared auth gate, which verifies App
+            // Check when enforcement is on. Null sends none.
+            ...(appCheckToken
+              ? { "X-Firebase-AppCheck": appCheckToken }
+              : {}),
+          },
 
-              body: JSON.stringify({
-                key,
-              }),
-            });
+          body: JSON.stringify({ keys: photos }),
+        });
 
-            const result = await response.json();
+        const result = await response.json();
 
-            if (!response.ok || !result.success || !result.url) {
-              // Carry the refusal code so the catch can tell "verify your second
-              // factor" from a failure no retry will fix.
-              const failure = new Error(
-                result.error || "Unable to load inspection photo."
-              ) as Error & { code?: string };
+        if (!response.ok || !result.success || !result.urls) {
+          // Carry the refusal code so the catch can tell "verify your second
+          // factor" from a failure no retry will fix.
+          const failure = new Error(
+            result.error || "Unable to load inspection photos."
+          ) as Error & { code?: string };
 
-              failure.code = result.code;
+          failure.code = result.code;
 
-              throw failure;
-            }
+          throw failure;
+        }
 
-            return {
-              key,
-              url: result.url as string,
-            };
-          })
-        );
+        const urls = result.urls as Record<string, string>;
 
         if (!cancelled) {
-          setResolvedPhotos(results);
+          setResolvedPhotos(
+            photos.flatMap((key) => {
+              const url = urls[key];
+
+              return url ? [{ key, url }] : [];
+            })
+          );
         }
       } catch (error) {
         console.error("Inspection photos load failed:", error);
