@@ -11,12 +11,19 @@ import { requireAuthAccount } from "@/lib/auth";
 import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
 
 import { authorizeInspectionAccess, parseInspectionKey } from "@/lib/r2Access";
-import { purposeForKey, r2UrlTtlSeconds } from "@/lib/r2UrlPolicy";
+import { r2UrlTtlSeconds } from "@/lib/r2UrlPolicy";
 import { readAndValidateBody, r2ViewBodySchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+function badKey(error: string) {
+  return NextResponse.json(
+    { success: false, error, code: "INVALID_REQUEST_BODY" },
+    { status: 400, headers: NO_STORE }
+  );
+}
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
   /*
@@ -38,85 +45,53 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const parsed = await readAndValidateBody(request, r2ViewBodySchema);
 
   if (!parsed.success) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "R2 object key is required.",
-        code: "INVALID_REQUEST_BODY",
-      },
-      {
-        status: 400,
-        headers: NO_STORE,
-      }
-    );
+    // The reason goes to the log, not the response: the response stays a stable
+    // client-facing message, while a CI-only parse failure says exactly why.
+    console.error("[r2-view] body rejected:", parsed.error);
+    return badKey("Inspection photo keys are required.");
   }
-
-  const { key } = parsed.data;
 
   /*
-   * The object key decides what this is. Only `inspection/` is served today: nothing
-   * writes `labels/` yet, and there is no authorizer for it, so accepting the prefix
-   * would let any signed-in user read any key under it. `purposeForKey` already knows
-   * the label purpose, so enabling it is wiring an authorizer here and nothing else.
+   * The key decides what this is. `parseInspectionKey` is the whole check: it
+   * accepts only `inspection/<requestId>/<file>`, so `labels/` — which nothing
+   * writes yet and no authorizer covers — is refused here rather than trusted.
    */
-  if (purposeForKey(key) !== "inspection") {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Invalid inspection photo path.",
-        code: "INVALID_REQUEST_BODY",
-      },
-      {
-        status: 400,
-        headers: NO_STORE,
-      }
-    );
+  const keys = [...new Set(parsed.data.keys)];
+  const requestIds: string[] = [];
+
+  for (const key of keys) {
+    const requestId = parseInspectionKey(key);
+
+    if (!requestId) return badKey("Invalid inspection photo path.");
+
+    requestIds.push(requestId);
   }
-
-  const command = new GetObjectCommand({
-    Bucket: getR2BucketName(),
-
-    Key: key,
-  });
 
   /*
-   * Ownership: the key identifies a request, and only that request's customer
-   * or an admin may read its photos. Being signed in was previously enough to
-   * turn any leaked key into a URL.
+   * One authorization decision per request, not per photo: a gallery is a
+   * dozen keys of one request, and the decision costs two Firestore reads.
    */
-  const keyRequestId = parseInspectionKey(key);
+  const decisions = await Promise.all(
+    [...new Set(requestIds)].map((requestId) =>
+      authorizeInspectionAccess(uid, requestId)
+    )
+  );
 
-  if (!keyRequestId) {
+  // A stranger and a missing request share this answer: telling a caller "this
+  // exists but is not yours" turns the endpoint into an id oracle.
+  if (decisions.includes(null)) {
     return NextResponse.json(
-      {
-        success: false,
-        error: "Invalid inspection photo path.",
-        code: "INVALID_REQUEST_BODY",
-      },
-      { status: 400, headers: NO_STORE }
-    );
-  }
-
-  const access = await authorizeInspectionAccess(uid, keyRequestId);
-
-  if (!access.allowed) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: access.denial.error,
-        code: access.denial.code,
-      },
-      { status: access.denial.status, headers: NO_STORE }
+      { success: false, error: "Request not found.", code: "REQUEST_NOT_FOUND" },
+      { status: 404, headers: NO_STORE }
     );
   }
 
   /*
    * The owner reads their own photos with the customer gate. A staff read is an
-   * administrator action, so it takes the admin gate: role plus MFA (a TOTP or
-   * backup code, or the elevated session cookie). Authorising on the role alone
-   * let a valid admin token without MFA elevation mint URLs for any request.
+   * administrator action, so it takes the admin gate once for the whole batch:
+   * role plus MFA (a TOTP or backup code, or the elevated session cookie).
    */
-  if (access.via === "staff") {
+  if (decisions.includes("staff")) {
     try {
       await requireAdmin(request);
     } catch (error) {
@@ -130,19 +105,28 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   }
 
   /*
-   * Temporary private URL. The lifetime comes from `r2UrlPolicy`, which is per
-   * purpose and tunable: a warehouse review takes longer than the 15 minutes this
-   * used to hard-code, and it is a different exposure from a shipping label.
+   * Temporary private URLs. The lifetime comes from `r2UrlPolicy`, which is per
+   * purpose and tunable: a warehouse review takes longer than the 15 minutes
+   * this used to hard-code, and it is a different exposure from a shipping label.
    */
-  const url = await getSignedUrl(getR2Client(), command, {
-    expiresIn: r2UrlTtlSeconds("inspection"),
-  });
+  const client = getR2Client();
+  const bucket = getR2BucketName();
+  const expiresIn = r2UrlTtlSeconds("inspection");
+
+  const signed = await Promise.all(
+    keys.map(async (key) => {
+      const url = await getSignedUrl(
+        client,
+        new GetObjectCommand({ Bucket: bucket, Key: key }),
+        { expiresIn }
+      );
+
+      return [key, url] as const;
+    })
+  );
 
   return NextResponse.json(
-    {
-      success: true,
-      url,
-    },
+    { success: true, urls: Object.fromEntries(signed) },
     { status: 200, headers: NO_STORE }
   );
 });
