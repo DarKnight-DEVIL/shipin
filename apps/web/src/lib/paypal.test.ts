@@ -149,9 +149,14 @@ describe("verifyPayPalWebhook", () => {
     envState.production = true;
     envState.webhookId = undefined;
 
-    await expect(verifyPayPalWebhook(mockHeaders, "{}")).rejects.toThrow(
-      /PayPal webhook verification is unavailable/
-    );
+    // 400, not 500: a missing webhook id is a deployment configuration error
+    // that no retry can fix. A 500 makes PayPal retry for up to three days;
+    // a 4xx tells it to stop. The stable code lets the operator grep for it.
+    await expect(verifyPayPalWebhook(mockHeaders, "{}")).rejects.toMatchObject({
+      message: /PayPal webhook verification is unavailable/,
+      code: "PAYPAL_WEBHOOK_CONFIG_ERROR",
+      status: 400,
+    });
 
     // The verification endpoint must not have been contacted.
     const verificationCalls = mockAccessTokenFetch.mock.calls.filter(([url]) =>

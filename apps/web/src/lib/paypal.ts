@@ -205,7 +205,7 @@ export async function verifyPayPalWebhook(
       throw createShipINError(
         "PayPal webhook verification is unavailable.",
         "PAYPAL_WEBHOOK_CONFIG_ERROR",
-        500
+        400
       );
     }
     paypalLog.warn(
