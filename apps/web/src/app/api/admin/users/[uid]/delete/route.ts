@@ -204,6 +204,15 @@ export const POST = withErrorHandler(
       ];
       removed.userSecrets = 1;
 
+      /*
+       * Immediate subcollections only: Firestore's listCollections() is not
+       * recursive, so a document nested deeper (users/{uid}/addresses/{id}/history,
+       * say) would survive this delete as an orphan. Nothing in the schema nests
+       * under a user subcollection today — the addresses read by the export route
+       * live in the top-level `addresses` collection, swept below — so this is a
+       * data-hygiene note, not a gap: recurse here (or switch to
+       * `adminDb.recursiveDelete`) the day a nested subcollection is introduced.
+       */
       const subcollections = await adminDb
         .collection("users")
         .doc(uid)
