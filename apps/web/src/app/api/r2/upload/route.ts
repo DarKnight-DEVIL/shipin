@@ -141,6 +141,18 @@ export const POST = withErrorHandler(async (request: Request) => {
 
     const body = Buffer.from(arrayBuffer);
 
+    /*
+     * Stored byte-for-byte: EXIF/ICC metadata is deliberately NOT stripped —
+     * this route does no image re-encoding. Uploads are admin-only
+     * (`requireAdmin` above), so the only metadata in the bucket is what the
+     * operator photographed; there is no untrusted-uploader vector. The
+     * residual exposure is the operator's own GPS/camera data reaching a
+     * customer through a presigned URL (60-minute TTL, `r2UrlPolicy.ts`) —
+     * that is controlled at the camera, not in code. Revisit with `sharp`
+     * before ever opening uploads to customers. Decision recorded as D6 in
+     * docs/security/01-SECURITY-REQUIREMENTS.md.
+     */
+
     // `file.type` is caller-supplied. Sniff the signature so a renamed file
     // cannot be stored and later served as an image.
     const looksLikeImage =
