@@ -215,7 +215,8 @@ export default function BreachRegister() {
 
   const overdueCount = breaches.filter(
     (breach) =>
-      breach.filingStatus.boardReportOverdue || breach.filingStatus.certInOverdue
+      breach.filingStatus.boardReportOverdue ||
+      breach.filingStatus.certInOverdue
   ).length;
 
   return (
@@ -269,10 +270,8 @@ export default function BreachRegister() {
       ) : breaches.length === 0 ? (
         <p className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-6 text-sm text-slate-400">
           No breaches recorded. Record one with{" "}
-          <code className="text-slate-300">
-            POST /api/compliance/breach
-          </code>{" "}
-          as soon as an incident is discovered.
+          <code className="text-slate-300">POST /api/compliance/breach</code> as
+          soon as an incident is discovered.
         </p>
       ) : (
         <ul className="space-y-4">
@@ -288,7 +287,9 @@ export default function BreachRegister() {
                   >
                     {breach.severity}
                   </span>
-                  <span className="text-xs text-slate-500">{breach.status}</span>
+                  <span className="text-xs text-slate-500">
+                    {breach.status}
+                  </span>
                   {breach.cyberIncident ? (
                     <span className="text-xs text-slate-400">
                       cyber incident
@@ -311,10 +312,13 @@ export default function BreachRegister() {
                 </button>
               </div>
 
-              <p className="mt-3 text-sm text-slate-200">{breach.description}</p>
+              <p className="mt-3 text-sm text-slate-200">
+                {breach.description}
+              </p>
               <p className="mt-1 text-xs text-slate-500">
                 {breach.estimatedAffectedUsers} affected ·{" "}
-                {breach.affectedCategories.join(", ") || "categories not recorded"}
+                {breach.affectedCategories.join(", ") ||
+                  "categories not recorded"}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
@@ -406,7 +410,9 @@ function FilingForm({
       ).toISOString();
     }
     if (principalsNotifiedAt) {
-      filing.principalsNotifiedAt = new Date(principalsNotifiedAt).toISOString();
+      filing.principalsNotifiedAt = new Date(
+        principalsNotifiedAt
+      ).toISOString();
     }
     if (certInReportedAt) {
       filing.certInReportedAt = new Date(certInReportedAt).toISOString();
