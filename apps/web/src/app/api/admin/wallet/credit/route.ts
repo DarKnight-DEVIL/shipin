@@ -52,7 +52,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    const { customerId, amount, description } = parsed.data;
+    const { customerId, amount, description, force } = parsed.data;
 
     const idempotencyKey = readIdempotencyKey(request);
     const replayScope = {
@@ -72,25 +72,37 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * share in one transaction. This route issues credits an admin chooses, so a
      * credit landing while the customer has a refund pending is unlinked to it,
      * and completing that refund later would credit the wallet a second time.
-     * Advisory only — a goodwill credit while a refund is pending is legitimate,
-     * so this warns rather than refuses; the reconciliation job remains the
-     * backstop.
+     *
+     * A goodwill credit while a refund is pending is legitimate, so this does
+     * not refuse outright — but a passive warning is not a decision: it lives
+     * in a transient toast and leaves no trace that the admin ever saw it. The
+     * admin must send `force: true` to issue the credit anyway, and the audit
+     * row records that acknowledgement. The reconciliation job remains the
+     * backstop for anything that slips past.
      */
-    let pendingRefundWarning: string | undefined;
-
     const pendingRefund = await adminDb
       .collection("requests")
       .where("userId", "==", customerId)
       .where("refundRequest.status", "==", "requested")
-      // firestore-list: internal — existence check; one document decides the warning.
+      // firestore-list: internal — existence check; one document decides the gate.
       .limit(1)
       .get();
 
-    if (!pendingRefund.empty) {
-      pendingRefundWarning =
-        "This customer has a pending refund request. This credit is not " +
+    const pendingRefundWarning = pendingRefund.empty
+      ? undefined
+      : "This customer has a pending refund request. This credit is not " +
         "linked to it — completing the refund later will credit the wallet " +
         "again.";
+
+    if (pendingRefundWarning && !force) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `${pendingRefundWarning} Re-send with "force": true to issue the credit anyway.`,
+          code: "PENDING_REFUND_ACK_REQUIRED",
+        },
+        { status: 409 }
+      );
     }
 
     /*
@@ -285,6 +297,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       detail: {
         type: "admin_credit",
         amount: creditAmount,
+        // Durable trace of the acknowledgement a transient toast could never
+        // provide: the ledger shows the admin knew the credit was unlinked
+        // from a pending refund when it was issued.
+        ...(pendingRefundWarning ? { pendingRefundAcknowledged: true } : {}),
       },
     });
 

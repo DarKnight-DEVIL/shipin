@@ -142,12 +142,24 @@ describe("useAdminWallet — crediting", () => {
     );
   });
 
-  it("toasts the route's pending-refund warning on a manual credit", async () => {
-    mocks.customerApi.mockResolvedValue({
-      success: true,
-      warning:
-        "This customer has a pending refund request. This credit is not linked to it.",
-    });
+  it("acknowledges the pending-refund gate and re-sends with force", async () => {
+    // The route now refuses the credit until the admin explicitly accepts the
+    // double-credit risk; the hook turns that refusal into a browser confirm
+    // and re-sends with force: true. The warning still toasts on the success.
+    const warningText =
+      "This customer has a pending refund request. This credit is not linked to it.";
+    // happy-dom ships no window.confirm, so the acknowledgement is a plain
+    // assignment restored at the end of the test.
+    const originalConfirm = window.confirm;
+    const confirmSpy = vi.fn(() => true);
+    window.confirm = confirmSpy;
+    mocks.customerApi
+      .mockRejectedValueOnce(
+        new mocks.CustomerApiError(warningText, {
+          code: "PENDING_REFUND_ACK_REQUIRED",
+        })
+      )
+      .mockResolvedValueOnce({ success: true, warning: warningText });
     const { result } = await mount();
 
     await act(async () => {
@@ -158,12 +170,44 @@ describe("useAdminWallet — crediting", () => {
       await result.current.handleAddCredits();
     });
 
+   expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(mocks.customerApi).toHaveBeenLastCalledWith(
+      "/api/admin/wallet/credit",
+      expect.objectContaining({
+        body: expect.objectContaining({ force: true }),
+      })
+    );
     expect(result.current.successMessage).toBe(
       "$12.50 credited to Ada Lovelace."
     );
-    expect(mocks.toast.warning).toHaveBeenCalledWith(
-      "This customer has a pending refund request. This credit is not linked to it."
+    expect(mocks.toast.warning).toHaveBeenCalledWith(warningText);
+    window.confirm = originalConfirm;
+  });
+
+  it("issues nothing when the admin declines the pending-refund acknowledgement", async () => {
+    const originalConfirm = window.confirm;
+    window.confirm = () => false;
+    mocks.customerApi.mockRejectedValueOnce(
+      new mocks.CustomerApiError("pending refund", {
+        code: "PENDING_REFUND_ACK_REQUIRED",
+      })
     );
+    const { result } = await mount();
+
+    await act(async () => {
+      result.current.setSelectedCustomer(customers[0]);
+      result.current.setAmount("12.5");
+    });
+    await act(async () => {
+      await result.current.handleAddCredits();
+    });
+
+   // Exactly one POST: declining must not retry, and nothing was credited.
+    expect(mocks.customerApi).toHaveBeenCalledTimes(1);
+    expect(result.current.successMessage).toBe("");
+    expect(result.current.errorMessage).toBe("Credit not issued.");
+    expect(mocks.getCustomersWithWallets).toHaveBeenCalledTimes(1);
+    window.confirm = originalConfirm;
   });
 
   it("reports an unsuccessful response", async () => {

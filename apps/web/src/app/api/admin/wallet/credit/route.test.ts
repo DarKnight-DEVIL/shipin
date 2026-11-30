@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   readIdempotencyKey: vi.fn(),
   readIdempotentResponse: vi.fn(),
   rememberIdempotentResponse: vi.fn(),
+  recordAdminAudit: vi.fn(),
 }));
 
 vi.mock("@/lib/adminAuth", () => ({
@@ -55,6 +56,13 @@ vi.mock("@/lib/idempotency", () => ({
   readIdempotencyKey: mocks.readIdempotencyKey,
   readIdempotentResponse: mocks.readIdempotentResponse,
   rememberIdempotentResponse: mocks.rememberIdempotentResponse,
+}));
+
+// Mocked so the audit row's detail (the pending-refund acknowledgement) is
+// assertable; the real write would no-op through the Firestore mock's missing
+// collection(...).add.
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: mocks.recordAdminAudit,
 }));
 
 import { POST } from "./route";
@@ -112,6 +120,7 @@ beforeEach(() => {
   mocks.readIdempotentResponse.mockReset().mockResolvedValue(null);
   mocks.pendingRefundQuery.mockReset().mockResolvedValue({ empty: true });
   mocks.rememberIdempotentResponse.mockReset().mockResolvedValue(undefined);
+  mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
   mocks.runTransaction
     .mockReset()
     .mockImplementation(async (cb: (tx: unknown) => unknown) =>
@@ -377,11 +386,35 @@ describe("POST /api/admin/wallet/credit", () => {
     );
   });
 
-  it("warns when a manual credit lands while a refund is pending", async () => {
+  it("refuses a credit while a refund is pending unless the admin acknowledges", async () => {
+    // The credit is unlinked from the pending refund, so completing that
+    // refund later credits the wallet a second time. A passive warning lives
+    // in a transient toast and leaves no trace; the gate makes the
+    // acknowledgement an explicit, audited decision.
     mocks.pendingRefundQuery.mockResolvedValue({ empty: false });
 
     const response = await POST(
       request({ customerId: "customer-1", amount: 15.55 })
+    );
+
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.code).toBe("PENDING_REFUND_ACK_REQUIRED");
+    expect(body.error).toContain("pending refund request");
+    expect(body.error).toContain('"force": true');
+    // Nothing was issued: no wallet write, no ledger row, no audit row.
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.recordAdminAudit).not.toHaveBeenCalled();
+  });
+
+  it("credits a pending-refund customer when the acknowledgement is explicit", async () => {
+    // A goodwill credit while a refund is pending is legitimate — the gate
+    // exists so it is a decision, not a surprise. The warning still ships in
+    // the response, and the audit row records that the admin acknowledged it.
+    mocks.pendingRefundQuery.mockResolvedValue({ empty: false });
+
+    const response = await POST(
+      request({ customerId: "customer-1", amount: 15.55, force: true })
     );
 
     expect(response.status).toBe(200);
@@ -389,6 +422,15 @@ describe("POST /api/admin/wallet/credit", () => {
     expect(body.success).toBe(true);
     expect(body.warning).toContain("pending refund request");
     expect(body.warning).toContain("credit the wallet again");
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "wallet.credit",
+        targetId: "customer-1",
+        detail: expect.objectContaining({
+          pendingRefundAcknowledged: true,
+        }),
+      })
+    );
   });
 
   it("does not warn when the customer has no pending refund", async () => {

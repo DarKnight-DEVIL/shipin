@@ -84,8 +84,8 @@ export function useAdminWallet(): AdminWalletState & AdminWalletActions {
     setErrorMessage("");
     setSuccessMessage("");
 
-    try {
-      const response = await customerApi<{
+    const postCredit = (force: boolean) =>
+      customerApi<{
         success: boolean;
         warning?: string;
       }>("/api/admin/wallet/credit", {
@@ -94,16 +94,23 @@ export function useAdminWallet(): AdminWalletState & AdminWalletActions {
           customerId: selectedCustomer.id,
           amount: numericAmount,
           description: description.trim() || "Admin credit",
+          ...(force ? { force: true } : {}),
         },
       });
 
+    const applyResult = async (response: {
+      success: boolean;
+      warning?: string;
+    }) => {
       if (response.success) {
         setSuccessMessage(
           `$${numericAmount.toFixed(2)} credited to ${selectedCustomer.displayName}.`
         );
-        // The route warns when a credit lands while the customer still has a
-        // refund pending: the credit is unlinked, so completing that refund
-        // later would credit the wallet a second time.
+        // The route warns when a forced credit lands while the customer still
+        // has a refund pending: the credit is unlinked, so completing that
+        // refund later would credit the wallet a second time. The admin
+        // already acknowledged that to get here — the toast repeats it so it
+        // is visible next to the success message too.
         if (response.warning) {
           toast.warning(response.warning);
         }
@@ -115,7 +122,9 @@ export function useAdminWallet(): AdminWalletState & AdminWalletActions {
       } else {
         setErrorMessage("Operation failed. Please try again.");
       }
-    } catch (error) {
+    };
+
+    const reportError = (error: unknown) => {
       console.error("[AdminWallet] Failed to add credits:", error);
       // Surface the route's own validation message (e.g. the credit limit)
       // instead of a generic failure — but only for typed API errors.
@@ -124,6 +133,32 @@ export function useAdminWallet(): AdminWalletState & AdminWalletActions {
           ? error.message
           : "Could not complete the transaction."
       );
+    };
+
+    try {
+      await applyResult(await postCredit(false));
+    } catch (error) {
+      if (
+        error instanceof CustomerApiError &&
+        error.code === "PENDING_REFUND_ACK_REQUIRED"
+      ) {
+        // The route refuses a credit while a refund is pending unless the
+        // admin explicitly accepts that completing the refund will credit the
+        // wallet a second time. The browser dialog is the acknowledgement —
+        // declining issues nothing, accepting re-sends with force: true and
+        // the audit row records it.
+        if (window.confirm(error.message)) {
+          try {
+            await applyResult(await postCredit(true));
+          } catch (retryError) {
+            reportError(retryError);
+          }
+        } else {
+          setErrorMessage("Credit not issued.");
+        }
+      } else {
+        reportError(error);
+      }
     } finally {
       setAdding(false);
     }

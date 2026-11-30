@@ -180,6 +180,13 @@ export const adminCreditBodySchema = z.object({
     .max(200)
     .optional()
     .default("Credit issued by admin"),
+  /*
+   * Acknowledgement required by /api/admin/wallet/credit when the customer has
+   * a refund still pending: the credit is unlinked from it, so completing the
+   * refund later credits the wallet a second time. Absent means "not
+   * acknowledged" — the route refuses rather than guessing.
+   */
+  force: z.boolean().optional().default(false),
 });
 
 /** POST /api/admin/requests/[id]/refund */
