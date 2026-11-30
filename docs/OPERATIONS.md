@@ -926,6 +926,20 @@ no wallet activity reports `driftCount: 0` and checks 0 documents — the pipeli
 works, but nothing was proven about money. That is a smoke test; the real check
 is a green run whose window contains wallet payments.
 
+**What the reconciler does not see.** This job compares PayPal charges against
+request state. It never reads the wallet ledger, so wallet-side semantics are
+invisible to it by design — the ledger sweep (`/api/admin/wallet/invariants`)
+owns balance-vs-ledger, and it only catches arithmetic, not intent. The known
+blind spot both jobs share: an admin credit issued while the customer had a
+refund pending (issued with `force: true` on `POST /api/admin/wallet/credit`)
+double-pays the wallet share once that refund settles — the customer holds the
+refund amount twice — yet both ledger rows are legitimate writes, so invariants
+pass (balance equals the ledger sum) and reconcile passes (no PayPal charge is
+involved). The only trace is the audit row: `adminAuditLog` carries
+`detail.pendingRefundAcknowledged: true` on `wallet.credit`. If a customer's
+balance looks doubled after a refund, grep the audit log for that flag before
+assuming a settlement bug.
+
 Locally, the same call needs a real `CRON_SECRET` (the value in `.env.local`
 is empty on purpose — the deployment's is a repository secret):
 

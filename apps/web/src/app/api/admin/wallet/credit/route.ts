@@ -77,8 +77,13 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * not refuse outright — but a passive warning is not a decision: it lives
      * in a transient toast and leaves no trace that the admin ever saw it. The
      * admin must send `force: true` to issue the credit anyway, and the audit
-     * row records that acknowledgement. The reconciliation job remains the
-     * backstop for anything that slips past.
+     * row records that acknowledgement.
+     *
+     * No job can catch this afterwards, and none tries: both ledger rows are
+     * legitimate writes, so the balance still equals the ledger sum (wallet
+     * invariants pass) and no PayPal charge is involved (reconcile passes).
+     * The audit row's `pendingRefundAcknowledged` is the trace — see the
+     * reconciler's blind-spot note in docs/OPERATIONS.md.
      */
     const pendingRefund = await adminDb
       .collection("requests")
