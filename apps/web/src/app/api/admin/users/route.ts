@@ -93,6 +93,15 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
    * a customer clicks the verification link. One bulk lookup for the page's uids
    * rather than one call per row, and a failure falls back to the profile field
    * instead of failing the page - a wrong label is better than no list.
+   *
+   * This reflects Auth state, not token state: Firebase bakes `email_verified`
+   * into the ID token at issuance, so a customer who verified recently can
+   * still draw 403 EMAIL_VERIFICATION_REQUIRED until their client refreshes
+   * the token (the SDK does so within its ~1h lifetime, and any sign-in issues
+   * a fresh one immediately). The list is not wrong when the two disagree —
+   * the token is the cache. Both flows where the gap touches a human (the
+   * customer's verify-email-link, the admin's verify override) return
+   * `tokenRefreshRequired: true` for exactly this reason.
    */
   const verifiedFromAuth = new Map<string, boolean>();
 
