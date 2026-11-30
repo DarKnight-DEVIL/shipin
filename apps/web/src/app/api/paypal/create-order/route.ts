@@ -27,7 +27,10 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { minorFromStored, storedMinor } from "@/lib/money";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
 import { holdAmountFields, reservedFields } from "@/lib/moneyMode";
-import { createPayPalOrder } from "@/lib/paypal/createPayPalOrder";
+import {
+  createPayPalOrder,
+  makeIdempotencyKey,
+} from "@/lib/paypal/createPayPalOrder";
 import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
 import {
   availableWalletBalance,
@@ -273,10 +276,15 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const walletRef = adminDb.collection("wallets").doc(userId);
 
     // A checkout is identified by request + payment type + item, so a retried
-    // create-order reuses the same PayPal order and the same wallet hold.
-    const idempotencyKey = `${requestId}:${paymentType}:${
-      additionalItemRequestId ?? "main"
-    }`;
+    // create-order reuses the same PayPal order and the same wallet hold. The
+    // derivation lives in createPayPalOrder.ts (it is also PayPal's
+    // PayPal-Request-Id); the hold id is derived from the same key so a retry
+    // cannot split the two.
+    const idempotencyKey = makeIdempotencyKey(
+      requestId,
+      paymentType,
+      additionalItemRequestId
+    );
     const holdId = walletHoldDocId(idempotencyKey);
     const holdRef = adminDb.collection(WALLET_HOLDS_COLLECTION).doc(holdId);
 

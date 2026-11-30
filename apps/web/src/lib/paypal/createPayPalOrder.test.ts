@@ -34,6 +34,7 @@ vi.mock("@/config/env", () => ({ serverEnv: mocks.env }));
  * an env it never set. Same pattern as `src/lib/appCheck.test.ts`.
  */
 let createPayPalOrder: typeof import("./createPayPalOrder").createPayPalOrder;
+let makeIdempotencyKey: typeof import("./createPayPalOrder").makeIdempotencyKey;
 
 /**
  * The transport is injected rather than mocked at `@/lib/http`: the suite runs
@@ -54,7 +55,9 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   vi.resetModules();
-  ({ createPayPalOrder } = await import("./createPayPalOrder"));
+  ({ createPayPalOrder, makeIdempotencyKey } = await import(
+    "./createPayPalOrder"
+  ));
 
   mocks.env.PAYPAL_API_URL = "https://paypal.test";
   mocks.env.PAYPAL_ENV = undefined;
@@ -69,6 +72,33 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("makeIdempotencyKey", () => {
+  it("derives request:paymentType:item, defaulting the item to main", () => {
+    // One derivation serves two masters: PayPal's PayPal-Request-Id (a retry
+    // must return the same order) and the wallet-hold document id (a retry
+    // must reuse the same hold). The route imports this function rather than
+    // restating the template, so the two can never drift apart.
+    expect(makeIdempotencyKey("req-1", "main")).toBe("req-1:main:main");
+    expect(makeIdempotencyKey("req-1", "additional_item", "addon-7")).toBe(
+      "req-1:additional_item:addon-7"
+    );
+  });
+
+  it("is what createPayPalOrder sends as PayPal-Request-Id when no key is given", async () => {
+    const { createPayPalOrder: create } = await import("./createPayPalOrder");
+
+    await create({ ...input, idempotencyKey: undefined });
+
+    const headers = mocks.fetchWithTimeout.mock.calls[0][1].headers as Record<
+      string,
+      string
+    >;
+    expect(headers["PayPal-Request-Id"]).toBe(
+      makeIdempotencyKey("req-1", "main")
+    );
+  });
 });
 
 describe("createPayPalOrder", () => {

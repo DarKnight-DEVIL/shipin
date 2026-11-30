@@ -32,6 +32,22 @@ export interface CreatePayPalOrderInput {
   idempotencyKey?: string;
 }
 
+/**
+ * The deterministic idempotency key for a checkout: request + payment type +
+ * item. One derivation, exported, because two callers need it to agree:
+ * `create-order` builds the wallet-hold document id from it BEFORE the PayPal
+ * order exists, and this function sends it as PayPal's `PayPal-Request-Id` —
+ * a retry must reuse the same order AND the same hold, so a second copy of
+ * the template that drifted would split both.
+ */
+export function makeIdempotencyKey(
+  requestId: string,
+  paymentType: PaymentType,
+  additionalItemRequestId?: string
+): string {
+  return `${requestId}:${paymentType}:${additionalItemRequestId ?? "main"}`;
+}
+
 export type CreatePayPalOrderResult =
   { ok: true; orderId: string } | (PaymentFailure & { errorCode?: string });
 
@@ -75,8 +91,7 @@ export async function createPayPalOrder({
 
   // Generate deterministic idempotency key if not provided
   const requestIdempotencyKey =
-    idempotencyKey ??
-    `${requestId}:${paymentType}:${additionalItemRequestId ?? "main"}`;
+    idempotencyKey ?? makeIdempotencyKey(requestId, paymentType, additionalItemRequestId);
 
   const paypalResponse = await transport(`${baseUrl}/v2/checkout/orders`, {
     method: "POST",
