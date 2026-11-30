@@ -42,7 +42,9 @@ const requestDoc = (
   data: () => ({
     createdAt: { toDate: () => new Date("2026-11-01T10:00:00Z") },
     status: "delivered",
-    customerEmail: "customer@shipin.test",
+    // The field POST /api/requests actually writes (`customerEmail` was never
+    // written by any code path).
+    email: "customer@shipin.test",
     trackingId: "SHP-1",
     payment: {
       provider: "paypal",
@@ -154,9 +156,28 @@ describe("GET /api/admin/reports/[type]", () => {
     );
   });
 
+  it("exports the customer email from the field the request creator writes", async () => {
+    mockRequestsCollection([
+      requestDoc({ email: "created@shipin.test" }, "req-created"),
+      // A document that predates the creator's field still resolves through the
+      // legacy `customerEmail` fallback instead of exporting a blank cell.
+      requestDoc(
+        { email: undefined, customerEmail: "legacy@shipin.test" },
+        "req-legacy"
+      ),
+    ]);
+
+    const res = await GET(REQUEST_URL("requests"), context("requests"));
+    const rows = (await res.text()).split("\r\n");
+
+    // requestId, createdAt, status, customerEmail, …
+    expect(rows[1].split(",")[3]).toBe("created@shipin.test");
+    expect(rows[2].split(",")[3]).toBe("legacy@shipin.test");
+  });
+
   it("neutralises spreadsheet formula prefixes in exported fields", async () => {
     mockRequestsCollection([
-      requestDoc({ customerEmail: "=HYPERLINK(\"http://evil.example\")" }),
+      requestDoc({ email: "=HYPERLINK(\"http://evil.example\")" }),
     ]);
 
     const res = await GET(REQUEST_URL("requests"), context("requests"));
@@ -255,7 +276,7 @@ describe("GET /api/admin/reports/[type]", () => {
   it("quotes fields holding commas and quotes, and guards every formula prefix", async () => {
     mockRequestsCollection([
       requestDoc({
-        customerEmail: "a,b@shipin.test",
+        email: "a,b@shipin.test",
         trackingId: "SHP-\"quoted\"",
         status: "+SUM(A1)@x",
       }),
@@ -336,6 +357,39 @@ describe("GET /api/admin/reports/[type]", () => {
         }),
       })
     );
+  });
+
+  it("windows the payments report by payment date, not request creation date", async () => {
+    const whereCalls: unknown[][] = [];
+    const orderByCalls: unknown[][] = [];
+    const chain: Record<string, unknown> = {};
+    chain.where = (...args: unknown[]) => {
+      whereCalls.push(args);
+      return chain;
+    };
+    chain.orderBy = (...args: unknown[]) => {
+      orderByCalls.push(args);
+      return chain;
+    };
+    for (const method of ["limit", "startAfter"]) {
+      chain[method] = () => chain;
+    }
+    chain.get = async () => page([requestDoc()]);
+    mocks.collection.mockReturnValue(chain);
+
+    const res = await GET(
+      REQUEST_URL("payments", "?from=2026-10-01&to=2026-12-01"),
+      context("payments")
+    );
+
+    expect(res.status).toBe(200);
+    // A payment made in the window belongs in the export even when the request
+    // was created before it, and one paid outside the window does not.
+    expect(whereCalls).toEqual([
+      ["payment.paidAt", ">=", new Date("2026-10-01T00:00:00Z")],
+      ["payment.paidAt", "<=", new Date("2026-12-01T23:59:59Z")],
+    ]);
+    expect(orderByCalls).toEqual([["payment.paidAt"]]);
   });
 
   it("defaults to the last 92 days when no range is given", async () => {

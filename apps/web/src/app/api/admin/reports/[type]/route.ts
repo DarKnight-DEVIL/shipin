@@ -176,7 +176,7 @@ export const GET = withErrorHandler(
           String(d.id ?? ""),
           isoDate(d.createdAt as { toDate?: () => Date }),
           String(d.status ?? ""),
-          String(d.customerEmail ?? ""),
+          String(d.email ?? d.customerEmail ?? ""),
           String(payment.amount ?? ""),
           String(payment.amountPaid ?? ""),
           // A refund in flight shows as negative money back to the customer.
@@ -186,9 +186,14 @@ export const GET = withErrorHandler(
         ];
       });
     } else if (type === "payments") {
+      /*
+       * The window belongs to the money, not to the request: a payment made
+       * inside the range must appear even when its request was filed before it,
+       * and a request paid after the range must not.
+       */
       const docs = await collect(
         adminDb.collection("requests"),
-        "createdAt",
+        "payment.paidAt",
         from,
         to
       );
