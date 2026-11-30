@@ -14,6 +14,7 @@ import {
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import {
   appendPartialRefund,
+  remainingRefundable,
   roundMoney,
   splitRefundSources,
 } from "@/lib/paypal/refundSettlement";
@@ -136,13 +137,26 @@ export const POST = withErrorHandler(
         Number(payment.paypalAmount ?? 0)
       );
 
-      const { walletAmount: walletRefund, paypalAmount: paypalRefund } =
-        splitRefundSources(amount, "original_payment", {
+      /*
+       * The remainder comes from the partial refunds already recorded, not
+       * from the original payment: the share an earlier partial refund spent
+       * must not be spent a second time. Splitting over the original amounts
+       * made every partial refund draw the wallet share from the top again,
+       * so repeated partials could return more wallet money than the wallet
+       * ever held while the PayPal share sat untouched.
+       */
+      const remaining = remainingRefundable(
+        {
           wallet: Math.max(0, originalWalletAmount),
           paypal: Math.max(0, originalPaypalAmount),
-        });
+        },
+        data.partialRefunds
+      );
 
-      if (paypalRefund > originalPaypalAmount + 0.01) {
+      const { walletAmount: walletRefund, paypalAmount: paypalRefund } =
+        splitRefundSources(amount, "original_payment", remaining);
+
+      if (paypalRefund > remaining.paypal + 0.01) {
         throw createShipINError(
           "The partial refund amount cannot be covered by the original payment sources.",
           "BAD_REQUEST",

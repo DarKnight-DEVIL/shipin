@@ -621,5 +621,46 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
         totalRefundedAmount: 65,
       })
     );
+    // The split is derived from what the earlier refund left, not from the
+    // original payment: the legacy $15 entry consumed the wallet share first,
+    // so only $5 of wallet remains and the rest of this $50 is owed through
+    // PayPal. Splitting over the original $20 again would have credited the
+    // wallet $20 a second time.
+    expect(mocks.txUpdate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        partialRefunds: [
+          { id: "old", amount: 15 },
+          expect.objectContaining({
+            walletRefundAmount: 5,
+            paypalRefundAmount: 45,
+          }),
+        ],
+      })
+    );
+  });
+
+  it("refuses a partial refund larger than what remains refundable", async () => {
+    // Two $50 partials against a $120 payment: the first spends the wallet
+    // share, the second must draw from PayPal only — and a third would have
+    // nothing left. The refusal is what stops the wallet from holding money
+    // no payment backs.
+    mocks.get.mockResolvedValue(
+      snapshot({
+        ...requestDoc,
+        totalRefundedAmount: 100,
+        partialRefunds: [
+          { id: "a", amount: 50, walletRefundAmount: 20, paypalRefundAmount: 30 },
+          { id: "b", amount: 50, walletRefundAmount: 0, paypalRefundAmount: 50 },
+        ],
+      })
+    );
+
+    const response = await POST(request(), context());
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "The partial refund amount cannot be covered by the original payment sources.",
+    });
   });
 });

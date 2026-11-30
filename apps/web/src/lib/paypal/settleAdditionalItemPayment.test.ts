@@ -192,6 +192,22 @@ describe("settleAdditionalItemPayment", () => {
     expect(paymentOrderUpdate).not.toHaveBeenCalled();
   });
 
+  it("fails when the capture amount differs from the item total", async () => {
+    // The sweep passes whatever COMPLETED capture the order carries; a partial
+    // capture must not be recorded as the item's amountPaid.
+    await expect(
+      settleAdditionalItemPayment(input({ capturedAmount: 15 }))
+    ).resolves.toMatchObject({
+      status: 400,
+      error: "The captured amount does not match this additional item.",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "Additional item capture amount mismatch:",
+      expect.objectContaining({ orderID: "order-1", expected: 20, captured: 15 })
+    );
+    expect(paymentOrderUpdate).not.toHaveBeenCalled();
+  });
+
   it("handles a request with no add-on array", async () => {
     requestSnapshot({});
 

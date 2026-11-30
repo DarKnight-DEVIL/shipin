@@ -112,6 +112,35 @@ export async function settleAdditionalItemPayment({
       };
     }
 
+    /*
+     * The capture must be the amount this order asked PayPal for — not the
+     * item's own total, which is the base before the processing fee. For an
+     * add-on order `paypalAmount` is that figure (wallet does not apply), and
+     * the fee-inclusive total is the fallback for an order written before the
+     * field existed. The sweep passes whatever the order's COMPLETED capture
+     * carries, so a partial capture or a dashboard-side adjustment must be
+     * refused here rather than recorded as `amountPaid` on the item.
+     */
+    const expectedCaptureAmount = roundMoney(
+      toNumber(paymentOrder.paypalAmount) ||
+        storedBaseAmount + roundMoney(toNumber(paymentOrder.processingFee))
+    );
+
+    if (!sameCents(capturedAmount, expectedCaptureAmount)) {
+      console.error("Additional item capture amount mismatch:", {
+        orderID,
+        captureId,
+        expected: expectedCaptureAmount,
+        captured: capturedAmount,
+      });
+
+      return {
+        ok: false,
+        status: 400,
+        error: "The captured amount does not match this additional item.",
+      };
+    }
+
     const paidAt = new Date();
 
     const paidItem: AdditionalItemWrite = {

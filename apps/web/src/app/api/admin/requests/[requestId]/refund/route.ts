@@ -5,6 +5,8 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { withErrorHandler } from "@/utils/errors";
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
 import { recordAdminAudit } from "@/lib/adminAudit";
+import { roundMoney } from "@/lib/paypal/amounts";
+import { remainingRefundable } from "@/lib/paypal/refundSettlement";
 
 export const POST = withErrorHandler(
   async (
@@ -127,23 +129,45 @@ export const POST = withErrorHandler(
        * ========================================
        * CALCULATE AMOUNTS
        * ========================================
+       *
+       * The refundable remainder comes from the partial refunds already
+       * recorded, not from the original payment: partial refunds leave the
+       * request "purchased" with no refundRequest, so neither guard above
+       * catches them, and splitting the original amounts again would return
+       * money that has already been returned. A full refund after partials
+       * therefore refunds exactly what is left; when nothing is left, there
+       * is nothing to initiate.
        */
+      const paidWallet = Math.max(
+        0,
+        roundMoney(Number(payment.walletAmount ?? 0))
+      );
 
-      const amount = Number(payment.amountPaid ?? payment.amount ?? 0);
+      const paidPaypal = Math.max(
+        0,
+        roundMoney(Number(payment.paypalAmount ?? 0))
+      );
 
-      const walletAmount = Number(payment.walletAmount ?? 0);
+      const remaining = remainingRefundable(
+        { wallet: paidWallet, paypal: paidPaypal },
+        request?.partialRefunds
+      );
 
-      const paypalAmount = Number(payment.paypalAmount ?? 0);
+      const amount = roundMoney(remaining.wallet + remaining.paypal);
 
       if (!Number.isFinite(amount) || amount <= 0) {
         return NextResponse.json(
           {
             success: false,
-            error: "Invalid payment amount.",
+            error: "This request has already been refunded in full.",
           },
           { status: 400 }
         );
       }
+
+      const walletAmount = remaining.wallet;
+
+      const paypalAmount = remaining.paypal;
 
       if (
         !Number.isFinite(walletAmount) ||

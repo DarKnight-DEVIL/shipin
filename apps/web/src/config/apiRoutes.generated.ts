@@ -42,7 +42,6 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/admin/users/[uid]/delete",
   "/api/admin/users/[uid]/mfa/reset",
   "/api/admin/users/[uid]/verify-email",
-  "/api/admin/wallet/balance",
   "/api/admin/wallet/credit",
   "/api/admin/wallet/invariants",
   "/api/auth/login-intent",

@@ -157,7 +157,10 @@ describe("verifyBuild — the post-build audit", () => {
       "server",
       "app"
     );
-    fixtureDirs.push(path.resolve(dir, "..", "..", ".."));
+    // Record the unique fixture directory itself — two levels up from `app`,
+    // NOT three: a third `..` resolves to `.next` and the cleanup would delete
+    // the whole build output after every test in this block.
+    fixtureDirs.push(path.resolve(dir, "..", ".."));
     return dir;
   };
 

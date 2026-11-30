@@ -140,6 +140,28 @@ export async function settleMainPayment({
   }
 
   /*
+   * The capture itself must be the amount the order asked for. The browser and
+   * webhook paths assert this before calling; asserting here makes the sweep
+   * inherit it too, so a partial capture or a dashboard-side adjustment can
+   * never be recorded as a full payment (amountPaid = totalRequired beside a
+   * smaller paypalAmount, with the shortfall never billed).
+   */
+  if (!sameCents(capturedAmount, expectedPayPalAmount)) {
+    console.error("Captured amount does not match the payment order:", {
+      orderID,
+      captureId,
+      expectedPayPalAmount,
+      capturedAmount,
+    });
+
+    return {
+      ok: false,
+      status: 400,
+      error: "The captured amount does not match this payment order.",
+    };
+  }
+
+  /*
    * Server-side only: the browser never decides how the payment was split.
    */
   const paymentMethod: "paypal" | "wallet_and_paypal" =

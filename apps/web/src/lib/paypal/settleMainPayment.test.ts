@@ -296,6 +296,31 @@ describe("settleMainPayment", () => {
     );
   });
 
+  it("refuses a capture whose amount differs from the payment order", async () => {
+    // The sweep passes whatever COMPLETED capture the order carries; the
+    // browser and webhook paths assert the amount before calling. Asserting
+    // here makes every caller inherit it: a partial capture must never be
+    // recorded as amountPaid = totalRequired beside a smaller paypalAmount.
+    const result = await settleMainPayment(input({ capturedAmount: 40 }));
+
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      error: "The captured amount does not match this payment order.",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "Captured amount does not match the payment order:",
+      expect.objectContaining({
+        orderID: "order-1",
+        expectedPayPalAmount: 84.7,
+        capturedAmount: 40,
+      })
+    );
+    // No money moved and nothing was marked.
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
   it("throws when the payment order disappeared mid-transaction", async () => {
     mocks.txGet
       .mockResolvedValueOnce(walletSnap(100))

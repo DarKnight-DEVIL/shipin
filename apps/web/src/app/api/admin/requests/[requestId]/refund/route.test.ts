@@ -166,7 +166,7 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
     });
   });
 
-  it("treats a payment with no total fields as zero", async () => {
+  it("derives the refundable amount from the wallet/PayPal split when amountPaid is missing", async () => {
     respondWith({
       status: "purchased",
       payment: { walletAmount: 5, paypalAmount: 5 },
@@ -174,14 +174,15 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
 
     const response = await POST(request(), context());
 
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      success: false,
-      error: "Invalid payment amount.",
+    // The split is the source of truth for what can be returned; a missing
+    // amountPaid does not make a valid breakdown unrefundable.
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      refundRequest: { amount: 10, walletAmount: 5, paypalAmount: 5 },
     });
   });
 
-  it("rejects a non-positive total", async () => {
+  it("refuses when nothing remains refundable", async () => {
     respondWith({ status: "purchased", payment: { amount: 0 } });
 
     const response = await POST(request(), context());
@@ -189,11 +190,11 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       success: false,
-      error: "Invalid payment amount.",
+      error: "This request has already been refunded in full.",
     });
   });
 
-  it("rejects a negative breakdown", async () => {
+  it("refuses a corrupt negative breakdown instead of paying it", async () => {
     respondWith({
       status: "purchased",
       payment: { amountPaid: 100, walletAmount: -5 },
@@ -201,10 +202,12 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
 
     const response = await POST(request(), context());
 
+    // The negative share is clamped to zero, which leaves nothing refundable:
+    // no money moves and the operator sees a refusal, not a silent $0 split.
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       success: false,
-      error: "Invalid payment breakdown.",
+      error: "This request has already been refunded in full.",
     });
   });
 
@@ -248,43 +251,84 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
     );
   });
 
-  it("normalises a missing breakdown to zero and audits the event", async () => {
+  it("refuses a payment whose split records nothing refundable", async () => {
+    // The old behaviour normalised a missing breakdown to zero and initiated a
+    // refund for the full amountPaid with both portions at zero — which the
+    // settlement would then mark completed having returned nothing. Refusing
+    // is the only honest answer.
     respondWith({ status: "purchased", payment: { amountPaid: 60 } });
 
     const response = await POST(request(), context());
 
-    await expect(response.json()).resolves.toEqual(
-      expect.objectContaining({
-        refundRequest: {
-          status: "requested",
-          amount: 60,
-          walletAmount: 0,
-          paypalAmount: 0,
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: "This request has already been refunded in full.",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("refunds only the remainder after partial refunds", async () => {
+    // The P1 defect: the split came from the original payment, so a full
+    // refund after a partial refund paid the wallet and PayPal shares again —
+    // $130 returned on a $100 payment. The remainder is derived from the
+    // recorded partial refunds instead.
+    respondWith({
+      status: "purchased",
+      payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
+      partialRefunds: [
+        {
+          amount: 30,
+          walletRefundAmount: 20,
+          paypalRefundAmount: 10,
+          method: "original_payment",
         },
-      })
-    );
-    const updateCall2 = mocks.update.mock.calls[0][0];
-    expect(updateCall2).toMatchObject({
-      status: "refund_requested",
+      ],
+      totalRefundedAmount: 30,
+    });
+
+    const response = await POST(request(), context());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
       refundRequest: {
         status: "requested",
-        amount: 60,
+        amount: 90,
         walletAmount: 0,
-        paypalAmount: 0,
+        paypalAmount: 90,
       },
     });
-    expect(updateCall2["statusHistory.refund_requested"]).toBe("__SERVER_TS__");
-    expect(updateCall2.updatedAt).toBe("__SERVER_TS__");
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        actorUid: "admin",
-        actorEmail: undefined,
         action: "refund.initiated",
-        targetType: "request",
-        targetId: "req-1",
-        detail: { amount: 60, walletAmount: 0, paypalAmount: 0 },
+        detail: { amount: 90, walletAmount: 0, paypalAmount: 90 },
       })
     );
+  });
+
+  it("refuses when partial refunds have already returned everything", async () => {
+    respondWith({
+      status: "purchased",
+      payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
+      partialRefunds: [
+        {
+          amount: 120,
+          walletRefundAmount: 20,
+          paypalRefundAmount: 100,
+          method: "original_payment",
+        },
+      ],
+      totalRefundedAmount: 120,
+    });
+
+    const response = await POST(request(), context());
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: "This request has already been refunded in full.",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("does not return a 200 when recordAdminAudit rejects", async () => {
