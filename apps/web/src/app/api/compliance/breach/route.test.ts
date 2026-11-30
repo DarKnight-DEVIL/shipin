@@ -61,13 +61,34 @@ describe("GET /api/compliance/breach", () => {
     expect((await GET(request("GET"))).status).toBe(403);
   });
 
-  it("lists the most recent breaches", async () => {
-    mocks.getAllBreaches.mockResolvedValue([{ id: "breach-1" }]);
+  it("lists the most recent breaches with their filing status", async () => {
+    mocks.getAllBreaches.mockResolvedValue([
+      {
+        id: "breach-1",
+        severity: "critical",
+        description: "Exposed bucket",
+        status: "open",
+        cyberIncident: true,
+        discoveredAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+        boardReportDueAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+        certInReportDueAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+        filing: null,
+      },
+    ]);
 
     const body = await (await GET(request("GET"))).json();
 
-    expect(body).toEqual({ success: true, breaches: [{ id: "breach-1" }] });
     expect(mocks.getAllBreaches).toHaveBeenCalledWith(undefined, 100);
+    expect(body.success).toBe(true);
+    expect(body.breaches[0]).toMatchObject({
+      id: "breach-1",
+      filingStatus: {
+        boardReportOverdue: true,
+        certInOverdue: true,
+        principalsNotified: false,
+        complete: false,
+      },
+    });
   });
 });
 

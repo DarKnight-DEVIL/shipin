@@ -8,6 +8,7 @@ import {
   Inbox,
   MessageCircle,
   ShieldCheck,
+  ShieldAlert,
   KeyRound,
   ShoppingCart,
   UserCog,
@@ -213,6 +214,26 @@ export default function AdminShell({
                     <ShieldCheck size={19} />
 
                     <span>Audit</span>
+                  </Link>
+
+                  <Link
+                    href="/admin/compliance/breaches"
+                    className="
+                    flex
+                    items-center
+                    gap-3
+                    rounded-xl
+                    px-4
+                    py-3
+                    text-slate-300
+                    transition
+                    hover:bg-slate-800
+                    hover:text-white
+                  "
+                  >
+                    <ShieldAlert size={19} />
+
+                    <span>Breach register</span>
                   </Link>
                 </div>
 

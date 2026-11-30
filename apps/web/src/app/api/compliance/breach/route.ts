@@ -7,6 +7,7 @@ import {
   updateBreachFiling,
   getAllBreaches,
 } from "@/lib/compliance/breach";
+import { breachFilingStatus } from "@/lib/compliance/breachFiling";
 import {
   breachRecordBodySchema,
   breachUpdateBodySchema,
@@ -18,10 +19,23 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   if (auth instanceof NextResponse) return auth;
 
   const breaches = await getAllBreaches(undefined, 100);
+  const now = new Date();
 
+  // The register page renders these clocks directly, so they are computed here
+  // rather than re-derived in the browser from serialized dates.
   return NextResponse.json({
     success: true,
-    breaches,
+    breaches: breaches.map((breach) => ({
+      ...breach,
+      filingStatus: breachFilingStatus({
+        discoveredAt: breach.discoveredAt,
+        boardReportDueAt: breach.boardReportDueAt,
+        certInReportDueAt: breach.certInReportDueAt,
+        filing: breach.filing,
+        cyberIncident: breach.cyberIncident,
+        now,
+      }),
+    })),
   });
 });
 
