@@ -65,6 +65,13 @@
 
 html {
   scroll-behavior: smooth;
+  /*
+   * A single wide element (a long tracking id, a code block, a data table) must
+   * not give the whole page a sideways scrollbar on a phone. `clip` rather than
+   * `hidden`: it does not turn the page into a scroll container, so
+   * position: sticky and programmatic scrolls keep working.
+   */
+  overflow-x: clip;
 }
 
 body {
@@ -73,6 +80,7 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 
 ::selection {
