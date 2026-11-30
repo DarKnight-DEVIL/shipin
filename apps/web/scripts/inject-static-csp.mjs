@@ -215,13 +215,95 @@ const invokedAsScript =
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
+/**
+ * Read-only audit of a build output: every prerendered document must carry the
+ * strict meta (with every inline script hashed), and the PayPal-exempt pages
+ * must NOT carry one (their SDK bootstrap cannot be hashed, so a stray meta
+ * would block the SDK).
+ *
+ * This is the check that survives the injector itself being skipped: `npm run
+ * build` chains this script, so a build that never ran it produces HTML with
+ * no meta, and `--verify` answers 1. The per-page `verify()` inside the
+ * injection pass cannot catch its own absence.
+ *
+ * Returns the problems rather than exiting, so the unit test can assert on
+ * them without spawning a process.
+ */
+export function verifyBuild(files) {
+  if (files.length === 0) {
+    return {
+      problems: [
+        "the build output contains no prerendered HTML, so no page carries the strict meta",
+      ],
+      checked: 0,
+      paypal: 0,
+      skipped: 0,
+    };
+  }
+
+  const problems = [];
+  let checked = 0;
+  let paypal = 0;
+  let skipped = 0;
+
+  for (const file of files) {
+    const html = readFileSync(file, "utf8");
+
+    // Same exclusion as the injection pass: not every .html in the tree is a
+    // page (public/googled*.html is served verbatim and has no <head>).
+    if (!html.includes("<head>")) {
+      skipped += 1;
+      continue;
+    }
+
+    const hasMeta = new RegExp(`<meta ${MARKER} content="[^"]*">`).test(html);
+
+    if (PAYPAL_ROUTES.includes(routeFor(file))) {
+      paypal += 1;
+      if (hasMeta) {
+        problems.push(
+          `${file} - PayPal-exempt page carries a strict meta, which would block the SDK's inline bootstrap`
+        );
+      }
+      continue;
+    }
+
+    checked += 1;
+    const problem = verify(file);
+    if (problem) problems.push(`${file} - ${problem}`);
+  }
+
+  return { problems, checked, paypal, skipped };
+}
+
 function main() {
   if (!existsSync(BUILD_DIR)) {
     // A bare checkout with no build: nothing to instrument, and nothing to claim.
     console.log("static CSP: no build output, skipping");
     process.exit(0);
   }
-  
+
+  // `--verify` is the independent post-build audit CI runs after `npm run
+  // build`: same walk, same exclusions, no writes. It exists because the
+  // injection pass cannot catch its own absence.
+  if (process.argv.includes("--verify")) {
+    const { problems, checked, paypal, skipped } = verifyBuild(pages(BUILD_DIR));
+
+    for (const problem of problems) console.error(`static CSP: ${problem}`);
+
+    if (problems.length > 0) {
+      console.error(
+        `static CSP: verification failed (${problems.length} problem(s))`
+      );
+      process.exit(1);
+    }
+
+    console.log(
+      `static CSP: verified ${checked} prerendered page(s) strict, ${paypal} PayPal-exempt, ${skipped} not documents`
+    );
+    process.exit(0);
+  }
+
   const files = pages(BUILD_DIR);
   const byDirectory = new Map();
   for (const file of files) {

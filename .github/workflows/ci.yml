@@ -181,6 +181,15 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: "test"
           PAYPAL_WEBHOOK_ID: "test"
 
+      - name: Verify static CSP meta landed in the build output
+        # The injection pass verifies each page it writes, but it cannot catch
+        # its own absence: a build that skipped it serves every prerendered
+        # page under the permissive header floor ('unsafe-inline'). This
+        # read-only audit re-walks the same output with the same exclusions and
+        # fails if any document lacks the strict meta (or a PayPal-exempt page
+        # gained one). Runs against the build that just finished, above.
+        run: npm run check:static-csp
+
       - name: Check initial JS budgets
         # Fails when a route grows past its budget, when a prerendered route
         # has no budget entry, or when nothing could be measured. The table it

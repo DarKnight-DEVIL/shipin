@@ -40,6 +40,7 @@
     "test:e2e:ui": "playwright test --ui",
     "analyze": "cross-env ANALYZE=true next build",
     "check:bundle-budget": "node scripts/check-bundle-budgets.mjs",
+    "check:static-csp": "node scripts/inject-static-csp.mjs --verify",
     "check:coverage-globs": "node scripts/check-coverage-globs.mjs",
     "check:compliance-tests": "node scripts/check-compliance-tests.mjs",
     "check:money-globs": "node scripts/check-money-globs.mjs",
