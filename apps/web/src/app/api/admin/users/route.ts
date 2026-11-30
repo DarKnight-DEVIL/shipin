@@ -9,6 +9,7 @@ import {
   toAdminPage,
 } from "@/lib/adminPagination";
 import { childLogger } from "../../../../lib/logger";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { adminUserRoleBodySchema, readAndValidateBody } from "@/lib/validation";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -222,6 +223,24 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   }
 
   await targetRef.update({ role: nextRole });
+
+  /*
+   * Role grant/revoke is the most security-sensitive admin action there is:
+   * it is the only write that can create another admin. The trail records the
+   * direction (from → to) so the log answers "who became admin, when, and by
+   * whom" without reading console output.
+   */
+  await recordAdminAudit({
+    actorUid: admin.uid,
+    actorEmail: admin.email,
+    action: "user.role.set",
+    targetType: "user",
+    targetId: uid,
+    detail: {
+      from: target.data()?.role === "admin" ? "admin" : "customer",
+      to: nextRole,
+    },
+  });
 
   const adminLogger = childLogger({ service: "admin-users" });
   adminLogger.warn(

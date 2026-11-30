@@ -27,6 +27,11 @@ vi.mock("@/features/notifications/services/server", () => ({
   createNotification: mocks.createNotification,
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { PUT } from "./route";
 
 const inspection = {
@@ -139,6 +144,12 @@ describe("PUT /api/admin/requests/[requestId]/warehouse/inspection", () => {
       "inspection"
     );
     expect(response.status).toBe(200);
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.warehouse_inspection",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("defaults the condition when omitted", async () => {

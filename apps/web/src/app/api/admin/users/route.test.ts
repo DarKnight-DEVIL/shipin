@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => {
     docUpdate: vi.fn(),
     adminQueryGet: vi.fn(),
     collection: vi.fn(),
+    recordAdminAudit: vi.fn(),
     makeCollection,
   };
 });
@@ -72,6 +73,10 @@ vi.mock("@/lib/adminAuth", () => ({
     }
     return { status: 500, error: "Unable to verify administrator access." };
   },
+}));
+
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: mocks.recordAdminAudit,
 }));
 
 import { GET, PATCH } from "./route";
@@ -111,6 +116,7 @@ beforeEach(() => {
   mocks.docGet.mockReset().mockResolvedValue(snapshot({ role: "customer" }));
   mocks.docUpdate.mockReset().mockResolvedValue(undefined);
   mocks.adminQueryGet.mockReset().mockResolvedValue({ size: 2 });
+  mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
   const chain = mocks.makeCollection();
   calls = chain.calls;
   mocks.collection.mockReset().mockReturnValue(chain.chain);
@@ -298,6 +304,15 @@ describe("PATCH /api/admin/users", () => {
       role: "admin",
     });
     expect(mocks.docUpdate).toHaveBeenCalledWith("user-2", { role: "admin" });
+    // Role grant is the one write that can create another admin: the trail
+    // records the direction, not just the fact.
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "user.role.set",
+        targetId: "user-2",
+        detail: { from: "customer", to: "admin" },
+      })
+    );
   });
 
   it("demotes an administrator when another one remains", async () => {
@@ -313,6 +328,12 @@ describe("PATCH /api/admin/users", () => {
     expect(mocks.docUpdate).toHaveBeenCalledWith("admin-2", {
       role: "customer",
     });
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "user.role.set",
+        detail: { from: "admin", to: "customer" },
+      })
+    );
   });
 
   it("refuses to demote the last administrator", async () => {

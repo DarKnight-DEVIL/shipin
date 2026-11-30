@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { requestIdSchema } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 
@@ -17,9 +18,10 @@ export const POST = withErrorHandler(
     request: NextRequest,
     { params }: { params: Promise<{ requestId: string }> }
   ) => {
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
       try {
-        await requireAdmin(request);
+        admin = await requireAdmin(request);
       } catch (error) {
         const authError = getAdminAuthError(error);
 
@@ -96,6 +98,15 @@ export const POST = withErrorHandler(
       }
 
       await requestRef.update(updates);
+
+      await recordAdminAudit({
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        action: "request.approve_international",
+        targetType: "request",
+        targetId: requestId,
+        detail: { status: updates.status ?? null },
+      });
 
       return NextResponse.json(
         { success: true },

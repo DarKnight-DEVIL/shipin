@@ -24,6 +24,11 @@ vi.mock("firebase-admin/firestore", () => ({
   Timestamp: { now: () => "__NOW__" },
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { PATCH } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -90,6 +95,12 @@ describe("PATCH /api/admin/requests/[requestId]/purchase", () => {
       receiptUrl: "https://x.test/r.pdf",
       recordedBy: "admin-1",
     });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.purchased",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("appends a second store without changing status again", async () => {

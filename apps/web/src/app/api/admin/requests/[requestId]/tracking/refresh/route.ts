@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdmin } from "@/lib/auth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { requestIdSchema } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 import {
@@ -89,6 +90,15 @@ export const POST = withErrorHandler(
 
     try {
       const shipment = await resolveTracking(trackingId, { force: true });
+
+      await recordAdminAudit({
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        action: "request.tracking_refreshed",
+        targetType: "request",
+        targetId: requestId,
+        detail: { trackingId },
+      });
 
       return NextResponse.json(
         { success: true, shipment, refreshedBy: admin.uid },

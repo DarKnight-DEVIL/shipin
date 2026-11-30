@@ -134,6 +134,12 @@ describe("PATCH /api/admin/shipments/[shipmentId]", () => {
     expect(updateCall.weight).toBe(5);
     expect(updateCall.height).toBe(0);
     expect(updateCall.updatedAt).toBe("__SERVER_TS__");
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "shipment.updated",
+        targetId: "ship-1",
+      })
+    );
   });
 
   it("audits the write even when the audit collection add fails", async () => {

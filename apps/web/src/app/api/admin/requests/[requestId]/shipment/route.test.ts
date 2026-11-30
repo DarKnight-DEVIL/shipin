@@ -26,6 +26,11 @@ vi.mock("@/features/notifications/services/notificationService", () => ({
   sendNotification: mocks.sendNotification,
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { createPublicTrackingUrl } from "@/lib/trackingToken";
 import { POST } from "./route";
 
@@ -127,6 +132,13 @@ describe("POST /api/admin/requests/[requestId]/shipment", () => {
       trackingId: "SHP-2026-000001",
       publicTrackingUrl: createPublicTrackingUrl("SHP-2026-000001"),
     });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.shipment_recorded",
+        targetId: "req-1",
+        detail: { carrier: "DHL", trackingId: "SHP-2026-000001" },
+      })
+    );
   });
 
   it("mints an unguessable tracking ID when the request does not supply one", async () => {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
@@ -22,8 +23,9 @@ interface RouteContext {
 
 export const POST = withErrorHandler(
   async (request: Request, context: RouteContext) => {
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
-      await requireAdmin(request);
+      admin = await requireAdmin(request);
     } catch (error) {
       const authError = getAdminAuthError(error);
       return NextResponse.json(
@@ -109,6 +111,15 @@ export const POST = withErrorHandler(
         createdAt: createdAt ?? FieldValue.serverTimestamp(),
       },
       updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    await recordAdminAudit({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: "request.shipment_recorded",
+      targetType: "request",
+      targetId: requestId,
+      detail: { carrier, trackingId },
     });
 
     // Send notification if status is packed (will be moved to shipped)

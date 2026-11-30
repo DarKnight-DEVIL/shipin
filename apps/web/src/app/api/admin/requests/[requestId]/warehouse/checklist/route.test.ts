@@ -27,6 +27,11 @@ vi.mock("@/features/notifications/services/server", () => ({
   createNotification: mocks.createNotification,
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { PATCH } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -126,6 +131,12 @@ describe("PATCH /api/admin/requests/[requestId]/warehouse/checklist", () => {
     });
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.warehouse_checklist",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("notifies the customer the first time the package arrives", async () => {

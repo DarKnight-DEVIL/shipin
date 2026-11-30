@@ -3,6 +3,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdmin } from "@/lib/auth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { purchaseBodySchema, requestIdSchema } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 import { REQUEST_STATUS } from "@/features/requests/services/requestStatus";
@@ -132,6 +133,18 @@ export const PATCH = withErrorHandler(
     }
 
     await requestRef.update(updates);
+
+    await recordAdminAudit({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: "request.purchased",
+      targetType: "request",
+      targetId: requestId,
+      detail: {
+        vendorCount: existing.length + 1,
+        addedToExistingOrder: alreadyPurchased,
+      },
+    });
 
     return NextResponse.json(
       {

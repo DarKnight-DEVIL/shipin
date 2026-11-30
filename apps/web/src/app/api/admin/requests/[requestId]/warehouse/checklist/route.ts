@@ -5,6 +5,7 @@ import { z } from "zod";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { createNotification } from "@/features/notifications/services/server";
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { requestIdSchema, validateBody } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 
@@ -27,9 +28,10 @@ export const PATCH = withErrorHandler(
     request: NextRequest,
     { params }: { params: Promise<{ requestId: string }> }
   ) => {
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
       try {
-        await requireAdmin(request);
+        admin = await requireAdmin(request);
       } catch (error) {
         const authError = getAdminAuthError(error);
 
@@ -100,6 +102,15 @@ export const PATCH = withErrorHandler(
         snapshot.data()?.warehouse?.checklist?.packageReceived !== true;
 
       await requestRef.update(updates);
+
+      await recordAdminAudit({
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        action: "request.warehouse_checklist",
+        targetType: "request",
+        targetId: requestId,
+        detail: { keys: Object.keys(payload) },
+      });
 
       if (userId && packageReceivedNow) {
         await createNotification(

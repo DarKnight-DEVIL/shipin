@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAdmin } from "@/lib/adminAuth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler } from "@/utils/errors";
 import {
   additionalItemsBodySchema,
@@ -14,7 +15,7 @@ export const PATCH = withErrorHandler(
     { params }: { params: Promise<{ requestId: string }> }
   ) => {
     try {
-      await requireAdmin(req);
+      const admin = await requireAdmin(req);
 
       const { requestId } = await params;
 
@@ -59,6 +60,15 @@ export const PATCH = withErrorHandler(
       }
 
       await requestRef.update(updateData);
+
+      await recordAdminAudit({
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        action: "request.additional_items_updated",
+        targetType: "request",
+        targetId: requestId,
+        detail: { status: status ?? null },
+      });
 
       return NextResponse.json({
         success: true,

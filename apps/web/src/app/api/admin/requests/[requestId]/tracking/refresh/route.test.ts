@@ -25,6 +25,11 @@ import {
   CarrierNotConfiguredError,
   CarrierRequestError,
 } from "@/features/shipments/carriers";
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { POST } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -82,6 +87,12 @@ describe("POST /api/admin/requests/[requestId]/tracking/refresh", () => {
     expect(mocks.resolveTracking).toHaveBeenCalledWith("SHP-2026-000001", {
       force: true,
     });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.tracking_refreshed",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("requires an administrator (rejects when requireAdmin throws)", async () => {

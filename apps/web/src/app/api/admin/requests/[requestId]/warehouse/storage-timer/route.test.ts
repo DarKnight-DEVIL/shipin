@@ -27,6 +27,11 @@ vi.mock("@/features/requests/services/warehousePolicy", () => ({
   getStorageParams: mocks.getStorageParams,
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { POST } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -125,6 +130,12 @@ describe("POST /api/admin/requests/[requestId]/warehouse/storage-timer", () => {
     });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ success: true });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.warehouse_storage_timer",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("defaults the preference and omits an unknown storage type", async () => {

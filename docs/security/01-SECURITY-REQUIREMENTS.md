@@ -70,7 +70,7 @@ code are marked **operator** and tracked in `04-SECURITY-CHECKLIST.md`.
 |---|---|---|---|
 | L1 | Logs are structured JSON with PII redaction at a single choke point | Met | `src/lib/logger.ts` (`serialize()`) |
 | L2 | Every request carries a correlation id that the client cannot forge | Met | `src/lib/requestContext.ts`, `src/proxy.ts` |
-| L3 | Admin state changes land in an append-only audit log | Met | `src/lib/adminAudit.ts` |
+| L3 | Admin state changes land in an append-only audit log | Met | `src/lib/adminAudit.ts`; every mutating admin route calls `recordAdminAudit` — user management (role, block, delete, verify-email override, MFA reset), money (wallet credit/refund, refunds, broadcast, reports), and the request workflow (approve-international, purchase, shipment, tracking refresh, warehouse checklist/inspection/photos/storage-timer, additional items, shipment update). The six cron endpoints have no human actor and report via `system/*` documents instead |
 | L4 | Client-side errors reach the server, deduplicated, with spike alerting | Met | `src/lib/clientErrorReporter.ts`, `src/lib/clientErrorMetrics.ts` |
 | L5 | App Check rejection spikes page a human | Met | `src/lib/appCheckMetrics.ts` |
 

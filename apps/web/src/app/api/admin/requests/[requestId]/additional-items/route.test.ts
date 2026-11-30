@@ -16,6 +16,11 @@ vi.mock("@/lib/firebaseAdmin", () => ({
   },
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { PATCH } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -87,6 +92,12 @@ describe("PATCH /api/admin/requests/[requestId]/additional-items", () => {
       updatedAt: expect.any(Date),
     });
     await expect(response.json()).resolves.toEqual({ success: true });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.additional_items_updated",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("also advances the request status when supplied", async () => {

@@ -27,6 +27,11 @@ vi.mock("firebase-admin/firestore", () => ({
   },
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { POST } from "./route";
 
 const PHOTO_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
@@ -124,6 +129,13 @@ describe("POST /api/admin/requests/[requestId]/warehouse/inspection/photos", () 
       success: true,
       photoId: PHOTO_ID,
     });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.warehouse_inspection_photos",
+        targetId: "req-1",
+        detail: { photoId: PHOTO_ID },
+      })
+    );
   });
 
   it("defaults a missing caption to an empty string", async () => {

@@ -23,6 +23,11 @@ vi.mock("firebase-admin/firestore", () => ({
   FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
 }));
 
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: vi.fn(),
+}));
+
+import { recordAdminAudit } from "@/lib/adminAudit";
 import { POST } from "./route";
 
 const context = (requestId = "req-1") => ({
@@ -126,6 +131,12 @@ describe("POST /api/admin/requests/[requestId]/approve-international", () => {
     });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ success: true });
+    expect(vi.mocked(recordAdminAudit)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "request.approve_international",
+        targetId: "req-1",
+      })
+    );
   });
 
   it("re-approves an already approved request without changing status", async () => {
