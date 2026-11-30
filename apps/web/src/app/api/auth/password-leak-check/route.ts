@@ -37,6 +37,13 @@ const HIBP_TIMEOUT_MS = 5_000;
 export const POST = withErrorHandler(async (request: NextRequest) => {
   const rateLimit = await apiRateLimiter.record(request);
 
+  // Deliberately NOT exempting `unavailable`, unlike every other limiter call
+  // site (proxy, login-intent, mfa/session, webhook, client-errors, send-email):
+  // this check is advisory — LoginClient already fails open on any non-OK
+  // response and lets registration proceed — so during a store outage the
+  // cheaper posture is to refuse the non-essential call (and its outbound HIBP
+  // round trip) rather than serve it unmetered. The client-side fail-open is
+  // what keeps this from being an availability problem.
   if (isRateLimited(rateLimit)) {
     const response = NextResponse.json(
       {

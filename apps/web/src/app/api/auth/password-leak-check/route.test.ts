@@ -90,6 +90,29 @@ describe("POST /api/auth/password-leak-check", () => {
     });
   });
 
+  it("keeps rate-limiting while the store is unavailable (unlike the other call sites)", async () => {
+    // This is the one limiter call site that does not exempt `unavailable`.
+    // The check is advisory and LoginClient fails open on any non-OK response,
+    // so refusing it during a store outage costs nothing and skips the HIBP
+    // round trip. Pinned so a future "normalize the pattern" refactor makes
+    // that trade-off consciously, not silently.
+    mocks.record.mockResolvedValue({
+      ok: false,
+      unavailable: true,
+      limit: 30,
+      remaining: 0,
+      reset: Date.now() + 60_000,
+    });
+
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
+
+    expect(response.status).toBe(429);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toMatchObject({
+      code: "RATE_LIMITED",
+    });
+  });
+
   it("queries HIBP with the upper-cased prefix and a bounded timeout", async () => {
     fetchMock.mockResolvedValue({ ok: true, text: async () => "" });
 
