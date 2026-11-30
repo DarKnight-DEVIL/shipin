@@ -12,6 +12,7 @@ import { getAppCheckAlertTarget } from "@/lib/appCheckMetrics";
 import { setErrorReporter } from "@/lib/errorReporterHook";
 
 import { isProduction, validateProductionRequiredEnv } from "@/config/env";
+import { denylistMode, denylistOpenRequested } from "@/lib/mfaDenylist";
 import { reportAppCheckStatus } from "@/lib/appCheck";
 import { reportClientIpTrust } from "@/lib/clientIp";
 import {
@@ -87,6 +88,18 @@ export async function register() {
   if (isProduction && isRateLimitingDisabled()) {
     childLogger({ service: "rate-limiter" }).error(
       "[RateLimiter] RATE_LIMIT_DISABLED=1 is set on a production deployment: no rate limit is enforced. This is the E2E-only switch; unset it and E2E_RATE_LIMITS_DISABLED_ACK. /api/health reports this as degraded."
+    );
+  }
+
+  // Same shape, one layer deeper: a production deployment that carries
+  // MFA_DENYLIST_DEGRADED_MODE=open without its acknowledgement runs the MFA
+  // revocation breaker fail-closed (refusing sessions while the store is dark)
+  // no matter what the environment says. Silent fail-closed is still a
+  // configuration the operator believes is something else, so say it once at
+  // boot and let /api/health's `requestedOpen` carry the mismatch.
+  if (isProduction && denylistOpenRequested() && denylistMode() === "closed") {
+    childLogger({ service: "mfa-denylist" }).error(
+      "[MfaDenylist] MFA_DENYLIST_DEGRADED_MODE=open is set on a production deployment without MFA_DENYLIST_DEGRADED_ACK=1: the revocation breaker runs fail-closed (sessions are refused while the store is unreachable). Set the ack to arm the breaker deliberately, or unset the mode."
     );
   }
 

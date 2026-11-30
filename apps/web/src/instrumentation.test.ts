@@ -17,6 +17,8 @@ const hooks = vi.hoisted(() => ({
   reportAppCheck: vi.fn(),
   reportIndiaPost: vi.fn(),
   assertRoutes: vi.fn(),
+  denylistOpenRequested: vi.fn(() => false),
+  denylistMode: vi.fn((): "open" | "closed" => "closed"),
 }));
 
 vi.mock("@/config/env", () => ({
@@ -65,6 +67,13 @@ vi.mock("@/config/routeClassification", () => ({
   assertAllRoutesClassified: hooks.assertRoutes,
 }));
 
+// The denylist ack gate is what this file's boot-log test exercises; the
+// module's own semantics are covered in mfaDenylist.test.ts.
+vi.mock("@/lib/mfaDenylist", () => ({
+  denylistOpenRequested: hooks.denylistOpenRequested,
+  denylistMode: hooks.denylistMode,
+}));
+
 import { register } from "./instrumentation";
 
 beforeEach(() => {
@@ -74,6 +83,8 @@ beforeEach(() => {
   hooks.reportIndiaPost.mockReset();
   hooks.assertRoutes.mockReset();
   hooks.assertRoutes.mockReturnValue({ checked: 75 });
+  hooks.denylistOpenRequested.mockReset().mockReturnValue(false);
+  hooks.denylistMode.mockReset().mockReturnValue("closed");
 });
 
 describe("register", () => {
@@ -161,5 +172,51 @@ describe("register", () => {
     expect(exit).toHaveBeenCalledWith(1);
 
     exit.mockRestore();
+  });
+
+  it("logs the unacknowledged production denylist open once at boot", async () => {
+    // A production deployment carrying MFA_DENYLIST_DEGRADED_MODE=open without
+    // MFA_DENYLIST_DEGRADED_ACK=1 runs the revocation breaker fail-closed no
+    // matter what the environment says. Silent fail-closed is still a
+    // configuration the operator believes is something else, so the boot has
+    // to say it once — /api/health's `requestedOpen` carries it after that.
+    hooks.denylistOpenRequested.mockReturnValue(true);
+    hooks.denylistMode.mockReturnValue("closed");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      await register();
+
+      const denylistLines = errorSpy.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes("MFA_DENYLIST_DEGRADED_ACK"));
+      expect(denylistLines).toHaveLength(1);
+      expect(denylistLines[0]).toContain("fail-closed");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("stays quiet when the denylist open is absent or acknowledged", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      // Requested and acknowledged: the breaker really is open, nothing to say.
+      hooks.denylistOpenRequested.mockReturnValue(true);
+      hooks.denylistMode.mockReturnValue("open");
+      await register();
+
+      // Not requested at all: the default posture, nothing to say.
+      hooks.denylistOpenRequested.mockReturnValue(false);
+      hooks.denylistMode.mockReturnValue("closed");
+      await register();
+
+      const denylistLines = errorSpy.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes("MFA_DENYLIST_DEGRADED_ACK"));
+      expect(denylistLines).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

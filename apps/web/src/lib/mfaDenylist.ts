@@ -80,9 +80,34 @@ function getRedis(): Redis | null {
   return client;
 }
 
-/** `open` only when an operator asked for it; anything else is `closed`. */
+/**
+ * The degraded breaker is opt-in per environment, and on a production build the
+ * opt-in needs a second, self-describing acknowledgement — the same shape the
+ * rate limiter uses for `RATE_LIMIT_DISABLED`. One variable serving as both "the
+ * operator chose this" and "the environment happens to carry it" is how a
+ * deployment copies a local `.env` and arms a fail-open breaker without anyone
+ * deciding to: with the ack missing, the mode falls back to `closed` (refuse
+ * while the store is dark) and both the boot log and /api/health say so.
+ */
+export const MFA_DENYLIST_MODE_ENV = "MFA_DENYLIST_DEGRADED_MODE";
+export const MFA_DENYLIST_ACK_ENV = "MFA_DENYLIST_DEGRADED_ACK";
+
+/**
+ * The effective breaker mode. `open` is honoured only when the operator asked
+ * for it AND, on a production build, acknowledged it; anything else is
+ * `closed` — the fail-closed default that refuses sessions while the revocation
+ * store cannot be consulted.
+ */
 export function denylistMode(): DenylistMode {
-  return serverEnv.MFA_DENYLIST_DEGRADED_MODE === "open" ? "open" : "closed";
+  if (serverEnv[MFA_DENYLIST_MODE_ENV] !== "open") return "closed";
+  if (process.env.NODE_ENV !== "production") return "open";
+
+  return process.env[MFA_DENYLIST_ACK_ENV] === "1" ? "open" : "closed";
+}
+
+/** Whether the environment *asked* for open, before the acknowledgement gate. */
+export function denylistOpenRequested(): boolean {
+  return serverEnv[MFA_DENYLIST_MODE_ENV] === "open";
 }
 
 function degradedSeconds(): number {
@@ -102,6 +127,8 @@ function degradedSeconds(): number {
  */
 export interface MfaDenylistStatus {
   mode: DenylistMode;
+  /** The environment asked for `open`, whether or not the ack let it run. */
+  requestedOpen: boolean;
   configured: boolean;
   degraded: boolean;
   degradedUntil: string | null;
@@ -116,6 +143,10 @@ export function mfaDenylistStatus(now: number = Date.now()): MfaDenylistStatus {
 
   return {
     mode,
+    // Visible even when the effective mode was downgraded to closed: an
+    // operator who set `open` without the production acknowledgement needs to
+    // see that the environment asked for something it is not running.
+    requestedOpen: denylistOpenRequested(),
     configured: getRedis() !== null,
     degraded,
     degradedUntil: degraded ? new Date(circuit.degradedUntil).toISOString() : null,

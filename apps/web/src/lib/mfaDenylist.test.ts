@@ -165,3 +165,75 @@ describe("isMfaSessionDenied", () => {
     }
   });
 });
+
+describe("denylistMode / denylistOpenRequested", () => {
+  afterEach(() => {
+    // The ack gate reads process.env directly (the same pattern as
+    // MFA_DENYLIST_OPTIONAL), so stubs must never outlive their test — a leaked
+    // NODE_ENV=production would flip every later test's breaker semantics.
+    vi.unstubAllEnvs();
+  });
+
+  it("is closed and reports nothing requested when no mode is set", async () => {
+    const { denylistMode, denylistOpenRequested } = await load();
+
+    expect(denylistMode()).toBe("closed");
+    expect(denylistOpenRequested()).toBe(false);
+  });
+
+  it("honours open outside production without an acknowledgement", async () => {
+    h.degradedMode = "open";
+    vi.stubEnv("NODE_ENV", "development");
+    const { denylistMode, denylistOpenRequested } = await load();
+
+    expect(denylistOpenRequested()).toBe(true);
+    expect(denylistMode()).toBe("open");
+  });
+
+  it("downgrades a production open to closed while the ack is missing", async () => {
+    // One variable meaning both "the operator chose this" and "the environment
+    // happens to carry it" is how a copied .env arms a fail-open breaker on a
+    // deployment nobody decided to open. Without the ack the mode falls back
+    // to closed — sessions are refused while the store is dark, never accepted
+    // without a revocation check.
+    h.degradedMode = "open";
+    vi.stubEnv("NODE_ENV", "production");
+    const { denylistMode, denylistOpenRequested } = await load();
+
+    expect(denylistOpenRequested()).toBe(true);
+    expect(denylistMode()).toBe("closed");
+  });
+
+  it("arms a production open when the acknowledgement is present", async () => {
+    h.degradedMode = "open";
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MFA_DENYLIST_DEGRADED_ACK", "1");
+    const { denylistMode } = await load();
+
+    expect(denylistMode()).toBe("open");
+  });
+
+  it("treats any ack value other than 1 as absent", async () => {
+    // "true" or "yes" must not arm the breaker: the ack has one spelling, so
+    // an operator who typed something else sees the boot error instead.
+    h.degradedMode = "open";
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MFA_DENYLIST_DEGRADED_ACK", "true");
+    const { denylistMode } = await load();
+
+    expect(denylistMode()).toBe("closed");
+  });
+
+  it("exposes requestedOpen even when the ack downgraded the mode", async () => {
+    // /api/health has to be able to say "the environment asked for open and is
+    // not running it" — the mismatch an operator believes is something else.
+    h.degradedMode = "open";
+    vi.stubEnv("NODE_ENV", "production");
+    const { mfaDenylistStatus } = await load();
+
+    expect(mfaDenylistStatus()).toMatchObject({
+      mode: "closed",
+      requestedOpen: true,
+    });
+  });
+});
