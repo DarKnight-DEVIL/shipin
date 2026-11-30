@@ -102,6 +102,14 @@ export async function settleMainPayment({
   /*
    * Total required − wallet applied must be exactly the PayPal amount. A browser
    * that sent the right amount for a different quote cannot slip through here.
+   *
+   * Rounding the difference is safe, not sloppy: both operands were ingested
+   * through `moneySchema`, so each has at most 2 decimals, and the exact
+   * difference of two 2-decimal values has at most 2 decimals too. The float
+   * representation error (~1e-14) is nine orders below the 0.005 rounding
+   * boundary, so `roundMoney` removes only representation noise and can never
+   * round a real discrepancy into a match — a genuine mismatch differs by at
+   * least a whole cent and survives `sameCents` below.
    */
   const calculatedPayPalAmount = roundMoney(totalRequired - walletApplied);
 

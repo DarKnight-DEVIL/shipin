@@ -297,6 +297,14 @@ export function allocateMinor(
  * lets the two live side by side; the tolerance is the legacy float tail that
  * Firestore and JSON add (`84.69999999999999` for `84.70`).
  *
+ * This is a rounder, not a validator: the number path rounds at `exponent`
+ * decimals before `parseMinor` ever runs, so a genuine third decimal is
+ * rounded away here, not rejected. The strict rejection lives one layer down
+ * in `parseMinor`'s spare-digit check — reachable only by its direct callers —
+ * and at ingestion in `moneySchema`'s `hasAtMostTwoDecimals`. Readers must
+ * tolerate what old rows and JSON round-trips wrote; writers must not create
+ * new ambiguity.
+ *
  * A missing value reads as `0`, which callers treat as "no money" and reject —
  * the same contract `toNumber` in `lib/paypal/amounts.ts` had.
  */
