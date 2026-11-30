@@ -220,7 +220,7 @@ function signedRequest(query = ""): NextRequest {
   const timestamp = String(Date.now());
   const signature = crypto
     .createHmac("sha256", SECRET)
-    .update(`${timestamp}|`)
+    .update(`POST|/api/admin/payments/reconcile${query}|${timestamp}|`)
     .digest("hex");
 
   return new NextRequest(
@@ -278,7 +278,7 @@ describe("POST /api/admin/payments/reconcile — auth", () => {
     const timestamp = String(Date.now());
     const signature = crypto
       .createHmac("sha256", "not-the-secret")
-      .update(`${timestamp}|`)
+      .update(`POST|/api/admin/payments/reconcile|${timestamp}|`)
       .digest("hex");
 
     const response = await POST(

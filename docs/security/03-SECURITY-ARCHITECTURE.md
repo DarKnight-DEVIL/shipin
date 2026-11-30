@@ -98,7 +98,9 @@ server-side only. The client bundle contains no secret — enforced by the
 **8. Cron and webhook callers authenticate themselves; the app never trusts
 the network position.**
 Cron jobs present `x-cron-timestamp` + `x-cron-signature`
-(`HMAC-SHA256(CRON_SECRET, "<ts>|<body>")`). PayPal webhooks present a
+(`HMAC-SHA256(CRON_SECRET, "<method>|<path>|<ts>|<body>")` — the method and
+path are bound so a captured signature cannot be replayed against a different
+cron endpoint inside the replay window). PayPal webhooks present a
 verifiable signature. An anonymous endpoint exists only where it must
 (`login-intent`, `password-leak-check`, `csp-report`, `client-errors`) and each
 is rate-limited and bounded.

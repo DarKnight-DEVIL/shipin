@@ -43,7 +43,7 @@ jobs:
         run: |
           TIMESTAMP=$(date +%s%3N)
           PAYLOAD=""
-          SIGNATURE=$(echo -n "${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          SIGNATURE=$(echo -n "POST|/api/admin/compliance/retention/purge|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
           curl --fail-with-body -sS -X POST \
             -H "x-cron-timestamp: $TIMESTAMP" \
             -H "x-cron-signature: $SIGNATURE" \

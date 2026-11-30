@@ -55,7 +55,7 @@ jobs:
           echo "SWEEP_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"
           TIMESTAMP=$(date +%s%3N)
           PAYLOAD=""
-          SIGNATURE=$(echo -n "${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          SIGNATURE=$(echo -n "POST|/api/admin/wallet/invariants|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
           status=0
           curl --fail-with-body -sS -X POST \
             -H "x-cron-timestamp: $TIMESTAMP" \

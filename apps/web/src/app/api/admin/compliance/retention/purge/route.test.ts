@@ -164,7 +164,7 @@ function signedRequest(secret = SECRET) {
   const timestamp = String(Date.now());
   const signature = crypto
     .createHmac("sha256", secret)
-    .update(`${timestamp}|`)
+    .update(`POST|/api/admin/compliance/retention/purge|${timestamp}|`)
     .digest("hex");
 
   return new NextRequest(

@@ -50,7 +50,7 @@ jobs:
         run: |
           TIMESTAMP=$(date +%s%3N)  # milliseconds since epoch
           PAYLOAD=""  # empty body for this endpoint
-          SIGNATURE=$(echo -n "${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "$CRON_SECRET" | sed "s/^.* //")
+          SIGNATURE=$(echo -n "POST|/api/admin/notifications/outbox/drain|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "$CRON_SECRET" | sed "s/^.* //")
           # Only the timestamp and its HMAC are sent: the route rejects any
           # request without a valid signature, so the raw secret never travels.
           #

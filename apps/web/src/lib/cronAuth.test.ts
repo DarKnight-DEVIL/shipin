@@ -1,35 +1,43 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import crypto from "crypto";
 import {
   CRON_CLOCK_SKEW_MS,
   CRON_REPLAY_WINDOW_MS,
+  cronSignedPayload,
+  signCronRequest,
   verifyCronRequest,
 } from "./cronAuth";
 
 const SECRET = "cron-secret-for-tests";
+const PATH = "/api/admin/cron";
 
-function sign(timestamp: string, body: string, secret = SECRET) {
-  return crypto
-    .createHmac("sha256", secret)
-    .update(`${timestamp}|${body}`)
-    .digest("hex");
+function sign(
+  timestamp: string,
+  body: string,
+  secret = SECRET,
+  method = "POST",
+  path = PATH
+) {
+  return signCronRequest(method, path, timestamp, body, secret);
 }
 
 function request(
   timestamp: string | null,
   signature: string | null,
-  body = ""
+  body = "",
+  method = "POST",
+  path = PATH
 ): Request {
   const headers = new Headers();
   if (timestamp !== null) headers.set("x-cron-timestamp", timestamp);
   if (signature !== null) headers.set("x-cron-signature", signature);
 
-  return new Request("https://shipin.test/api/admin/cron", {
-    method: "POST",
+  return new Request(`https://shipin.test${path}`, {
+    method,
     headers,
-    body,
+    // GET/HEAD requests cannot carry a body in the fetch API.
+    ...(method === "GET" || method === "HEAD" ? {} : { body }),
   });
 }
 
@@ -54,6 +62,71 @@ describe("verifyCronRequest", () => {
     await expect(
       verifyCronRequest(request(timestamp, signature, '{"batch":999}'), SECRET)
     ).resolves.toBe(false);
+  });
+
+  it("binds the signature to the request path", async () => {
+    // All current cron endpoints share one secret and are idempotent, so a
+    // cross-endpoint replay would only re-run a job — but the scheme outlives
+    // the current caller set. A signature captured for one path must never
+    // authorise another, even inside the replay window.
+    const timestamp = String(Date.now());
+    const signature = sign(timestamp, "", SECRET, "POST", "/api/admin/payments/reconcile");
+
+    await expect(
+      verifyCronRequest(
+        request(timestamp, signature, "", "POST", "/api/admin/wallet/invariants"),
+        SECRET
+      )
+    ).resolves.toBe(false);
+    await expect(
+      verifyCronRequest(
+        request(timestamp, signature, "", "POST", "/api/admin/payments/reconcile"),
+        SECRET
+      )
+    ).resolves.toBe(true);
+  });
+
+  it("binds the signature to the query string", async () => {
+    // reconcile accepts ?days=N; a signature for one window must not open
+    // another.
+    const timestamp = String(Date.now());
+    const signature = sign(
+      timestamp,
+      "",
+      SECRET,
+      "POST",
+      "/api/admin/payments/reconcile?days=30"
+    );
+
+    await expect(
+      verifyCronRequest(
+        request(
+          timestamp,
+          signature,
+          "",
+          "POST",
+          "/api/admin/payments/reconcile?days=90"
+        ),
+        SECRET
+      )
+    ).resolves.toBe(false);
+  });
+
+  it("binds the signature to the HTTP method", async () => {
+    const timestamp = String(Date.now());
+    const signature = sign(timestamp, "", SECRET, "POST");
+
+    await expect(
+      verifyCronRequest(request(timestamp, signature, "", "GET"), SECRET)
+    ).resolves.toBe(false);
+  });
+
+  it("exposes the payload format as one function, not a comment", async () => {
+    // The workflows and the docs restate this format; a second implementation
+    // here would let them drift. Pin the shape so a change fails loudly.
+    expect(cronSignedPayload("POST", "/api/x", "123", "")).toBe(
+      "POST|/api/x|123|"
+    );
   });
 
   it("leaves the request body readable for the handler", async () => {

@@ -946,7 +946,7 @@ is empty on purpose — the deployment's is a repository secret):
 ```
 POST /api/admin/payments/reconcile?days=30
 x-cron-timestamp: <epoch ms>
-x-cron-signature: HMAC-SHA256(secret, "<timestamp>|")   # body is empty
+x-cron-signature: HMAC-SHA256(secret, "POST|/api/admin/payments/reconcile?days=30|<epoch ms>|")   # body is empty; the signature binds the method and path, so a captured signature only works for this exact request
 ```
 
 An unset secret answers `500 CONFIG_ERROR`, a wrong one `401 UNAUTHORIZED` —

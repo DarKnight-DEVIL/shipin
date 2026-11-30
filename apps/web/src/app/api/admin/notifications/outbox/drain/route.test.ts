@@ -41,7 +41,10 @@ const CRON_SECRET = "cron-secret-value";
 const URL = "http://localhost/api/admin/notifications/outbox/drain";
 
 const sign = (timestamp: string, body = "", secret = CRON_SECRET) =>
-  crypto.createHmac("sha256", secret).update(`${timestamp}|${body}`).digest("hex");
+  crypto
+    .createHmac("sha256", secret)
+    .update(`POST|/api/admin/notifications/outbox/drain|${timestamp}|${body}`)
+    .digest("hex");
 
 const signedRequest = (timestamp = String(Date.now())) =>
   new NextRequest(URL, {

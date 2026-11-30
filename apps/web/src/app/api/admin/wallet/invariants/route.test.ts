@@ -149,7 +149,7 @@ function signedRequest(): NextRequest {
   const timestamp = String(Date.now());
   const signature = crypto
     .createHmac("sha256", SECRET)
-    .update(`${timestamp}|`)
+    .update(`POST|/api/admin/wallet/invariants|${timestamp}|`)
     .digest("hex");
 
   return new NextRequest("http://localhost/api/admin/wallet/invariants", {

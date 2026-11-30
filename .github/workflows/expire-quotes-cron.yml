@@ -47,7 +47,7 @@ jobs:
         run: |
           TIMESTAMP=$(date +%s%3N)  # milliseconds since epoch
           PAYLOAD=""  # empty body for this endpoint
-          SIGNATURE=$(echo -n "${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          SIGNATURE=$(echo -n "POST|/api/admin/requests/quotes/expire|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
           echo "timestamp=$TIMESTAMP" >> $GITHUB_OUTPUT
           echo "signature=$SIGNATURE" >> $GITHUB_OUTPUT
           # Only the timestamp and its HMAC are sent: the route rejects any

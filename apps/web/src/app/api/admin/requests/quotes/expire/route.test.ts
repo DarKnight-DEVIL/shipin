@@ -41,13 +41,14 @@ const SWEEP_LIMIT = 200;
 
 /**
  * The endpoint accepts only signed cron requests: a timestamp header plus an
- * HMAC over `${timestamp}|${body}`. There is no bare `Bearer` path, so every
- * authenticated test signs its request the way the scheduled workflow does.
+ * HMAC over `POST|<path>|${timestamp}|${body}`. There is no bare `Bearer` path,
+ * so every authenticated test signs its request the way the scheduled workflow
+ * does.
  */
 const signCronRequest = (timestamp: string, body = "", secret = CRON_SECRET) =>
   crypto
     .createHmac("sha256", secret)
-    .update(`${timestamp}|${body}`)
+    .update(`POST|/api/admin/requests/quotes/expire|${timestamp}|${body}`)
     .digest("hex");
 
 const signedCronRequest = (
@@ -289,7 +290,7 @@ describe("POST /api/admin/requests/quotes/expire — signed cron request", () =>
   const sign = (timestamp: string, body = "", secret = CRON_SECRET) =>
     crypto
       .createHmac("sha256", secret)
-      .update(`${timestamp}|${body}`)
+      .update(`POST|/api/admin/requests/quotes/expire|${timestamp}|${body}`)
       .digest("hex");
 
   const signedRequest = (headers: Record<string, string>) =>
