@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playbook is the operating baseline for ShipIN; `docs/PLAYBOOK.md` tracks the current 15-layer status, required gates, and open gaps.
+
 ## Tech Stack
 
 - **Framework**: Next.js 16.4.6 (App Router) with React 19.3.1

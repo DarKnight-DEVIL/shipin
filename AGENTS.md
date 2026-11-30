@@ -1,0 +1,33 @@
+# AGENTS.md
+
+ShipIN is a production SaaS: international shopping and forwarding via a Next.js 16 web app, Firebase Auth/Firestore, PayPal, Cloudflare R2, Upstash Redis, and Vercel.
+
+Before making changes, read:
+
+- `CLAUDE.md` — engineering rules and repo-specific conventions.
+- `docs/PLAYBOOK.md` — the 15-layer operating baseline and current gaps.
+- `PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/OPERATIONS.md`, and `SECURITY_AUDIT.md` when the task touches product scope, architecture, data changes, or security.
+
+## Rules
+
+- Plan before code. For non-trivial work, propose the approach, affected files, risks, and verification before editing.
+- Keep diffs small and reviewable. One concern per commit; one feature per branch.
+- Do not add dependencies without explicit approval.
+- Server code is the source of truth. Validate inputs, enforce authorization, and scope data access in API routes, services, Firestore rules, or R2 access checks — never only in the UI.
+- Every new API route needs: route classification, validation, authorization, error handling, tests, and docs when the contract changes.
+- Every data-model change needs: migration or documented additive step, Firestore rules update where applicable, index/list-cap checks, and a regression test.
+- Money changes are higher-risk. Preserve minor-unit invariants, transactional wallet behavior, idempotent payment paths, and money-glob checks.
+- Do not edit a test merely to make it pass. If a test exposes a bug, fix the code and add a regression test.
+- Show skipped, stubbed, mocked, or hard-coded behavior explicitly.
+- Record durable decisions in the relevant doc under `docs/` or in `CLAUDE.md`.
+
+## Verification
+
+Before declaring a task complete:
+
+1. Run `npm run typecheck`.
+2. Run `npm run lint`.
+3. Run `npm test`, or the targeted test file first when the change is local.
+4. Run `npm run build` when the change affects routes, environment, bundling, prerendering, or deployment.
+5. Run the matching `check:*` script when the touched surface has one.
+6. List files changed, commands run, assumptions made, and anything that still needs owner confirmation.
