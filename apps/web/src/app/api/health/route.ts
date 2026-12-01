@@ -335,6 +335,17 @@ export async function GET() {
         // Source maps are only active when SENTRY_AUTH_TOKEN is present at build
         // time; a DSN without one leaves traces minified but still ingestible.
         sourceMapsEnabled: Boolean(process.env.SENTRY_AUTH_TOKEN),
+        // Boot diagnostics: `booted` distinguishes "the init module never ran"
+        // from "ran with a wrong DSN", and `dsnFingerprint` lets the operator
+        // compare the deployed DSN against the known-good value without this
+        // endpoint ever exposing the DSN itself.
+        booted:
+          (globalThis as { __SHIPIN_SENTRY_BOOT__?: { initialized: boolean } })
+            .__SHIPIN_SENTRY_BOOT__?.initialized ?? false,
+        dsnFingerprint:
+          (globalThis as {
+            __SHIPIN_SENTRY_BOOT__?: { dsnFingerprint: string };
+          }).__SHIPIN_SENTRY_BOOT__?.dsnFingerprint ?? "",
       },
       ...(missingSharedStore
         ? {

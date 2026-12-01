@@ -13,10 +13,29 @@
  */
 
 import * as Sentry from "@sentry/nextjs";
+import { createHash } from "node:crypto";
 
 import { currentRequestId } from "@/lib/requestContext";
 
 const dsn = process.env.SENTRY_DSN;
+
+/*
+ * Boot diagnostics for /api/health. `configured` alone cannot distinguish
+ * "init ran" from "a variable exists" — a mistyped DSN pasted into a hosting
+ * dashboard would pass that check while every event silently fails to send.
+ * The fingerprint (first 8 hex of a SHA-256) is comparable against the
+ * known-good value without exposing the DSN itself.
+ */
+declare global {
+  // eslint-disable-next-line no-var
+  var __SHIPIN_SENTRY_BOOT__: { initialized: boolean; dsnFingerprint: string } | undefined;
+}
+
+const dsnFingerprint = dsn
+  ? createHash("sha256").update(dsn).digest("hex").slice(0, 8)
+  : "";
+
+globalThis.__SHIPIN_SENTRY_BOOT__ = { initialized: false, dsnFingerprint };
 
 if (!dsn) {
   // Left explicitly silent: instrumentation.test.ts asserts this branch so the
@@ -115,3 +134,8 @@ if (!dsn) {
     },
   });
 }
+
+// Set only when this module fully evaluated: if /api/health reports the boot
+// object as undefined, the config never ran (import failed, or instrumentation
+// did not load) — a different failure than a wrong DSN.
+globalThis.__SHIPIN_SENTRY_BOOT__!.initialized = true;
