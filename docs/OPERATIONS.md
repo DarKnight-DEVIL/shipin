@@ -597,6 +597,35 @@ Two guards, and they behave differently on purpose:
 - **Development/test:** without Redis the in-memory limiter is used, so local
   work needs no Upstash account.
 
+### 5a. The login risk gate is live and verified (2026-12-28)
+
+Phase 1 (the delay gate, `a7754a6d`) and Phase 2 (the reCAPTCHA Enterprise
+assessment waiver, `3dec84b6`) are deployed and verified against production —
+not in staging, on the real host.
+
+**Probe evidence (curl, 2026-12-28).** Six rapid `POST /api/auth/login-intent`
+calls with one harmless test address produced the designed pattern: 200s while
+under the free-attempt allowance, then `429 LOGIN_DELAYED` with `retryAfter`
+first growing (2s → 6s) as velocity accumulated and then decaying (6 → 3 → 1)
+as the 15-minute window aged. A 429 does not record an attempt, so spacing the
+probes out genuinely lets the wait expire — the gate decays, it does not
+accumulate toward a lockout. The same 429 bodies carried
+`captchaRequired: true`, proving the deployment has
+`RECAPTCHA_ENTERPRISE_API_KEY` plus the project id and site key, and the
+assessment path is armed.
+
+**Human evidence (real phone, same day).** Five wrong passwords on a real
+account fired the delay message; the client auto-waited, minted the invisible
+`login_intent` token, and the assessment passed — the operator then signed in
+with the correct password without waiting out the window. This is the designed
+outcome: the delay is a speed bump for bots, never a lockout for people. A bot
+would score low on the assessment, get no waiver, and face the growing delay.
+The password itself remains the identity proof and MFA still applies on top.
+
+**If you must disable the waiver.** Unset `RECAPTCHA_ENTERPRISE_API_KEY` in
+Vercel and redeploy: the 429 stops advertising `captchaRequired` and the pure
+delay gate remains. Never disable it by breaking the assessment call — the
+failure direction is no-waiver, so a broken call just means everyone waits.
 ---
 
 ## 6. On-call quick reference
