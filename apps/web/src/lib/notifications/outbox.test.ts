@@ -92,7 +92,10 @@ import {
   drainNotificationOutbox,
   enqueueNotification,
   NOTIFICATION_OUTBOX_COLLECTION,
+  OUTBOX_DRAIN_BUDGET_MS,
+  OUTBOX_DRAIN_CEILING_MS,
   OUTBOX_DRAIN_LIMIT,
+  OUTBOX_SEND_ALLOWANCE_MS,
   paymentReceivedOutboxId,
 } from "./outbox";
 
@@ -368,10 +371,10 @@ describe("drainNotificationOutbox", () => {
 
     let elapsed = 0;
     const clock = () => elapsed;
-    // Each send takes 25s, so the 45s budget covers two before the check stops
-    // the third from starting at all.
+    // Each send takes 5s, so the 10s send budget covers two before the check
+    // stops the third from starting at all.
     mocks.sendNotification.mockImplementation(async () => {
-      elapsed += 25_000;
+      elapsed += 5_000;
     });
 
     await expect(drainNotificationOutbox({ now: NOW, clock })).resolves.toEqual(
@@ -386,6 +389,15 @@ describe("drainNotificationOutbox", () => {
     expect(mocks.sendNotification).toHaveBeenCalledTimes(2);
     // The untouched entry is still due, so the next run continues the queue.
     expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/c`)).toBe(true);
+  });
+
+  it("leaves a full send's worth of room inside the route ceiling", () => {
+    // The route's maxDuration is 60s; a send that starts at the last permitted
+    // moment must still fit, or the run is killed mid-send.
+    expect(OUTBOX_DRAIN_BUDGET_MS + OUTBOX_SEND_ALLOWANCE_MS).toBe(
+      OUTBOX_DRAIN_CEILING_MS
+    );
+    expect(OUTBOX_DRAIN_CEILING_MS).toBe(60_000);
   });
 
   it("honours a caller-supplied limit", async () => {

@@ -83,10 +83,11 @@ const drainOutbox = withErrorHandler(async (request: NextRequest) => {
 // Only a clean drain counts as fresh; a 503 backlog is exactly the state the
 // freshness signal exists to show.
 /**
- * Hard ceiling for one drain run. The drain budgets itself below it and stops
- * starting sends when the budget is spent, so the counts and the heartbeat are
- * written before the platform ends the request. Entries it did not reach stay
- * due, and the next hourly run continues the queue.
+ * Hard ceiling for one drain run, mirrored by `OUTBOX_DRAIN_CEILING_MS`. The
+ * drain's send budget is this ceiling minus one full send, so the last send it
+ * starts still settles here, and the counts and heartbeat are written before
+ * the platform ends the request. Entries it did not reach stay due, and the
+ * next hourly run continues the queue.
  */
 export const maxDuration = 60;
 

@@ -2,6 +2,12 @@ import "server-only";
 
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 
+import {
+  RESEND_TIMEOUT_MS,
+  SMTP_CONNECTION_TIMEOUT_MS,
+  SMTP_GREETING_TIMEOUT_MS,
+  SMTP_SOCKET_TIMEOUT_MS,
+} from "@/config/constants";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { childLogger } from "@/lib/logger";
 import {
@@ -42,15 +48,31 @@ export const NOTIFICATION_OUTBOX_COLLECTION = "notificationOutbox";
  */
 export const OUTBOX_DRAIN_LIMIT = 50;
 
+/** Ceiling of one drain run; mirrors `maxDuration` in the drain route. */
+export const OUTBOX_DRAIN_CEILING_MS = 60_000;
+
 /**
- * Wall-clock budget for one drain run.
- *
- * The route's ceiling is 60s. Stopping at 45s leaves room for the delivery in
- * flight and the response, so a run that cannot finish the batch ends cleanly
- * with entries still due instead of being killed mid-send, which would skip the
- * heartbeat and the counts that say whether the queue is keeping up.
+ * How long one delivery can occupy the run before every provider timeout has
+ * fired: Resend's own deadline, then the SMTP fallback's connect, greeting and
+ * idle stalls.
  */
-export const OUTBOX_DRAIN_BUDGET_MS = 45_000;
+export const OUTBOX_SEND_ALLOWANCE_MS =
+  RESEND_TIMEOUT_MS +
+  SMTP_CONNECTION_TIMEOUT_MS +
+  SMTP_GREETING_TIMEOUT_MS +
+  SMTP_SOCKET_TIMEOUT_MS;
+
+/**
+ * Budget for *starting* sends in one drain run.
+ *
+ * It is the ceiling minus one full send, so a send that begins at the last
+ * moment still settles before the platform ends the request. A larger budget
+ * would let a slow fallback run the function past `maxDuration`, which loses
+ * the counts and the heartbeat and can re-send an entry whose delete never ran.
+ * Raising `maxDuration` raises this automatically.
+ */
+export const OUTBOX_DRAIN_BUDGET_MS =
+  OUTBOX_DRAIN_CEILING_MS - OUTBOX_SEND_ALLOWANCE_MS;
 
 /** First retry after a failed send; doubles per attempt. */
 const RETRY_BASE_MS = 60 * 1000;
@@ -207,12 +229,10 @@ export async function deliverNotificationOutboxEntry(
 export async function drainNotificationOutbox({
   limit = OUTBOX_DRAIN_LIMIT,
   now = Date.now(),
-  budgetMs = OUTBOX_DRAIN_BUDGET_MS,
   clock = Date.now,
 }: {
   limit?: number;
   now?: number;
-  budgetMs?: number;
   clock?: () => number;
 } = {}): Promise<OutboxDrainResult> {
   const snapshot = await adminDb
@@ -226,10 +246,11 @@ export async function drainNotificationOutbox({
   /*
    * The budget is checked before each send, never during one: a started send is
    * always awaited to its outcome, so its entry is deleted or backed off rather
-   * than left in an unknown state. Entries not reached keep their due time and
-   * are picked up by the next run.
+   * than left in an unknown state. Because the budget already excludes one
+   * full send, the last one can still finish inside the ceiling. Entries not
+   * reached keep their due time and are picked up by the next run.
    */
-  const deadline = clock() + budgetMs;
+  const deadline = clock() + OUTBOX_DRAIN_BUDGET_MS;
   let sent = 0;
   let failed = 0;
   let processed = 0;
