@@ -67,6 +67,22 @@ beforeEach(() => {
 });
 
 describe("sendMail", () => {
+  it("bounds the Resend request so a hung provider cannot outlive its caller", async () => {
+    mocks.env.RESEND_API_KEY = "re_123";
+    mocks.env.SMTP_EMAIL = "team@shipin.app";
+    mocks.send.mockResolvedValue({ data: { id: "resend-id" }, error: null });
+
+    const { sendMail } = await loadMailer();
+
+    await sendMail(message);
+
+    // A request-level signal, not a race: the HTTP call itself is aborted, so a
+    // slow send cannot succeed after the caller has given up on it.
+    expect(mocks.send.mock.calls[0][1]).toMatchObject({
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("sends through Resend when a key is configured", async () => {
     mocks.env.RESEND_API_KEY = "re_123";
     mocks.env.SMTP_EMAIL = "team@shipin.app";
@@ -78,11 +94,14 @@ describe("sendMail", () => {
       id: "resend-id",
       provider: "resend",
     });
+    // Request options are pinned by the deadline test above; this one is about
+    // the payload.
     expect(mocks.send).toHaveBeenCalledWith(
       expect.objectContaining({
         from: '"ShipIN" <team@shipin.app>',
         to: "customer@example.com",
-      })
+      }),
+      expect.anything()
     );
     expect(mocks.createTransport).not.toHaveBeenCalled();
   });
@@ -96,7 +115,8 @@ describe("sendMail", () => {
     await sendMail({ ...message, from: "Support <support@shipin.app>" });
 
     expect(mocks.send).toHaveBeenCalledWith(
-      expect.objectContaining({ from: "Support <support@shipin.app>" })
+      expect.objectContaining({ from: "Support <support@shipin.app>" }),
+      expect.anything()
     );
   });
 

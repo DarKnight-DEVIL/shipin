@@ -22,6 +22,15 @@ export const SMTP_GREETING_TIMEOUT_MS = 10_000;
 /** Timeout for SMTP socket idle (ms). */
 export const SMTP_SOCKET_TIMEOUT_MS = 15_000;
 
+/**
+ * Timeout for a Resend API send (ms).
+ *
+ * Deliberately well under the PayPal webhook's two-minute claim lease: the
+ * webhook awaits this send while it holds the claim, so an unbounded provider
+ * call is how a retry ends up running concurrently with a live attempt.
+ */
+export const RESEND_TIMEOUT_MS = 10_000;
+
 // ---------------------------------------------------------------------------
 // PayPal
 // ---------------------------------------------------------------------------

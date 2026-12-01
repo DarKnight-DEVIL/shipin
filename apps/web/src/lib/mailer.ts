@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { readEnv } from "@/config/env";
 
 import {
+  RESEND_TIMEOUT_MS,
   SMTP_CONNECTION_TIMEOUT_MS,
   SMTP_GREETING_TIMEOUT_MS,
   SMTP_SOCKET_TIMEOUT_MS,
@@ -115,14 +116,22 @@ export async function sendMail({
   // Try Resend first (only if configured)
   if (resend) {
     try {
-      const { data, error } = await resend.emails.send({
-        from: fromAddress,
-        to,
-        subject,
-        html,
-        text,
-        ...(headers ? { headers } : {}),
-      });
+      const { data, error } = await resend.emails.send(
+        {
+          from: fromAddress,
+          to,
+          subject,
+          html,
+          text,
+          ...(headers ? { headers } : {}),
+        },
+        /*
+         * The PayPal webhook awaits this send inside a two-minute claim lease.
+         * Aborting the request, not just the await, also means a send cannot
+         * land after we have given up and fallen back to SMTP.
+         */
+        { signal: AbortSignal.timeout(RESEND_TIMEOUT_MS) }
+      );
 
       if (error) {
         throw new Error(`Resend error: ${error.message ?? "unknown"}`);
