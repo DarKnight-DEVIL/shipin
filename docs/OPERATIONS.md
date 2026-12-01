@@ -1023,3 +1023,71 @@ x-cron-signature: HMAC-SHA256(secret, "POST|/api/admin/payments/reconcile?days=3
 
 An unset secret answers `500 CONFIG_ERROR`, a wrong one `401 UNAUTHORIZED` —
 both fail closed.
+
+---
+
+## 12. Error tracking with Sentry (2026-12-28)
+
+Sentry captures errors from the server, browser and edge runtimes into the
+`shipin-web` project (org `shipin`). It joins the Discord alerting pipeline —
+it does not replace it: Discord pages on explicitly captured server errors,
+Sentry holds the full picture (grouping, releases, trends, browser errors).
+
+**What is wired.**
+
+- Init is gated per runtime: server via `instrumentation.register`
+  (`NEXT_RUNTIME === "nodejs"`), edge the same way, browser via the
+  `NEXT_PUBLIC_SENTRY_DSN` inlined build. A missing DSN is a silent no-op,
+  never a crash.
+- `instrumentation.ts` exports `onRequestError` — without it Next.js never
+  forwards unhandled route errors, and the tracker only sees boot-time and
+  explicitly captured errors. If thrown route errors stop appearing, check
+  that export first.
+- PII redaction runs in every `beforeSend`: emails and bearer tokens are
+  stripped from messages and exception values, `Authorization`/`Cookie`
+  headers are dropped, and secret-shaped breadcrumb and cookie keys are
+  filtered server-side.
+- Server events carry a `requestId` tag from the open request scope, so a
+  Sentry issue and its structured log line are joinable. Raw unhandled throws
+  at the framework boundary read `none` — the scope is not open there.
+
+**What notifies.**
+
+- The default Sentry alert rule notifies on **new high-priority issues**.
+  Priority is earned: uncaught exceptions rank High and notify; synthetic
+  `captureMessage` probes rank Low and do not. If real errors seem to stop
+  notifying, check the issue's priority before suspecting the rule.
+- Notifications go to the project members' email (currently
+  `contact.shipin@gmail.com`).
+
+**First response to a Sentry issue.**
+
+1. Read the title, culprit and `environment` tag — production vs preview
+   changes urgency.
+2. Copy the `requestId` tag (when present) and grep the platform logs for it;
+   the structured log line has the same id and more context.
+3. Check the `release` tag against the deploy history: it is the commit SHA,
+   so the introducing deploy is one `git log` away.
+4. Exception events carry `handled = no` for crashes and `handled = yes` for
+   caught-and-reported ones.
+
+**Boot diagnostics in `/api/health`.**
+
+The `sentry` block reports more than presence:
+
+- `booted: false` means the init module never ran in that runtime — an import
+  or instrumentation problem, not a configuration one.
+- `dsnFingerprint` is the first 8 hex of a SHA-256 of the DSN. Compare it
+  against the known-good value (`d5533633` while the current DSN is in use;
+  recompute after any rotation) to catch a mistyped paste in a hosting
+  dashboard, which otherwise passes every presence check while every event
+  silently fails to send.
+
+**Source maps.** Production frames stay minified until `SENTRY_AUTH_TOKEN`
+(+ `SENTRY_ORG`, `SENTRY_PROJECT`) is set in the build environment; the build
+then uploads maps automatically and `sourceMapsEnabled` flips to true. The
+upload is skipped, never fatal, when the token is absent.
+
+**Deliberately not done** (playbook Layer 14 gaps): SLO dashboards, alert
+thresholds beyond the defaults, and a customer-facing status page — revisit
+if uptime becomes a promise.

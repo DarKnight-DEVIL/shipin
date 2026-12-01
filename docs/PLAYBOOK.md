@@ -49,8 +49,8 @@ When finishing work, report:
 | 10. Security | Addressed | `SECURITY_AUDIT.md`, App Check, CSP/HSTS, secret scanning, dependency gate, Firestore rules | Document the accepted residual risks: `unsafe-inline`, no WAF, and no uploaded source maps. |
 | 11. Rate limiting | Addressed | Upstash-backed limiter required in production, per-purpose budgets, 429 + `Retry-After` | Add plan-based limits only if ShipIN moves to multi-tier customer quotas. |
 | 12. Caching & CDN | Addressed | Vercel CDN, immutable static assets, `no-store` for personalised data, bounded tracking caches | Do not add shared tenant-data caching without org-scoped keys and invalidation tests. |
-| 13. Error tracking & logs | Partial | Structured JSON logger, `/api/health`, Discord alerts, request IDs | No external error tracker is currently shipped; decide whether that remains acceptable. |
-| 14. Monitoring & alerts | Partial | Health probes, cron heartbeats, Lighthouse budget, load docs, operations runbook | Add SLOs, alert thresholds, and a customer-facing status path if uptime becomes a promise. |
+| 13. Error tracking & logs | Addressed | Structured JSON logger, `/api/health`, Discord alerts, request IDs, Sentry across server/browser/edge with PII redaction and request-id correlation | Keep the DSN fingerprint check in mind when rotating; source maps await an auth token. |
+| 14. Monitoring & alerts | Partial | Health probes, cron heartbeats, Lighthouse budget, load docs, operations runbook, Sentry default alerting (high-priority new issues) | Add SLOs, alert thresholds, and a customer-facing status path if uptime becomes a promise. |
 | 15. Scaling | Addressed for current stage | Load tests, k6/Node runners, performance budgets, Firestore caps, bounded queries | Re-run load tests at 10x before major traffic campaigns or pricing changes. |
 
 ## Pre-launch checklist
