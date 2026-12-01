@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 
 import { childLogger } from "../../../../lib/logger";
 
+/** One logger for the gate's own decisions, created once at module load. */
+const riskLogger = childLogger({ service: "login-risk" });
+
 import { withErrorHandler } from "@/utils/errors";
 
 import {
@@ -18,12 +21,18 @@ import {
   recordLoginFailure,
   verifyDeviceCookie,
 } from "@/lib/loginRisk";
+import {
+  assessLoginCaptcha,
+  isLoginCaptchaConfigured,
+} from "@/lib/loginRiskCaptcha";
 
 interface LoginIntentBody {
   /** Optional: the account being attempted, hashed before it reaches the store. */
   email?: string;
   /** The client reporting that Firebase rejected the credentials it just sent. */
   outcome?: "failure";
+  /** A reCAPTCHA Enterprise token minted after a LOGIN_DELAYED 429. */
+  captchaToken?: string;
 }
 
 /** A missing or malformed body is normal: the Google flow sends none. */
@@ -41,6 +50,13 @@ async function readBody(request: Request): Promise<LoginIntentBody> {
           ? record.email.trim().slice(0, 254)
           : undefined,
       outcome: record.outcome === "failure" ? "failure" : undefined,
+      // Bounded: a real Enterprise token is a few hundred characters.
+      captchaToken:
+        typeof record.captchaToken === "string" &&
+        record.captchaToken.length > 0 &&
+        record.captchaToken.length <= 4096
+          ? record.captchaToken
+          : undefined,
     };
   } catch {
     return {};
@@ -146,6 +162,43 @@ export const POST = withErrorHandler(async (request: Request) => {
 
   const decision = await evaluateLoginRisk({ email: body.email, deviceId });
 
+  /*
+   * Phase 2: a delayed client may present a reCAPTCHA Enterprise assessment
+   * instead of waiting out the window. The token is verified server-side and
+   * bound to the `login_intent` action; a passing assessment waives the
+   * remaining delay once and the attempt is recorded like any other. A failed
+   * or missing token leaves the wait in place — and an unconfigured deployment
+   * never offers the waiver at all, keeping the pure Phase 1 behaviour.
+   */
+  if (!decision.allowed && body.captchaToken && isLoginCaptchaConfigured()) {
+    const verdict = await assessLoginCaptcha(body.captchaToken);
+
+    if (verdict.passed) {
+      riskLogger.info("Login delay waived by a passing assessment.", {
+        score: verdict.score,
+      });
+
+      await recordLoginAttempt({ email: body.email, deviceId });
+
+      const response = NextResponse.json(
+        {
+          allowed: true,
+          reset: Math.floor(result.reset / 1000),
+        },
+        { status: 200 }
+      );
+      addRateLimitHeaders(response.headers, result);
+      attachDeviceCookie(response, newDeviceId);
+
+      return response;
+    }
+
+    riskLogger.warn("Login captcha assessment did not pass.", {
+      reason: verdict.reason,
+      score: verdict.score,
+    });
+  }
+
   if (!decision.allowed) {
     const retryAfterSeconds = Math.max(
       1,
@@ -158,6 +211,10 @@ export const POST = withErrorHandler(async (request: Request) => {
         error: "Too many sign-in attempts. Please wait a moment and try again.",
         code: "LOGIN_DELAYED",
         retryAfter: retryAfterSeconds,
+        // Only offered when the deployment carries the assessment key: the
+        // client must not fetch the Enterprise script for a waiver that no
+        // server will honour.
+        captchaRequired: isLoginCaptchaConfigured(),
       },
       { status: 429 }
     );

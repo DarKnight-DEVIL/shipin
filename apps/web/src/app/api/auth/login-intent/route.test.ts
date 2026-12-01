@@ -27,6 +27,16 @@ vi.mock("@/lib/loginRisk", () => ({
   verifyDeviceCookie: vi.fn(() => null),
 }));
 
+vi.mock("@/lib/loginRiskCaptcha", () => ({
+  isLoginCaptchaConfigured: vi.fn(() => false),
+  assessLoginCaptcha: vi.fn(),
+}));
+
+import { isLoginCaptchaConfigured, assessLoginCaptcha } from "@/lib/loginRiskCaptcha";
+
+const mockIsCaptchaConfigured = vi.mocked(isLoginCaptchaConfigured);
+const mockAssessLoginCaptcha = vi.mocked(assessLoginCaptcha);
+
 vi.mock("@/utils/errors", () => ({
   withErrorHandler: (handler: unknown) => handler,
 }));
@@ -38,10 +48,13 @@ import {
 } from "@/lib/rateLimiter";
 import {
   evaluateLoginRisk,
+  recordLoginAttempt,
   recordLoginFailure,
   verifyDeviceCookie,
 } from "@/lib/loginRisk";
 import { POST } from "./route";
+
+const mockRecordLoginAttempt = vi.mocked(recordLoginAttempt);
 
 const mockLoginRateLimiter = vi.mocked(loginRateLimiter);
 const mockIsRateLimited = vi.mocked(isRateLimited);
@@ -209,5 +222,93 @@ describe("POST /api/auth/login-intent", () => {
     expect(body.recorded).toBe(true);
     expect(mockRecordLoginFailure).toHaveBeenCalled();
     expect(mockEvaluateLoginRisk).not.toHaveBeenCalled();
+  });
+
+  // ---- Phase 2: the captcha waiver on the LOGIN_DELAYED path ----
+
+  const delayedRequest = (body: unknown) => ({
+    headers: { get: (_k: string) => null },
+    json: async () => body,
+  } as unknown as Request);
+
+  const delayState = () => {
+    mockLoginRateLimiter.record.mockResolvedValue({
+      ok: true, limit: 5, remaining: 4, reset: Date.now() + 60000,
+    });
+    mockIsRateLimited.mockReturnValue(false);
+    mockEvaluateLoginRisk.mockResolvedValue({
+      allowed: false, retryAfterMs: 8_000, degraded: false,
+    });
+  };
+
+  it("offers the captcha waiver only when the deployment is configured", async () => {
+    delayState();
+    mockIsCaptchaConfigured.mockReturnValue(false);
+
+    const response = await POST(delayedRequest({ email: "u@x.com" }));
+
+    expect(response.status).toBe(429);
+    const body = await response.json();
+    expect(body.code).toBe("LOGIN_DELAYED");
+    // Unconfigured deployment: pure Phase 1, no waiver offered.
+    expect(body.captchaRequired).toBe(false);
+  });
+
+  it("offers the captcha waiver when configured", async () => {
+    delayState();
+    mockIsCaptchaConfigured.mockReturnValue(true);
+
+    const response = await POST(delayedRequest({ email: "u@x.com" }));
+
+    expect(response.status).toBe(429);
+    const body = await response.json();
+    expect(body.captchaRequired).toBe(true);
+    expect(mockAssessLoginCaptcha).not.toHaveBeenCalled();
+  });
+
+  it("waives the delay when the assessment passes", async () => {
+    delayState();
+    mockIsCaptchaConfigured.mockReturnValue(true);
+    mockAssessLoginCaptcha.mockResolvedValue({ passed: true, score: 0.92 });
+
+    const response = await POST(
+      delayedRequest({ email: "u@x.com", captchaToken: "tok-1" })
+    );
+
+   expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.allowed).toBe(true);
+    expect(mockAssessLoginCaptcha).toHaveBeenCalledWith("tok-1");
+    // The attempt still counts toward velocity.
+    expect(mockRecordLoginAttempt).toHaveBeenCalled();
+  });
+
+  it("keeps the delay when the assessment fails", async () => {
+    delayState();
+    mockIsCaptchaConfigured.mockReturnValue(true);
+    mockAssessLoginCaptcha.mockResolvedValue({
+      passed: false, score: 0.1, reason: "low-score",
+    });
+
+    const response = await POST(
+      delayedRequest({ email: "u@x.com", captchaToken: "tok-2" })
+    );
+
+    expect(response.status).toBe(429);
+    const body = await response.json();
+    expect(body.code).toBe("LOGIN_DELAYED");
+    expect(body.captchaRequired).toBe(true);
+  });
+
+  it("never assesses when unconfigured, even with a token present", async () => {
+    delayState();
+    mockIsCaptchaConfigured.mockReturnValue(false);
+
+    const response = await POST(
+      delayedRequest({ email: "u@x.com", captchaToken: "tok-3" })
+    );
+
+    expect(response.status).toBe(429);
+    expect(mockAssessLoginCaptcha).not.toHaveBeenCalled();
   });
 });

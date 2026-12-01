@@ -27,6 +27,7 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { auth, getAppCheckToken } from "@/lib/firebase";
+import { executeLoginCaptcha } from "@/lib/recaptchaEnterprise";
 import { startPageSession } from "@/lib/pageSessionClient";
 import { verificationEmailOptions } from "@/lib/emailVerification";
 import {
@@ -494,10 +495,53 @@ export default function LoginClient() {
         const retryAfter = Number(
           gateResponse.headers.get("Retry-After") ?? 60
         );
-        fail(
-          `Too many sign-in attempts. Try again in ${Math.max(1, Math.ceil(retryAfter))}s.`
-        );
-        return;
+        const gateBody = await (typeof gateResponse.json === "function"
+          ? gateResponse.json().catch(() => ({}))
+          : Promise.resolve({})) as { captchaRequired?: boolean };
+
+        /*
+         * Phase 2: when the deployment runs the assessment key, a delayed
+         * attempt waits out the Retry-After window and then presents an
+         * invisible reCAPTCHA Enterprise token. A passing assessment waives
+         * the remaining delay; a failed one comes back here as another 429 and
+         * the plain message stands. The Enterprise script is fetched only at
+         * this moment, never on page load.
+         */
+        if (gateBody.captchaRequired === true) {
+          const waitSeconds = Math.max(1, Math.ceil(retryAfter));
+          await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+
+          const captchaToken = await executeLoginCaptcha();
+
+          if (captchaToken) {
+            const retryResponse = await fetch("/api/auth/login-intent", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: email.trim(), captchaToken }),
+            });
+
+            if (retryResponse.ok) {
+              // The gate let the attempt through; fall through to sign-in.
+            } else {
+              fail(
+                `Too many sign-in attempts. Try again in ${Math.max(1, Math.ceil(retryAfter))}s.`
+              );
+              return;
+            }
+          } else {
+            // No token could be minted (blocked script, missing key): the
+            // server keeps the plain delay, so stop here with the message.
+            fail(
+              `Too many sign-in attempts. Try again in ${Math.max(1, Math.ceil(retryAfter))}s.`
+            );
+            return;
+          }
+        } else {
+          fail(
+            `Too many sign-in attempts. Try again in ${Math.max(1, Math.ceil(retryAfter))}s.`
+          );
+          return;
+        }
       }
       if (!gateResponse.ok) {
         // Only a real 429 blocks the attempt. Anything else means the gate
