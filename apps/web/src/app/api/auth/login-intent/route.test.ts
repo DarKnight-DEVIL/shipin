@@ -13,6 +13,20 @@ vi.mock("@/lib/rateLimiter", () => ({
   addRateLimitHeaders: vi.fn(),
 }));
 
+vi.mock("@/lib/loginRisk", () => ({
+  LOGIN_DEVICE_COOKIE: "shipin_login_device",
+  createDeviceCookie: vi.fn(() => "shipin_login_device=fake; Path=/"),
+  evaluateLoginRisk: vi.fn(async () => ({
+    allowed: true,
+    retryAfterMs: 0,
+    degraded: false,
+  })),
+  issueDeviceId: vi.fn(() => "issued-device"),
+  recordLoginAttempt: vi.fn(async () => {}),
+  recordLoginFailure: vi.fn(async () => {}),
+  verifyDeviceCookie: vi.fn(() => null),
+}));
+
 vi.mock("@/utils/errors", () => ({
   withErrorHandler: (handler: unknown) => handler,
 }));
@@ -22,11 +36,20 @@ import {
   isRateLimited,
   addRateLimitHeaders,
 } from "@/lib/rateLimiter";
+import {
+  evaluateLoginRisk,
+  recordLoginFailure,
+  verifyDeviceCookie,
+} from "@/lib/loginRisk";
 import { POST } from "./route";
 
 const mockLoginRateLimiter = vi.mocked(loginRateLimiter);
 const mockIsRateLimited = vi.mocked(isRateLimited);
 const mockAddRateLimitHeaders = vi.mocked(addRateLimitHeaders);
+const mockEvaluateLoginRisk = vi.mocked(evaluateLoginRisk);
+
+const mockRecordLoginFailure = vi.mocked(recordLoginFailure);
+const mockVerifyDeviceCookie = vi.mocked(verifyDeviceCookie);
 
 function createMockRequest(headers: Record<string, string> = {}): Request {
   return {
@@ -54,6 +77,12 @@ describe("POST /api/auth/login-intent", () => {
         );
       }
     );
+    mockEvaluateLoginRisk.mockResolvedValue({
+      allowed: true,
+      retryAfterMs: 0,
+      degraded: false,
+    });
+    mockVerifyDeviceCookie.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -135,5 +164,50 @@ describe("POST /api/auth/login-intent", () => {
       allowed: true,
       degraded: true,
     });
+  });
+
+  it("returns 429 with Retry-After when the risk gate delays the attempt", async () => {
+    mockLoginRateLimiter.record.mockResolvedValue({
+      ok: true,
+      limit: 5,
+      remaining: 4,
+      reset: Date.now() + 60000,
+    });
+    mockIsRateLimited.mockReturnValue(false);
+    mockEvaluateLoginRisk.mockResolvedValue({
+      allowed: false,
+      retryAfterMs: 3_000,
+      degraded: false,
+    });
+
+    const request = createMockRequest({ "x-vercel-forwarded-for": "1.2.3.4" });
+    const response = await POST(request);
+
+    expect(response.status).toBe(429);
+    const body = await response.json();
+    expect(body.code).toBe("LOGIN_DELAYED");
+    expect(response.headers.get("Retry-After")).toBe("3");
+  });
+
+  it("records a reported failure without gating", async () => {
+    mockLoginRateLimiter.record.mockResolvedValue({
+      ok: true,
+      limit: 5,
+      remaining: 4,
+      reset: Date.now() + 60000,
+    });
+    mockIsRateLimited.mockReturnValue(false);
+
+    const request = {
+      headers: { get: (_k: string) => null },
+      json: async () => ({ email: "user@example.com", outcome: "failure" }),
+    } as unknown as Request;
+    const response = await POST(request);
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.recorded).toBe(true);
+    expect(mockRecordLoginFailure).toHaveBeenCalled();
+    expect(mockEvaluateLoginRisk).not.toHaveBeenCalled();
   });
 });

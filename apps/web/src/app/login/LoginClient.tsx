@@ -485,6 +485,10 @@ export default function LoginClient() {
     try {
       const gateResponse = await fetch("/api/auth/login-intent", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The account is only a bucketing key server-side (hashed); sending it
+        // lets the gate meter attempts per account as well as per device.
+        body: JSON.stringify({ email: email.trim() }),
       });
       if (gateResponse.status === 429) {
         const retryAfter = Number(
@@ -595,6 +599,19 @@ export default function LoginClient() {
         err.code === "auth/wrong-password" ||
         err.code === "auth/invalid-credential"
       ) {
+        // Report to the login-intent gate so it can throttle future attempts.
+        try {
+          await fetch("/api/auth/login-intent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email.trim(), outcome: "failure" }),
+          });
+        } catch (fetchError) {
+          console.warn(
+            "login-intent post-failure report failed",
+            fetchError instanceof Error ? fetchError.message : String(fetchError)
+          );
+        }
         fail("Incorrect email or password.");
       } else if (err.code === "auth/email-already-in-use") {
         fail("That email is already registered.");
