@@ -78,8 +78,9 @@ export default async function proxy(request: NextRequest) {
   // This enables distributed tracing across API routes, PayPal webhooks,
   // Firestore writes, error alerts, and any downstream service.
   // Use crypto.randomUUID() available in Node.js 14+ (project targets Node 24).
-  const requestId =
-    crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).substr(2, 8)}`;
+  const requestId = crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).substr(2, 8)}`;
   const correlationLogger = childLogger({ service: "proxy", requestId });
 
   const { pathname } = request.nextUrl;
@@ -96,7 +97,10 @@ export default async function proxy(request: NextRequest) {
     const httpsUrl = request.nextUrl.clone();
     httpsUrl.protocol = "https:";
     const redirect = NextResponse.redirect(httpsUrl, 308);
-    redirect.headers.set("Strict-Transport-Security", SECURITY_HEADERS["Strict-Transport-Security"]);
+    redirect.headers.set(
+      "Strict-Transport-Security",
+      SECURITY_HEADERS["Strict-Transport-Security"]
+    );
     redirect.headers.set("X-Request-Id", requestId);
     return redirect;
   }
@@ -111,7 +115,10 @@ export default async function proxy(request: NextRequest) {
   // header check; the platform's own body cap and the route schemas remain.
   if (isApi) {
     const declaredLength = Number(request.headers.get("content-length") ?? NaN);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_API_BODY_BYTES) {
+    if (
+      Number.isFinite(declaredLength) &&
+      declaredLength > MAX_API_BODY_BYTES
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -133,7 +140,9 @@ export default async function proxy(request: NextRequest) {
   // Override with strict rate limiter for /api/tracking to make guessing
   // sequential SHP-YYYY-NNNNNN IDs expensive while allowing customer retries.
   const trackingPaths = ["/api/tracking", "/api/tracking/"];
-  const isTrackingPath = trackingPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const isTrackingPath = trackingPaths.some(
+    (p) => pathname === p || pathname.startsWith(p + "/")
+  );
   const actualLimiter = isTrackingPath ? strictRateLimiter : limiter;
 
   const limitResult = await actualLimiter.record(request);
@@ -277,6 +286,9 @@ export default async function proxy(request: NextRequest) {
 
       const redirect = NextResponse.redirect(loginUrl, 307);
       redirect.headers.set("X-Request-Id", requestId);
+      // This return skips the header pass below, so the admin area's noindex
+      // has to be stated here too rather than inherited from SECURITY_HEADERS.
+      redirect.headers.set("X-Robots-Tag", "noindex, nofollow");
       return redirect;
     }
   }
@@ -409,5 +421,7 @@ export const config = {
   // so this route meters itself (`apiRateLimiter`, plus a cheap signature-
   // header gate) before it spends a PayPal verification call — see
   // src/app/api/webhook/route.ts.
-  matcher: ["/((?!api/webhook|_next/static|_next/image|favicon.ico|\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: [
+    "/((?!api/webhook|_next/static|_next/image|favicon.ico|\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };

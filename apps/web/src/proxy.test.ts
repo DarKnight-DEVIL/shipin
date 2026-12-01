@@ -279,6 +279,20 @@ describe("proxy: unrelated behaviour still holds", () => {
     }
   });
 
+  it("turns an admin visitor with no page session away with noindex", async () => {
+    // The redirect is the only response an anonymous scanner ever gets from
+    // /admin, so it carries the same noindex as the pages behind it.
+    for (const route of ["/admin", "/admin/dashboard"]) {
+      const response = await proxy(requestFor(route));
+
+      expect(response.status, route).toBe(307);
+      expect(response.headers.get("X-Robots-Tag"), route).toBe(
+        "noindex, nofollow"
+      );
+      expect(response.headers.get("location"), route).toContain("/login");
+    }
+  });
+
   it("rate limits ordinary pages through the web limiter", async () => {
     const response = await proxy(requestFor("/dashboard"));
 
