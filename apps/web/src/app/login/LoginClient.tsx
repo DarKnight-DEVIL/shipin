@@ -232,15 +232,20 @@ export default function LoginClient() {
           : "/dashboard";
     }
 
-    // Mint the page session before navigating: the server gate on /admin
-    // verifies this cookie on the very first request, so an administrator who
-    // lands on /admin directly must already have it.
-    try {
-      await startPageSession();
-    } catch {
-      // Best effort. The admin layout will redirect to /login once, which
-      // re-mints for the already-signed-in user; blocking sign-in here would
-      // turn a gate problem into an outage.
+    // Mint the page session only when the destination actually validates it:
+    // the cookie is read by the admin gate alone (the proxy's presence check
+    // and the admin layout's signature check), so a customer heading to
+    // /dashboard or a request page would pay an App Check reCAPTCHA exchange
+    // plus an API round trip for a cookie nothing reads — dead latency on
+    // every customer sign-in, right where the user feels the wait.
+    if (destination.startsWith("/admin")) {
+      try {
+        await startPageSession();
+      } catch {
+        // Best effort. The admin layout will redirect to /login once, which
+        // re-mints for the already-signed-in user; blocking sign-in here would
+        // turn a gate problem into an outage.
+      }
     }
 
     toast.success(`Welcome${user.displayName ? `, ${user.displayName}` : ""}!`);

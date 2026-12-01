@@ -322,6 +322,40 @@ describe("LoginClient: unverified email", () => {
       expect.objectContaining({ uid: "user-1" })
     );
   });
+
+  it("does not mint the page session for a customer sign-in", async () => {
+    // The page-session cookie is validated by the admin gate alone. Minting
+    // it on every customer sign-in cost an App Check reCAPTCHA exchange plus
+    // an API round trip before navigation — the dead latency the owner felt
+    // between clicking Continue and the dashboard appearing.
+    h.signInWithEmailAndPassword.mockResolvedValue({
+      user: profile({ emailVerified: true }),
+    });
+    h.ensureUserProfile.mockResolvedValue({ uid: "user-1", role: "customer" });
+
+    render(<LoginClient />);
+    fillEmailForm();
+    submitEmailForm();
+
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/dashboard"));
+    expect(h.startPageSession).not.toHaveBeenCalled();
+  });
+
+  it("still mints the page session before an admin destination", async () => {
+    // The admin layout verifies the cookie on the very first request, so the
+    // mint must complete before navigation when the destination is admin.
+    h.signInWithEmailAndPassword.mockResolvedValue({
+      user: profile({ emailVerified: true }),
+    });
+    h.ensureUserProfile.mockResolvedValue({ uid: "user-1", role: "admin" });
+
+    render(<LoginClient />);
+    fillEmailForm();
+    submitEmailForm();
+
+    await waitFor(() => expect(h.startPageSession).toHaveBeenCalled());
+    expect(h.replace).toHaveBeenCalledWith("/admin/dashboard");
+  });
 });
 
 describe("LoginClient: registration checks", () => {
