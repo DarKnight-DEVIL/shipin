@@ -25,8 +25,19 @@ function useMemoryStore(): Map<string, State> {
     async read(key) {
       return rows.get(key) ?? null;
     },
-    async write(key, value) {
-      rows.set(key, value);
+    // Atomic by construction: each bump reads and writes inside one call,
+    // mirroring the Redis HINCRBY pipeline the real store uses.
+    async bump(key, { failed, now }) {
+      const current = rows.get(key) ?? {
+        attempts: 0,
+        failures: 0,
+        lastAttemptAt: 0,
+      };
+      rows.set(key, {
+        attempts: current.attempts + 1,
+        failures: current.failures + (failed ? 1 : 0),
+        lastAttemptAt: now,
+      });
     },
   });
 
@@ -148,7 +159,7 @@ describe("loginRisk — evaluateLoginRisk", () => {
       async read() {
         throw new Error("store down");
       },
-      async write() {
+      async bump() {
         throw new Error("store down");
       },
     });
@@ -165,7 +176,7 @@ describe("loginRisk — evaluateLoginRisk", () => {
       async read() {
         return null;
       },
-      async write() {
+      async bump() {
         throw new Error("store down");
       },
     });
@@ -177,6 +188,49 @@ describe("loginRisk — evaluateLoginRisk", () => {
     const decision = await evaluateLoginRisk({ email: "user@example.com" });
     expect(decision.allowed).toBe(true);
     expect(decision.degraded).toBe(false);
+  });
+
+  it("counts concurrent attempts without losing an update", async () => {
+    // The old store did read-modify-write per key: two attempts in flight
+    // could both read the same state and one increment was lost. The atomic
+    // bump makes every increment land.
+    const rows = useMemoryStore();
+    const now = 100_000;
+
+    await Promise.all([
+      recordLoginAttempt({ email: "user@example.com", now }),
+      recordLoginAttempt({ email: "user@example.com", now }),
+      recordLoginAttempt({ email: "user@example.com", now }),
+    ]);
+
+    const key = [...rows.keys()].find((k) => k.includes("account"));
+    expect(key).toBeDefined();
+    expect(rows.get(key!)?.attempts).toBe(3);
+  });
+
+  it("parses the string values a Redis hash read returns", async () => {
+    // Upstash HGETALL returns field values as strings ("4", not 4). The
+    // scorer must read the same delay from "4" as from 4.
+    setLoginRiskStoreForTests({
+      async read() {
+        return {
+          attempts: "9",
+          failures: "3",
+          lastAttemptAt: String(100_000),
+        };
+      },
+      async bump() {},
+    });
+
+    const decision = await evaluateLoginRisk({
+      email: "user@example.com",
+      now: 100_500,
+    });
+
+    // level = 3*2 + (9-3-3) = 9 → 1s * 2^8 = 256s, capped at 30s,
+    // minus 500ms elapsed.
+    expect(decision.allowed).toBe(false);
+    expect(decision.retryAfterMs).toBe(29_500);
   });
 });
 

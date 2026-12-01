@@ -81,7 +81,16 @@ interface SubjectState {
 /** Storage seam, injectable so the scoring logic is testable without Redis. */
 export interface LoginRiskStore {
   read(key: string): Promise<unknown>;
-  write(key: string, value: SubjectState, ttlSeconds: number): Promise<void>;
+  /**
+   * Atomically add one attempt (and, when `failed`, one failure) to a subject.
+   * One round trip, no read-modify-write: two concurrent attempts must both
+   * count, and the write side costs a single Redis call instead of four
+   * serial ones (the old GET→SET per key paid a full round trip each).
+   */
+  bump(
+    key: string,
+    input: { failed: boolean; now: number; ttlSeconds: number }
+  ): Promise<void>;
 }
 
 let redis: Redis | null = null;
@@ -103,11 +112,20 @@ function getRedis(): Redis {
 
 const redisStore: LoginRiskStore = {
   async read(key) {
-    return getRedis().get(key);
+    // State lives in a hash, so a read is one HGETALL. Upstash returns hash
+    // field values as strings; `normalizeState` parses them.
+    return getRedis().hgetall(key);
   },
-  async write(key, value, ttlSeconds) {
-    // Upstash serialises the object itself; reading it back returns the shape.
-    await getRedis().set(key, value, { ex: ttlSeconds });
+  async bump(key, { failed, now, ttlSeconds }) {
+    // Atomic increments in one pipeline: no read-modify-write window, so
+    // concurrent attempts cannot lose an update, and the whole bump is one
+    // round trip instead of a GET plus a SET.
+    await getRedis().pipeline()
+      .hincrby(key, "attempts", 1)
+      .hincrby(key, "failures", failed ? 1 : 0)
+      .hset(key, { lastAttemptAt: now })
+      .expire(key, ttlSeconds)
+      .exec();
   },
 };
 
@@ -127,10 +145,17 @@ function normalizeState(value: unknown): SubjectState {
 
   const record = value as Record<string, unknown>;
 
-  const count = (input: unknown): number =>
-    typeof input === "number" && Number.isFinite(input)
-      ? Math.max(0, Math.floor(input))
-      : 0;
+  const count = (input: unknown): number => {
+    if (typeof input === "number" && Number.isFinite(input)) {
+      return Math.max(0, Math.floor(input));
+    }
+    // Upstash hash reads come back as strings ("4", not 4).
+    if (typeof input === "string" && input.trim() !== "") {
+      const parsed = Number(input);
+      if (Number.isFinite(parsed)) return Math.max(0, Math.floor(parsed));
+    }
+    return 0;
+  };
 
   return {
     attempts: count(record.attempts),
@@ -139,13 +164,16 @@ function normalizeState(value: unknown): SubjectState {
   };
 }
 
-/** Account key: a hash, so the store never holds an address or an email. */
+/** Account key: a hash, so the store never holds an address or an email.
+ *  The v2 prefix keeps the hash format away from the old JSON-string keys,
+ *  which expire with the window; hash commands against a string key would
+ *  fail with WRONGTYPE. */
 export function accountRiskKey(email: string): string {
-  return `login-risk:account:${stableHash(email.trim().toLowerCase())}`;
+  return `login-risk:v2:account:${stableHash(email.trim().toLowerCase())}`;
 }
 
 export function deviceRiskKey(deviceId: string): string {
-  return `login-risk:device:${deviceId}`;
+  return `login-risk:v2:device:${deviceId}`;
 }
 
 /**
@@ -244,27 +272,22 @@ async function record(input: LoginRiskInput, failed: boolean): Promise<void> {
     deviceId ? deviceRiskKey(deviceId) : null,
   ].filter((key): key is string => key !== null);
 
-  for (const key of keys) {
-    try {
-      const current = normalizeState(await store.read(key));
-
-      await store.write(
-        key,
-        {
-          attempts: current.attempts + 1,
-          failures: current.failures + (failed ? 1 : 0),
-          lastAttemptAt: now,
-        },
-        WINDOW_SECONDS
-      );
-    } catch (error) {
-      // Counting is best effort: the next request re-reads from the store, and
-      // losing one increment must not turn into a refused sign-in.
-      riskLogger.warn("Could not record a login risk event.", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
+  // Both subjects bump in parallel: each is one atomic pipeline, so the whole
+  // record costs a single round trip of wall time regardless of how many
+  // subjects were identified.
+  await Promise.all(
+    keys.map((key) =>
+      store.bump(key, { failed, now, ttlSeconds: WINDOW_SECONDS }).catch(
+        (error) => {
+          // Counting is best effort: the next request re-reads from the store,
+          // and losing one increment must not turn into a refused sign-in.
+          riskLogger.warn("Could not record a login risk event.", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      )
+    )
+  );
 }
 
 /** The attempt was allowed through, so it counts toward velocity. */
