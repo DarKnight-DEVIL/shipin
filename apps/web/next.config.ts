@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 import { STANDALONE_OUTPUT_EXCLUDES } from "./standalone-output-excludes.mjs";
 
@@ -130,4 +131,15 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBundleAnalyzer({ enabled: ANALYZE })(nextConfig);
+// withSentryConfig is what loads the convention files sentry.client.config.ts
+// and sentry.edge.config.ts into their bundles - without it those inits never
+// run and the client/edge integration is dead code. The server config is
+// imported explicitly by instrumentation.register instead, per the v8+ setup.
+// Source-map upload is skipped automatically when SENTRY_AUTH_TOKEN is absent;
+// disabling it explicitly keeps the no-token build log honest.
+export default withBundleAnalyzer({ enabled: ANALYZE })(
+  withSentryConfig(nextConfig, {
+    silent: true,
+    sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN?.trim() },
+  })
+);

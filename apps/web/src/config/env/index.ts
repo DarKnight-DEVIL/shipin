@@ -102,8 +102,6 @@ interface ServerEnv {
   SENTRY_AUTH_TOKEN?: string;
   // Shared release id between server/client events. Defaults to 'local'.
   SENTRY_RELEASE?: string;
-  // When '1', exposes /api/_test/error so the operator can verify ingestion end-to-end.
-  SENTRY_TEST_ROUTE_ENABLED?: string;
 }
 
 interface ClientEnv {

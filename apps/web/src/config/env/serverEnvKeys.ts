@@ -52,7 +52,4 @@ export const OPTIONAL_SERVER_ENV: ReadonlySet<string> = new Set([
   // when unset; set to a commit SHA or Vercel deployment id in CI for per-release grouping.
   "NEXT_PUBLIC_SENTRY_RELEASE",
   "SENTRY_RELEASE",
-  // Set to exactly '1' to expose /api/_test/error so an operator can verify ingestion
-  // end-to-end (stack trace visible in Sentry with real file+line). Never set in production.
-  "SENTRY_TEST_ROUTE_ENABLED",
 ]);
