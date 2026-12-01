@@ -43,6 +43,16 @@ const drainOutbox = withErrorHandler(async (request: NextRequest) => {
   const now = Date.now();
   const result = await drainNotificationOutbox({ now });
 
+  // Not a failure: the run ended on its own budget. Logged because a queue that
+  // consistently cannot clear one batch is a capacity signal, and the counts are
+  // the only place that shows it.
+  if (result.skipped > 0) {
+    console.warn(
+      "[Cron] Notification outbox drain stopped at its time budget",
+      result
+    );
+  }
+
   if (result.failed > 0) {
     console.error(
       "[Cron] Notification outbox drain left entries queued",
@@ -73,9 +83,10 @@ const drainOutbox = withErrorHandler(async (request: NextRequest) => {
 // Only a clean drain counts as fresh; a 503 backlog is exactly the state the
 // freshness signal exists to show.
 /**
- * One run sends up to `OUTBOX_DRAIN_LIMIT` entries, each awaiting an email.
- * The cap ends the run rather than the queue: undelivered entries stay due and
- * the next hourly run continues the backlog.
+ * Hard ceiling for one drain run. The drain budgets itself below it and stops
+ * starting sends when the budget is spent, so the counts and the heartbeat are
+ * written before the platform ends the request. Entries it did not reach stay
+ * due, and the next hourly run continues the queue.
  */
 export const maxDuration = 60;
 

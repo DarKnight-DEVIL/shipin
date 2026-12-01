@@ -214,9 +214,9 @@ describe("deliverNotificationOutboxEntry", () => {
 
     await deliverNotificationOutboxEntry(ref("a"), NOW);
 
-    expect(mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toMatchObject(
-      { attempts: 2, nextAttemptAt: NOW + 120_000 }
-    );
+    expect(
+      mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)
+    ).toMatchObject({ attempts: 2, nextAttemptAt: NOW + 120_000 });
   });
 
   it("caps the backoff at an hour", async () => {
@@ -229,15 +229,15 @@ describe("deliverNotificationOutboxEntry", () => {
 
     await deliverNotificationOutboxEntry(ref("a"), NOW);
 
-    expect(mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toMatchObject(
-      { attempts: 11, nextAttemptAt: NOW + 60 * 60_000 }
-    );
+    expect(
+      mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)
+    ).toMatchObject({ attempts: 11, nextAttemptAt: NOW + 60 * 60_000 });
   });
 
   it("does not send an entry that is already gone", async () => {
-    await expect(deliverNotificationOutboxEntry(ref("gone"), NOW)).resolves.toBe(
-      "missing"
-    );
+    await expect(
+      deliverNotificationOutboxEntry(ref("gone"), NOW)
+    ).resolves.toBe("missing");
 
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
@@ -255,9 +255,9 @@ describe("deliverNotificationOutboxEntry", () => {
     );
 
     // Nothing was sent, so the row must stay due for the next run.
-    expect(mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toMatchObject(
-      { attempts: 0, nextAttemptAt: NOW }
-    );
+    expect(
+      mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)
+    ).toMatchObject({ attempts: 0, nextAttemptAt: NOW });
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
 
@@ -295,8 +295,16 @@ describe("deliverNotificationOutboxEntry", () => {
 describe("drainNotificationOutbox", () => {
   it("reads only due entries, oldest first, bounded", async () => {
     mocks.due = ["a", "b"];
-    seed("a", { notification: PAYMENT_NOTIFICATION, attempts: 0, nextAttemptAt: NOW });
-    seed("b", { notification: PAYMENT_NOTIFICATION, attempts: 0, nextAttemptAt: NOW });
+    seed("a", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+    seed("b", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
 
     await drainNotificationOutbox({ now: NOW });
 
@@ -307,9 +315,21 @@ describe("drainNotificationOutbox", () => {
 
   it("counts what it sent and what stayed queued", async () => {
     mocks.due = ["a", "b", "c"];
-    seed("a", { notification: PAYMENT_NOTIFICATION, attempts: 0, nextAttemptAt: NOW });
-    seed("b", { notification: PAYMENT_NOTIFICATION, attempts: 0, nextAttemptAt: NOW });
-    seed("c", { notification: PAYMENT_NOTIFICATION, attempts: 0, nextAttemptAt: NOW });
+    seed("a", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+    seed("b", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+    seed("c", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
     mocks.sendNotification
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("mail down"))
@@ -319,12 +339,53 @@ describe("drainNotificationOutbox", () => {
       scanned: 3,
       sent: 2,
       failed: 1,
+      skipped: 0,
     });
 
     // The failure keeps its row and the successes clear theirs.
     expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)).toBe(false);
     expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/b`)).toBe(true);
     expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/c`)).toBe(false);
+  });
+
+  it("stops starting sends once the budget is spent", async () => {
+    mocks.due = ["a", "b", "c"];
+    seed("a", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+    seed("b", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+    seed("c", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW,
+    });
+
+    let elapsed = 0;
+    const clock = () => elapsed;
+    // Each send takes 25s, so the 45s budget covers two before the check stops
+    // the third from starting at all.
+    mocks.sendNotification.mockImplementation(async () => {
+      elapsed += 25_000;
+    });
+
+    await expect(drainNotificationOutbox({ now: NOW, clock })).resolves.toEqual(
+      {
+        scanned: 3,
+        sent: 2,
+        failed: 0,
+        skipped: 1,
+      }
+    );
+
+    expect(mocks.sendNotification).toHaveBeenCalledTimes(2);
+    // The untouched entry is still due, so the next run continues the queue.
+    expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/c`)).toBe(true);
   });
 
   it("honours a caller-supplied limit", async () => {

@@ -42,6 +42,16 @@ export const NOTIFICATION_OUTBOX_COLLECTION = "notificationOutbox";
  */
 export const OUTBOX_DRAIN_LIMIT = 50;
 
+/**
+ * Wall-clock budget for one drain run.
+ *
+ * The route's ceiling is 60s. Stopping at 45s leaves room for the delivery in
+ * flight and the response, so a run that cannot finish the batch ends cleanly
+ * with entries still due instead of being killed mid-send, which would skip the
+ * heartbeat and the counts that say whether the queue is keeping up.
+ */
+export const OUTBOX_DRAIN_BUDGET_MS = 45_000;
+
 /** First retry after a failed send; doubles per attempt. */
 const RETRY_BASE_MS = 60 * 1000;
 
@@ -68,6 +78,8 @@ interface OutboxDrainResult {
   scanned: number;
   sent: number;
   failed: number;
+  /** Due entries left untouched because the run's time budget ran out. */
+  skipped: number;
 }
 
 /**
@@ -195,7 +207,14 @@ export async function deliverNotificationOutboxEntry(
 export async function drainNotificationOutbox({
   limit = OUTBOX_DRAIN_LIMIT,
   now = Date.now(),
-}: { limit?: number; now?: number } = {}): Promise<OutboxDrainResult> {
+  budgetMs = OUTBOX_DRAIN_BUDGET_MS,
+  clock = Date.now,
+}: {
+  limit?: number;
+  now?: number;
+  budgetMs?: number;
+  clock?: () => number;
+} = {}): Promise<OutboxDrainResult> {
   const snapshot = await adminDb
     .collection(NOTIFICATION_OUTBOX_COLLECTION)
     .where("nextAttemptAt", "<=", now)
@@ -204,15 +223,31 @@ export async function drainNotificationOutbox({
     .limit(limit)
     .get();
 
+  /*
+   * The budget is checked before each send, never during one: a started send is
+   * always awaited to its outcome, so its entry is deleted or backed off rather
+   * than left in an unknown state. Entries not reached keep their due time and
+   * are picked up by the next run.
+   */
+  const deadline = clock() + budgetMs;
   let sent = 0;
   let failed = 0;
+  let processed = 0;
 
   for (const doc of snapshot.docs) {
+    if (clock() >= deadline) break;
+
     const outcome = await deliverNotificationOutboxEntry(doc.ref, now);
+    processed += 1;
 
     if (outcome === "sent") sent += 1;
     else if (outcome === "failed") failed += 1;
   }
 
-  return { scanned: snapshot.size, sent, failed };
+  return {
+    scanned: snapshot.size,
+    sent,
+    failed,
+    skipped: snapshot.size - processed,
+  };
 }
