@@ -23,6 +23,9 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * inbox flooded by a double click is worse than a 429 the UI already knows how to
  * render (`resendVerificationErrorMessage`).
  */
+/** This route awaits a provider email send; keep the request itself bounded. */
+export const maxDuration = 60;
+
 export const RESEND_COOLDOWN_SECONDS = 60;
 
 const COOLDOWN_FIELD = "verificationEmailSentAt";
@@ -96,9 +99,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const profileRef = adminDb.collection("users").doc(decoded.uid);
   const profile = await profileRef.get();
 
-  const lastSent = profile.exists
-    ? profile.get(COOLDOWN_FIELD)
-    : undefined;
+  const lastSent = profile.exists ? profile.get(COOLDOWN_FIELD) : undefined;
   const lastSentMs =
     lastSent instanceof Timestamp ? lastSent.toMillis() : undefined;
 
@@ -143,7 +144,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           issueVerificationToken({
             uid: decoded.uid,
             email,
-            version: verificationVersion(profile.get(VERIFICATION_VERSION_FIELD)),
+            version: verificationVersion(
+              profile.get(VERIFICATION_VERSION_FIELD)
+            ),
             secret,
           })
         )
@@ -183,10 +186,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   // Recorded after the send: a failed send must not start the cooldown, or the user
   // would be locked out of retrying by the very failure they are trying to escape.
-  await profileRef.set(
-    { [COOLDOWN_FIELD]: Timestamp.now() },
-    { merge: true }
-  );
+  await profileRef.set({ [COOLDOWN_FIELD]: Timestamp.now() }, { merge: true });
 
   return NextResponse.json(
     {

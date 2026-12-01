@@ -12,6 +12,9 @@ import {
   readAndValidateBody,
 } from "@/lib/validation";
 
+/** The consent request awaits a provider email send; bound the request too. */
+export const maxDuration = 60;
+
 export const POST = withErrorHandler(async (request: NextRequest) => {
   const auth = await requireAuthWithProfile(request);
   if (auth instanceof NextResponse) return auth;

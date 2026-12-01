@@ -66,6 +66,13 @@ const PAYPAL_SIGNATURE_HEADERS = [
  * so the raw body is available for signature verification.
  * (See proxy.ts matcher config.)
  */
+/**
+ * The handler awaits receipt delivery inside its claim. Capping the request
+ * below the two-minute claim lease means a live attempt cannot outlive its own
+ * claim, so a retry only ever takes over work that is already dead.
+ */
+export const maxDuration = 60;
+
 export const POST = withErrorHandler(async (request: NextRequest) => {
   // The proxy matcher excludes this path so signature verification sees the
   // raw body — which also means the global API limiter never sees it. Meter
@@ -125,7 +132,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   // here instead, before a byte is read. PayPal webhooks are a few kilobytes;
   // a 1 MB ceiling is generous.
   const declaredLength = Number(request.headers.get("content-length") ?? NaN);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_WEBHOOK_BODY_BYTES) {
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_WEBHOOK_BODY_BYTES
+  ) {
     return NextResponse.json(
       {
         success: false,
@@ -407,7 +417,9 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
    * settled under a key that is not a capture.
    */
   if (typeof captureId !== "string" || captureId.trim() === "") {
-    throw new Error("PAYMENT.CAPTURE.COMPLETED arrived without a usable capture id.");
+    throw new Error(
+      "PAYMENT.CAPTURE.COMPLETED arrived without a usable capture id."
+    );
   }
 
   // Look up our stored payment order
@@ -469,7 +481,10 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
    */
   if (paymentOrder.paymentType === "additional_item") {
     const additionalItemRequestId = paymentOrder.additionalItemRequestId;
-    if (typeof additionalItemRequestId !== "string" || !additionalItemRequestId) {
+    if (
+      typeof additionalItemRequestId !== "string" ||
+      !additionalItemRequestId
+    ) {
       // Throw so PayPal retries: marking the order complete here would strand
       // a captured charge with nothing settled and nothing reporting it.
       throw new Error(

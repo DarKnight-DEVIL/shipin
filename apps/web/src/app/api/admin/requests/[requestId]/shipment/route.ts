@@ -21,6 +21,9 @@ interface RouteContext {
   }>;
 }
 
+/** This route awaits a notification, which may send email; bound the request. */
+export const maxDuration = 60;
+
 export const POST = withErrorHandler(
   async (request: Request, context: RouteContext) => {
     let admin: Awaited<ReturnType<typeof requireAdmin>>;

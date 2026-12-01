@@ -44,7 +44,10 @@ const drainOutbox = withErrorHandler(async (request: NextRequest) => {
   const result = await drainNotificationOutbox({ now });
 
   if (result.failed > 0) {
-    console.error("[Cron] Notification outbox drain left entries queued", result);
+    console.error(
+      "[Cron] Notification outbox drain left entries queued",
+      result
+    );
 
     return NextResponse.json(
       {
@@ -69,4 +72,11 @@ const drainOutbox = withErrorHandler(async (request: NextRequest) => {
 
 // Only a clean drain counts as fresh; a 503 backlog is exactly the state the
 // freshness signal exists to show.
+/**
+ * One run sends up to `OUTBOX_DRAIN_LIMIT` entries, each awaiting an email.
+ * The cap ends the run rather than the queue: undelivered entries stay due and
+ * the next hourly run continues the backlog.
+ */
+export const maxDuration = 60;
+
 export const POST = withCronHeartbeat("notificationOutbox", drainOutbox);

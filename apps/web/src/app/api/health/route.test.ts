@@ -247,7 +247,7 @@ describe("GET /api/health", () => {
     expect(body.checkedAt).toEqual(expect.any(String));
   });
 
-  it("reports each scheduled job's last success", async () => {
+  it("does not publish scheduled-job names or timings", async () => {
     state.crons = {
       jobs: [
         {
@@ -267,11 +267,10 @@ describe("GET /api/health", () => {
     const body = await response.json();
 
     expect(body.status).toBe("healthy");
-    expect(body.crons.jobs[0]).toMatchObject({
-      job: "quoteExpiry",
-      ageMinutes: 12,
-      stale: false,
-    });
+    expect(body.crons).toEqual({ degraded: false });
+    // The probe is public; cadence and job names are operational detail.
+    expect(JSON.stringify(body)).not.toContain("quoteExpiry");
+    expect(JSON.stringify(body)).not.toContain("lastSuccessAt");
   });
 
   it("reports degraded when a scheduled job is overdue", async () => {
@@ -297,8 +296,9 @@ describe("GET /api/health", () => {
 
     expect(response.status).toBe(200);
     expect(body.status).toBe("degraded");
-    expect(body.crons.stale).toEqual(["paypalSweep"]);
-    expect(body.crons.warning).toContain("scheduled job");
+    expect(body.crons).toEqual({ degraded: true });
+    // Which sweep is behind, and how far, is for the operator, not the probe.
+    expect(JSON.stringify(body)).not.toContain("paypalSweep");
   });
 
   it("reports degraded when job freshness cannot be read", async () => {
@@ -309,7 +309,7 @@ describe("GET /api/health", () => {
 
     // Unverifiable freshness must not read as healthy.
     expect(body.status).toBe("degraded");
-    expect(body.crons.warning).toContain("could not be read");
+    expect(body.crons).toEqual({ degraded: true });
   });
 
   it("reports degraded with 200 when production has no shared store", async () => {

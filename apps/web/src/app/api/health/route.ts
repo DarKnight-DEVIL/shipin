@@ -199,6 +199,8 @@ export async function GET() {
    * unverifiable freshness is the state an operator must not mistake for `ok`.
    */
   const cronFreshness = await readCronFreshness();
+  const cronsDegraded =
+    cronFreshness.unavailable || cronFreshness.stale.length > 0;
 
   const degraded =
     missingSharedStore ||
@@ -208,8 +210,7 @@ export async function GET() {
     appCheckSpike ||
     outboundSpike ||
     (isProduction && isRateLimitingDisabled()) ||
-    cronFreshness.unavailable ||
-    cronFreshness.stale.length > 0 ||
+    cronsDegraded ||
     mfaDenylist.degraded;
   const status = degraded ? "degraded" : "healthy";
 
@@ -308,21 +309,13 @@ export async function GET() {
        * failure count or how long the fail-open window has left.
        */
       mfaDenylist: { degraded: mfaDenylist.degraded },
-      crons: {
-        jobs: cronFreshness.jobs,
-        stale: cronFreshness.stale,
-        ...(cronFreshness.unavailable
-          ? {
-              warning:
-                "The cron heartbeat document could not be read, so scheduled-job freshness is unverified.",
-            }
-          : cronFreshness.stale.length > 0
-            ? {
-                warning:
-                  "A scheduled job has not finished successfully within its expected interval. GitHub schedules are best-effort, so check the run history before assuming the endpoint itself is broken.",
-              }
-            : {}),
-      },
+      /*
+       * Boolean by contract, like `mfaDenylist`: an unauthenticated probe may say
+       * that scheduled work is overdue, but not which job, its cadence or how old
+       * its last run is. Those stay in the heartbeat document and the alerting,
+       * where an operator can act on them.
+       */
+      crons: { degraded: cronsDegraded },
       tracking: {
         configured: indiaPostConfigured,
         status: indiaPostConfigured

@@ -16,6 +16,9 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * instances); the in-memory path is the documented store-outage fallback,
  * not the primary budget.
  */
+/** This route awaits a provider email send; keep the request itself bounded. */
+export const maxDuration = 60;
+
 export const POST = withErrorHandler(async (request: NextRequest) => {
   // Email delivery is privileged: authenticated customers must not be able
   // to use this endpoint as an arbitrary-recipient mail relay.
