@@ -62,6 +62,9 @@ type BreachListResponse = {
   breaches: BreachRegisterEntry[];
 };
 
+const FIELD_CLASS =
+  "mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400";
+
 const SEVERITY_STYLES: Record<Severity, string> = {
   low: "border-slate-600 bg-slate-800 text-slate-300",
   medium: "border-amber-500/40 bg-amber-500/10 text-amber-300",
@@ -159,6 +162,12 @@ function certInChip(breach: BreachRegisterEntry) {
   );
 }
 
+function loadErrorMessage(error: unknown): string {
+  return error instanceof AdminApiError
+    ? error.message
+    : "Could not load the breach register.";
+}
+
 export default function BreachRegister() {
   const [breaches, setBreaches] = useState<BreachRegisterEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,42 +181,23 @@ export default function BreachRegister() {
     return response.breaches ?? [];
   }, []);
 
+  // The mount fetch is a promise chain rather than `load()`: calling a
+  // state-setting function synchronously in an effect is a cascading render.
   useEffect(() => {
-    let cancelled = false;
-
     fetchBreaches()
-      .then((items) => {
-        if (!cancelled) setBreaches(items);
-      })
-      .catch((requestError) => {
-        if (!cancelled) {
-          setError(
-            requestError instanceof AdminApiError
-              ? requestError.message
-              : "Could not load the breach register."
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .then(setBreaches)
+      .catch((requestError) => setError(loadErrorMessage(requestError)))
+      .finally(() => setLoading(false));
   }, [fetchBreaches]);
 
-  const refresh = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
+
     try {
       setBreaches(await fetchBreaches());
     } catch (requestError) {
-      setError(
-        requestError instanceof AdminApiError
-          ? requestError.message
-          : "Could not load the breach register."
-      );
+      setError(loadErrorMessage(requestError));
     } finally {
       setLoading(false);
     }
@@ -237,7 +227,10 @@ export default function BreachRegister() {
 
         <button
           type="button"
-          onClick={() => void refresh()}
+          onClick={() => {
+            setLoading(true);
+            void load();
+          }}
           disabled={loading}
           className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -261,7 +254,10 @@ export default function BreachRegister() {
           <p className="text-sm text-rose-400">{error}</p>
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
             className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
           >
             Try again
@@ -359,7 +355,8 @@ export default function BreachRegister() {
                   breach={breach}
                   onSaved={async () => {
                     setOpenId(null);
-                    await refresh();
+                    setLoading(true);
+                    await load();
                   }}
                 />
               ) : null}
@@ -417,8 +414,10 @@ function FilingForm({
     if (certInReportedAt) {
       filing.certInReportedAt = new Date(certInReportedAt).toISOString();
     }
-    if (boardExtensionGranted) {
-      filing.boardExtensionGranted = true;
+    // Unticking a recorded extension has to write `false`: omitting the field
+    // would leave the old grant in place and keep the 72-hour clock paused.
+    if (boardExtensionGranted || breach.filing?.boardExtensionGranted) {
+      filing.boardExtensionGranted = boardExtensionGranted;
     }
     if (notes.trim()) {
       filing.notes = notes.trim();
@@ -457,7 +456,7 @@ function FilingForm({
             type="datetime-local"
             value={boardIntimatedAt}
             onChange={(event) => setBoardIntimatedAt(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400"
+            className={FIELD_CLASS}
           />
         </label>
 
@@ -467,7 +466,7 @@ function FilingForm({
             type="datetime-local"
             value={boardDetailedReportAt}
             onChange={(event) => setBoardDetailedReportAt(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400"
+            className={FIELD_CLASS}
           />
         </label>
 
@@ -477,7 +476,7 @@ function FilingForm({
             type="datetime-local"
             value={principalsNotifiedAt}
             onChange={(event) => setPrincipalsNotifiedAt(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400"
+            className={FIELD_CLASS}
           />
         </label>
 
@@ -488,7 +487,7 @@ function FilingForm({
             value={certInReportedAt}
             onChange={(event) => setCertInReportedAt(event.target.value)}
             disabled={!breach.cyberIncident}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`${FIELD_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
           />
           {!breach.cyberIncident ? (
             <span className="mt-1 block text-[11px] text-slate-500">
@@ -515,7 +514,7 @@ function FilingForm({
           onChange={(event) => setNotes(event.target.value)}
           rows={2}
           placeholder="Acknowledgement reference, who filed, anything the register should keep."
-          className="mt-1 w-full resize-none rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400"
+          className={`${FIELD_CLASS} resize-none`}
         />
       </label>
 

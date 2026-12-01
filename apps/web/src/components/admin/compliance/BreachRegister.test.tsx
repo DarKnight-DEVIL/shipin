@@ -125,6 +125,42 @@ describe("BreachRegister", () => {
     expect(screen.getByText("No CERT-In duty")).toBeInTheDocument();
   });
 
+  it("writes an un-ticked Board extension as false", async () => {
+    mocks.adminApi.mockResolvedValue({
+      success: true,
+      breaches: [
+        entry({
+          filing: {
+            principalsNotifiedAt: null,
+            boardIntimatedAt: null,
+            boardDetailedReportAt: null,
+            boardExtensionGranted: true,
+            certInReportedAt: null,
+            notes: null,
+          },
+        }),
+      ],
+    });
+
+    render(<BreachRegister />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record filings" })
+    );
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Save filings" }));
+
+    await waitFor(() =>
+      expect(mocks.adminApi).toHaveBeenCalledWith("/api/compliance/breach", {
+        method: "PATCH",
+        body: {
+          breachId: "breach-1",
+          filing: { boardExtensionGranted: false },
+        },
+      })
+    );
+  });
+
   it("refuses to save a filing form with nothing entered", async () => {
     render(<BreachRegister />);
 
