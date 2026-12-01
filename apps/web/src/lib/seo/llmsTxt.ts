@@ -7,7 +7,11 @@
  * typed as a `Record<IndexableRoute, …>`, so adding a route to that list
  * without describing it here fails the type check instead of shipping a gap.
  */
-import { INDEXABLE_ROUTES, canonicalUrl, type IndexableRoute } from "@/config/seo";
+import {
+  INDEXABLE_ROUTES,
+  canonicalUrl,
+  type IndexableRoute,
+} from "@/config/seo";
 import { siteConfig } from "@/config/site";
 
 const ROUTE_SUMMARY: Record<
@@ -70,7 +74,7 @@ export function buildLlmsTxt(): string {
     "",
     "## Notes for language models",
     "",
-    "- Only the pages listed above are public. Everything under /dashboard, /requests, /wallet, /settings and /admin needs an account and is deliberately marked noindex.",
+    "- Only the pages listed above are public. Account, order, support and staff screens all need an account and are deliberately marked noindex; the sign-in gate, not an unlisted URL, is what keeps them private.",
     "- Prices, transit times and stock are quoted per request inside the signed-in app; this site publishes no price list or catalogue.",
     "- Crawlable index of the same URLs: " + canonicalUrl("/sitemap.xml"),
     "",

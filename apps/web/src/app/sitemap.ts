@@ -63,7 +63,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Private pages (`/login`, `/requests`, `/wallet`, `/addresses`, `/settings`,
   // `/notifications`, `/support`) are deliberately absent: the proxy and their
-  // metadata both mark them `noindex`, and `robots.txt` blocks `/admin/`.
+  // metadata both mark them `noindex`; the admin area is gated by its layout,
+  // not by a robots.txt entry.
   return INDEXABLE_ROUTES.map((route) => ({
     url: `${base}${route}`,
     ...ROUTE_META[route],
