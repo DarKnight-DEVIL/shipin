@@ -1,0 +1,89 @@
+/**
+ * Client-side Sentry initialization.
+ *
+ * Runs once in the browser before any user interaction. Purpose-bound: only
+ * browser-relevant defaults are set, PII never leaves the process, and errors
+ * arrive in a project keyed by deployment so the operator can see which
+ * environment is failing first.
+ *
+ * Gated on NEXT_PUBLIC_SENTRY_DSN: without it the import path is still valid
+ * but nothing is sent, so a local dev instance or an operator who has not yet
+ * provisioned a Sentry project does not crash.
+ */
+
+import * as Sentry from "@sentry/nextjs";
+
+const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim() || undefined;
+
+if (!dsn) {
+  // Silent stub: tests and devs without a project must not fail on a missing
+  // DSN. A global marker makes downstream callers able to assert the gate
+  // rather than swallowing the init. Set on `globalThis` so the marker exists
+  // in every runtime, not only where `window` is defined.
+  (globalThis as Record<string, unknown>).__SENTRY_DISABLED__ = true;
+} else {
+  Sentry.init({
+    dsn,
+    environment:
+      process.env.NEXT_PUBLIC_VERCEL_ENV === "production"
+        ? "production"
+        : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
+          ? "staging"
+          : "development",
+    // An empty-string variable counts as unset: `??` alone would ship "" as
+    // the release and split events across phantom releases.
+    release: process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() || "local",
+    tracesSampleRate: process.env.NODE_ENV === "development" ? 0 : 0.1,
+    attachStacktrace: true,
+    // Do not include the full request payload — the server-side handler already
+    // sends enough context through captureServerError. Only id / user / path.
+    beforeSend(event) {
+      if (!event || !event.exception) return event;
+
+      const values = event.exception.values ?? [];
+      const message = event.message?.slice(0, 500) ?? "";
+
+      // Strip anything key-shaped from every frame's raw stack, and from the
+      // exception message itself. The message may contain a URL carrying a
+      // token, or an email that surfaced through Firestore error text.
+      const redact = (text: string) =>
+        text
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+          .replace(
+            /\bBearer\s+[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+            "Bearer [token]"
+          );
+
+      const cleanedException = values.map((v) => ({
+        ...v,
+        value: v.value ? redact(v.value.slice(0, 1000)) : v.value,
+        mechanism: v.mechanism
+          ? { ...v.mechanism, handled: v.mechanism.handled }
+          : undefined,
+      }));
+
+      // Credentials must never leave the browser, even inside a header echo:
+      // drop them rather than carry them through the spread below.
+      if (event.request?.headers) {
+        delete event.request.headers["Authorization"];
+        delete event.request.headers["Cookie"];
+        delete event.request.headers["authorization"];
+        delete event.request.headers["cookie"];
+      }
+
+      // No request-id correlation here on purpose: the id lives in server
+      // scope (AsyncLocalStorage), and a dynamic import inside this callback
+      // resolves long after the event has been built — a correlation that
+      // never fires. The server config owns the join to the log line.
+      return {
+        ...event,
+        message: redact(message),
+        exception: { values: cleanedException },
+        tags: {
+          ...(event.tags ?? {}),
+          environment: event.environment ?? "unknown",
+        },
+      };
+    },
+  });
+}

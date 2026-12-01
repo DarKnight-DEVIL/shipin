@@ -38,4 +38,21 @@ export const OPTIONAL_SERVER_ENV: ReadonlySet<string> = new Set([
   "CRON_SECRET",
   "BREACH_ALERT_WEBHOOK_URL",
   "APP_CHECK_ALERT_WEBHOOK_URL",
+  // Sentry error tracking — optional. A DSN activates the SDK; a missing one is
+  // a no-op so the deployment stays healthy without an operator having to provision
+  // a project before errors reach anywhere.
+  "SENTRY_DSN",
+  // Auth token used only during `npm run build` to upload source maps. Absent
+  // keeps productionBrowserSourceMaps off and skips the sentry-cli post-build step.
+  "SENTRY_AUTH_TOKEN",
+  // Browser-facing DSN. Gated on NEXT_PUBLIC_ so Next inlines it at build time.
+  // Without it client-side errors only reach logs, not Sentry.
+  "NEXT_PUBLIC_SENTRY_DSN",
+  // Shared release identifier between server and client events. Defaults to 'local'
+  // when unset; set to a commit SHA or Vercel deployment id in CI for per-release grouping.
+  "NEXT_PUBLIC_SENTRY_RELEASE",
+  "SENTRY_RELEASE",
+  // Set to exactly '1' to expose /api/_test/error so an operator can verify ingestion
+  // end-to-end (stack trace visible in Sentry with real file+line). Never set in production.
+  "SENTRY_TEST_ROUTE_ENABLED",
 ]);

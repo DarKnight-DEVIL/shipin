@@ -95,6 +95,15 @@ interface ServerEnv {
    * keeps the 10,000 default; see `src/config/walletCreditLimit.ts`.
    */
   WALLET_CREDIT_MAX?: string;
+  // --- Sentry (optional) ---
+  // DSN for the server-side SDK. Absent → init is a no-op; /api/health reports the absence.
+  SENTRY_DSN?: string;
+  // Auth token read only during `npm run build`; never shipped to runtime.
+  SENTRY_AUTH_TOKEN?: string;
+  // Shared release id between server/client events. Defaults to 'local'.
+  SENTRY_RELEASE?: string;
+  // When '1', exposes /api/_test/error so the operator can verify ingestion end-to-end.
+  SENTRY_TEST_ROUTE_ENABLED?: string;
 }
 
 interface ClientEnv {

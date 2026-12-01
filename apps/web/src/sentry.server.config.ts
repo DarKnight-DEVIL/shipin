@@ -1,0 +1,113 @@
+/**
+ * Server-runtime Sentry initialization.
+ *
+ * Called from `instrumentation.register` once per Node process, before any
+ * request is served. Only runs when `SENTRY_DSN` is set — a missing DSN is a
+ * no-op, not a crash: the Discord pipeline already covers paging in that state.
+ *
+ * Loads:
+ *   - `@sentry/nextjs` built-in integrations (fetch, node) so HTTP calls and
+ *     unhandled rejections surface automatically.
+ *   - One custom integration that attaches the request id so a Sentry issue
+ *     can be joined to a log line without leaving the tracker.
+ */
+
+import * as Sentry from "@sentry/nextjs";
+
+import { currentRequestId } from "@/lib/requestContext";
+
+const dsn = process.env.SENTRY_DSN;
+
+if (!dsn) {
+  // Left explicitly silent: instrumentation.test.ts asserts this branch so the
+  // health report keeps reporting the absence rather than guessing.
+  Sentry.init({ dsn: "", enabled: false });
+} else {
+  Sentry.init({
+    dsn,
+    environment:
+      process.env.VERCEL_ENV === "production"
+        ? "production"
+        : process.env.VERCEL_ENV === "preview"
+          ? "staging"
+          : "development",
+    release:
+      process.env.SENTRY_RELEASE ??
+      process.env.NEXT_PUBLIC_SENTRY_RELEASE ??
+      "local",
+    tracesSampleRate: 0.1,
+    // Skip profiling until someone measures its cost. Next's Turbopack trace
+    // passes through it anyway; the CPU overhead of sampling at 10% on every
+    // Lambda invocation is worth deferring until we have a baseline.
+    profilesSampleRate: 0,
+    beforeSend(event) {
+      if (!event) return null;
+
+      const redact = (text: string) =>
+        text
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+          .replace(
+            /\bBearer\s+[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+            "Bearer [token]"
+          );
+
+      // The server error tracking module already captures the same events and
+      // pages Discord. Do not duplicate the alerting; use Sentry as the trace
+      // system instead. Drop breadcrumb payloads that would carry raw request
+      // bodies or session cookies.
+      if (event.breadcrumbs) {
+        event.breadcrumbs = event.breadcrumbs.map((b) => ({
+          ...b,
+          data: Object.fromEntries(
+            Object.entries(b.data ?? {}).filter(
+              ([key]) =>
+                !/secret|password|token|authorization|cookie|credit|card/i.test(
+                  key
+                )
+            )
+          ),
+        }));
+      }
+
+      if (event.request?.cookies) {
+        event.request.cookies = Object.fromEntries(
+          Object.entries(event.request.cookies).filter(
+            ([key]) =>
+              !/secret|password|token|authorization|cookie|credit|card|_key/i.test(
+                key
+              )
+          )
+        );
+      }
+      if (event.request?.headers) {
+        delete event.request.headers["Authorization"];
+        delete event.request.headers["Cookie"];
+      }
+
+      // Preserve the message shape used by /api/health / Discord so a human can
+      // read one incident across both sinks without opening a separate dashboard.
+      if (event.message) {
+        event.message = redact(String(event.message).slice(0, 500));
+      }
+      if (event.exception?.values) {
+        event.exception.values = event.exception.values.map((v) => ({
+          ...v,
+          value: v.value ? redact(String(v.value).slice(0, 1000)) : v.value,
+        }));
+      }
+
+      // Join a Sentry issue to the structured log line for the same request:
+      // both carry the request id, so a human can pivot from one to the other
+      // without opening the platform's raw logs. `currentRequestId` reads the
+      // open AsyncLocalStorage scope synchronously — inside beforeSend that
+      // scope is still live, which is why the correlation lives here on the
+      // server and not in the browser config.
+      event.tags = {
+        ...(event.tags ?? {}),
+        requestId: currentRequestId() ?? "none",
+      };
+
+      return event;
+    },
+  });
+}

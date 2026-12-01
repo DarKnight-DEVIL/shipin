@@ -168,6 +168,23 @@ export async function register() {
     );
   }
 
+  // Wire the server-side Sentry SDK into the process. The init module is a
+  // side-effect import — nothing is exported from it, but its `Sentry.init` runs
+  // when the file is evaluated. Kept behind the same gate as the Discord
+  // pipeline so a missing or empty SENTRY_DSN leaves the deployment healthy
+  // (the /api/health probe reports `sentry: false` in that state). A non-empty
+  // DSN means the SDK starts capturing unhandled promise rejections, node
+  // warnings, and HTTP instrumented spans automatically; our own handlers
+  // still call `captureServerError` explicitly for deduplication and alerting.
+  try {
+    await import("@/sentry.server.config");
+  } catch (error) {
+    childLogger({ service: "instrumentation" }).warn(
+      "[instrumentation] Sentry server initialization failed",
+      { error: error instanceof Error ? error.message : String(error) }
+    );
+  }
+
   // Initialize App Check client once at boot to avoid per-request dynamic import overhead.
   // The dynamic import in verifyAppCheckRequest avoids ERR_REQUIRE_ESM at module scope,
   // but after this boot-time initialization we can reuse the same instance.

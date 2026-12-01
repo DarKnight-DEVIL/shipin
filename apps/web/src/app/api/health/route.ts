@@ -38,7 +38,7 @@
 
 import { NextResponse } from "next/server";
 
-import { isProduction } from "@/config/env";
+import { isProduction, serverEnv } from "@/config/env";
 import { getAppCheckStatus } from "@/lib/appCheck";
 import {
   readAlertDeliveryStatus,
@@ -325,6 +325,16 @@ export async function GET() {
             : "placeholder (development only)",
       },
       whatsapp: whatsappStatus,
+      sentry: {
+        configured: Boolean(serverEnv.SENTRY_DSN),
+        release:
+          process.env.SENTRY_RELEASE ??
+          process.env.NEXT_PUBLIC_SENTRY_RELEASE ??
+          "local",
+        // Source maps are only active when SENTRY_AUTH_TOKEN is present at build
+        // time; a DSN without one leaves traces minified but still ingestible.
+        sourceMapsEnabled: Boolean(process.env.SENTRY_AUTH_TOKEN),
+      },
       ...(missingSharedStore
         ? {
             warning:

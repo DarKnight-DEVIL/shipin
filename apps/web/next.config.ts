@@ -50,7 +50,9 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": [...STANDALONE_OUTPUT_EXCLUDES],
   },
-  productionBrowserSourceMaps: false,
+  productionBrowserSourceMaps: Boolean(
+    process.env.SENTRY_AUTH_TOKEN?.trim()
+  ),
   poweredByHeader: false,
   // Workspace packages ship TypeScript sources rather than a build output, so
   // Next has to compile them as part of the app graph.

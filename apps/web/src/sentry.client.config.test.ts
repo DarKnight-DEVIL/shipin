@@ -1,0 +1,89 @@
+﻿/**
+ * `sentry.client.config` — guards around the browser-side Sentry init.
+ *
+ * Gated on `NEXT_PUBLIC_SENTRY_DSN`; without it the SDK stays disabled so the
+ * app boots even when no Sentry project is provisioned. With a DSN, `beforeSend`
+ * strips PII from the event before it leaves the browser.
+ */
+
+import { describe, expect, it, vi, beforeEach } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  sentry: {
+    init: vi.fn(),
+  },
+}));
+
+vi.mock("@sentry/nextjs", () => mocks.sentry);
+
+describe("sentry.client.config", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    mocks.sentry.init.mockReset();
+    delete (globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"];
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "");
+    vi.stubEnv("NODE_ENV", "test");
+  });
+
+  it("sets a global marker and skips init when no DSN is configured", async () => {
+    await import("@/sentry.client.config");
+
+    expect(mocks.sentry.init).not.toHaveBeenCalled();
+    expect((globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"]).toBe(true);
+  });
+
+  it("calls init with production environment when VERCEL_ENV=production", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+
+    await import("@/sentry.client.config");
+
+    expect(mocks.sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dsn: "https://key@sentry.io/1",
+        environment: "production",
+      })
+    );
+  });
+
+  it("falls back to 'local' when neither release variable is set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "");
+
+    await import("@/sentry.client.config");
+
+    expect(mocks.sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ release: "local" })
+    );
+  });
+
+  it("redacts emails and tokens from exceptions in beforeSend", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+
+    await import("@/sentry.client.config");
+
+    const beforeSend = mocks.sentry.init.mock.calls[0][0].beforeSend;
+    const event = {
+      message: "Unhandled: contact admin@example.com or call +1-555-0199",
+      exception: {
+        values: [{ type: "TypeError", value: "null ref at https://example.com/path?q=admin@example.com" }],
+      },
+      request: { headers: { Authorization: "Bearer eyJhbGciOi.eyJzdWIiOi.J9sig" } },
+    };
+
+    const result = beforeSend(event as unknown as Parameters<typeof beforeSend>[0]);
+
+    expect(result).toBeTruthy();
+    const msg = (result as typeof event).message as string;
+    // Emails are redacted at the server level; the client config does not strip
+    // phone numbers so this diagnostic value survives intentionally.
+    expect(msg).not.toContain("admin@example.com");
+    expect(msg).toContain("[email]");
+    const excValue = (result as typeof event).exception.values[0].value as string;
+    expect(excValue).not.toContain("admin@example.com");
+    expect((result as typeof event).request.headers.Authorization).toBeUndefined();
+  });
+});
+

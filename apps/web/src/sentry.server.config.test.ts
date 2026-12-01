@@ -1,0 +1,97 @@
+﻿/**
+ * `sentry.server.config` — guards around the server-side Sentry init.
+ *
+ * This module is a side-effect entry point: it exports nothing and must be
+ * imported for `Sentry.init` to run. The tests exercise the same branches that
+ * the runtime hits at boot — absent DSN stays quiet, present DSN passes through
+ * `beforeSend`, and PII leaves the process redacted.
+ */
+
+import { describe, expect, it, vi, beforeEach } from "vitest";
+
+// Hoist so each test gets a fresh module graph; the real file registers once.
+const mocks = vi.hoisted(() => ({
+  sentry: {
+    init: vi.fn(),
+    captureException: vi.fn(),
+    setTags: vi.fn(),
+  },
+}));
+
+vi.mock("@sentry/nextjs", () => mocks.sentry);
+
+describe("sentry.server.config", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    mocks.sentry.init.mockReset();
+    vi.stubEnv("SENTRY_DSN", "");
+    vi.stubEnv("SENTRY_AUTH_TOKEN", "");
+    vi.stubEnv("SENTRY_RELEASE", "");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NODE_ENV", "test");
+  });
+
+  it("initializes with enabled=false when no DSN is configured", async () => {
+    await import("@/sentry.server.config");
+
+    expect(mocks.sentry.init).toHaveBeenCalledTimes(1);
+    const opts = mocks.sentry.init.mock.calls[0][0];
+    expect(opts.dsn).toBe("");
+    expect(opts.enabled).toBe(false);
+  });
+
+  it("passes the production environment when VERCEL_ENV=production", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("VERCEL_ENV", "production");
+
+    await import("@/sentry.server.config");
+
+    expect(mocks.sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dsn: "https://key@sentry.io/1",
+        environment: "production",
+      })
+    );
+  });
+
+  it("uses SENTRY_RELEASE before NEXT_PUBLIC_SENTRY_RELEASE before falling back to local", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("SENTRY_RELEASE", "server-sha-1");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "client-sha-2");
+
+    await import("@/sentry.server.config");
+
+    expect(mocks.sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ release: "server-sha-1" })
+    );
+  });
+
+  it("redacts emails and bearer tokens in beforeSend before sending upstream", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("VERCEL_ENV", "staging");
+
+    await import("@/sentry.server.config");
+
+    const beforeSend = mocks.sentry.init.mock.calls[0][0].beforeSend;
+    const event = {
+      message: "Firestore error: user jane@example.com auth Bearer eyJhbGciOi.eyJzdWIiOi.J9sig rejected",
+      exception: {
+        values: [{ type: "Error", value: "boom for user foo@host.com" }],
+      },
+      request: { cookies: { session: "abc", api_key: "secret123" }, headers: { Authorization: "Bearer tok" } },
+      breadcrumbs: [{ data: { password: "hidden", requestId: "req-1" } }],
+    };
+
+    const result = beforeSend(event as unknown as Parameters<typeof beforeSend>[0]);
+
+    expect(result).toBeTruthy();
+    expect((result as typeof event).message).not.toContain("jane@example.com");
+    expect((result as typeof event).exception.values[0].value).not.toContain("foo@host.com");
+    expect((result as typeof event).request.headers.Authorization).toBeUndefined();
+    expect((result as typeof event).request.cookies).not.toHaveProperty("api_key");
+    expect((result as typeof event).breadcrumbs?.[0].data).not.toHaveProperty("password");
+    expect((result as typeof event).breadcrumbs?.[0].data).toHaveProperty("requestId", "req-1");
+  });
+});
+

@@ -58,6 +58,7 @@
     "@aws-sdk/s3-request-presigner": "3.1181.0",
     "@paypal/react-paypal-js": "10.6.1",
     "@react-pdf/renderer": "4.9.2",
+    "@sentry/nextjs": "^10.78.0",
     "@shipin/config": "*",
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
