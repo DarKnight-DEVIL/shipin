@@ -85,6 +85,28 @@ describe("formDrafts", () => {
     expect(raw).not.toContain("DE89");
   });
 
+  it("keeps the snapshot until a form actually restores it", () => {
+    document.body.innerHTML = `
+      <form data-session-draft><input name="city" value="Pune" /></form>`;
+    expect(snapshotTypedWork()).toBe(1);
+
+    // The page mounts before the modal's form exists.
+    document.body.innerHTML = `<div id="page"></div>`;
+    expect(restoreTypedWork()).toBe(0);
+    expect(
+      window.sessionStorage.getItem("shipin:session-draft:/requests/new")
+    ).not.toBeNull();
+
+    // The form appears later and takes the draft.
+    document.body.innerHTML = `
+      <form data-session-draft><input name="city" value="" /></form>`;
+    expect(restoreTypedWork()).toBe(1);
+    expect(document.querySelector("input")!.value).toBe("Pune");
+    expect(
+      window.sessionStorage.getItem("shipin:session-draft:/requests/new")
+    ).toBeNull();
+  });
+
   it("does not overwrite a field the user has retyped", () => {
     document.body.innerHTML = `<form data-session-draft><input name="url" value="old" /></form>`;
     snapshotTypedWork();

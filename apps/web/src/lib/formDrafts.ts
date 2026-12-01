@@ -168,6 +168,12 @@ export function restoreTypedWork(page = sessionPageKey()): number {
     restored += 1;
   });
 
-  window.sessionStorage.removeItem(storageKey(page));
+  // Consume the snapshot only when a form actually took it. A page can mount
+  // before its form does — the address form lives inside a closed modal — and
+  // deleting on "0 restored" is what threw that draft away.
+  if (restored > 0) {
+    window.sessionStorage.removeItem(storageKey(page));
+  }
+
   return restored;
 }

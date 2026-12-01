@@ -40,19 +40,45 @@ export default function SessionExpiryGuard() {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  // After a reload or a return from sign-in, give the page's forms a moment to
-  // mount before filling them. Restoring only touches empty fields.
+  // After a reload or a return from sign-in, restore into a form that has
+  // mounted. A form can also appear later (the address form lives in a closed
+  // modal), so if nothing was filled the snapshot is kept and the DOM is
+  // watched until a form takes it.
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    let observer: MutationObserver | undefined;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+
+    const attempt = () => {
+      if (cancelled) return;
+
       const restored = restoreTypedWork();
-      if (restored > 0) {
-        toast.success(
-          `Restored ${restored} field${restored === 1 ? "" : "s"} you had typed.`
-        );
-      }
+      if (restored === 0) return;
+
+      toast.success(
+        `Restored ${restored} field${restored === 1 ? "" : "s"} you had typed.`
+      );
+      observer?.disconnect();
+      observer = undefined;
+    };
+
+    const initial = setTimeout(() => {
+      attempt();
+      if (cancelled || typeof MutationObserver === "undefined") return;
+
+      observer = new MutationObserver(() => {
+        if (debounce) clearTimeout(debounce);
+        debounce = setTimeout(attempt, 250);
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
     }, 800);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(initial);
+      if (debounce) clearTimeout(debounce);
+      observer?.disconnect();
+    };
   }, []);
 
   if (!expiry) return null;
