@@ -17,6 +17,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
+  currentUser: null as { emailVerified?: boolean } | null,
+  startPageSession: vi.fn(),
   initializeRecaptchaConfig: vi.fn(),
   getAppCheckToken: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
@@ -35,10 +37,20 @@ const h = vi.hoisted(() => ({
   fetch: vi.fn(),
 }));
 
-vi.mock("@/lib/firebase", () => ({
-  auth: { name: "test-auth" },
-  getAppCheckToken: (...args: unknown[]) => h.getAppCheckToken(...args),
-}));
+vi.mock("@/lib/firebase", () => {
+  // `currentUser` is a non-enumerable getter: the component reads it at
+  // mount, while the older assertions that compare the auth object stay
+  // byte-identical to `{ name: "test-auth" }`.
+  const auth = { name: "test-auth" } as { name: string; currentUser: unknown };
+  Object.defineProperty(auth, "currentUser", {
+    get: () => h.currentUser,
+    configurable: true,
+  });
+  return {
+    auth,
+    getAppCheckToken: (...args: unknown[]) => h.getAppCheckToken(...args),
+  };
+});
 
 vi.mock("firebase/auth", () => ({
   GoogleAuthProvider: class GoogleAuthProvider {
@@ -57,6 +69,10 @@ vi.mock("firebase/auth", () => ({
   signInWithRedirect: (...args: unknown[]) => h.signInWithRedirect(...args),
   sendPasswordResetEmail: (...args: unknown[]) =>
     h.sendPasswordResetEmail(...args),
+}));
+
+vi.mock("@/lib/pageSessionClient", () => ({
+  startPageSession: (...args: unknown[]) => h.startPageSession(...args),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -156,6 +172,8 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ uid: "user-1", role: "customer" });
   h.createUserProfile.mockReset().mockResolvedValue(undefined);
+  h.startPageSession.mockReset().mockResolvedValue(undefined);
+  h.currentUser = null;
   h.searchParams = new URLSearchParams();
   h.fetch.mockReset().mockResolvedValue({
     ok: true,
@@ -766,5 +784,48 @@ describe("LoginClient: App Check errors", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Incorrect email or password.");
     expect(alert).not.toHaveTextContent("App Check");
+  });
+});
+
+describe("LoginClient: already-signed-in resume", () => {
+  // Regression: a user with a live session (e.g. signed in via Google
+  // earlier) could open /login, type wrong credentials into the still-
+  // interactive form, read an error, and be redirected a second later —
+  // which read exactly like the wrong password logging them in. The form
+  // must yield to the resume instead of racing it.
+  it("shows the resuming notice instead of the form, then redirects", async () => {
+    h.currentUser = { emailVerified: true };
+
+    render(<LoginClient />);
+
+    expect(
+      await screen.findByText(/already signed in/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+    expect(await vi.waitFor(() => expect(h.replace).toHaveBeenCalled()));
+    expect(h.replace).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("falls back to the form when the page session cannot be minted", async () => {
+    h.currentUser = { emailVerified: true };
+    h.startPageSession.mockRejectedValue(new Error("app check blocked"));
+
+    render(<LoginClient />);
+
+    // The honest fallback: the form comes back and no redirect happens.
+    expect(await screen.findByLabelText("Email address")).toBeInTheDocument();
+    expect(h.replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves the form alone for a user who is not verified", async () => {
+    // A signed-in but unverified user is handled by the verify-email flow,
+    // not the resume, so the form must stay interactive.
+    h.currentUser = { emailVerified: false };
+
+    render(<LoginClient />);
+
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+    expect(screen.queryByText(/already signed in/i)).not.toBeInTheDocument();
+    expect(h.startPageSession).not.toHaveBeenCalled();
   });
 });

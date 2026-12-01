@@ -149,6 +149,21 @@ export default function LoginClient() {
    */
   const [signedInAtMount] = useState(() => auth.currentUser);
 
+  /**
+   * True while the mount redirect for an already-signed-in user is in flight.
+   * The login page then shows a resuming notice instead of the form: without
+   * this, a user with a live session (e.g. signed in via Google earlier) can
+   * type wrong credentials into the form, read an error, and be redirected a
+   * second later — which reads exactly like the wrong password logging them
+   * in. The form must never race the resume.
+   *
+   * Derived, not effect-set: a verified user at mount is resuming from the
+   * first render, and only a failed page-session mint flips it back.
+   */
+  const [sessionMintFailed, setSessionMintFailed] = useState(false);
+  const resumingSession =
+    Boolean(signedInAtMount?.emailVerified) && !sessionMintFailed;
+
   useEffect(() => {
     if (!signedInAtMount?.emailVerified) return;
 
@@ -160,6 +175,7 @@ export default function LoginClient() {
       } catch {
         // Stay on the form. Minting can fail (blocked App Check, offline), and
         // bouncing back to /login would loop; the form is the honest fallback.
+        setSessionMintFailed(true);
         return;
       }
 
@@ -674,6 +690,22 @@ export default function LoginClient() {
       }
       setLoading(false);
     }
+  }
+
+  // An already-signed-in user mid-resume must not see an interactive form:
+  // submissions here only produce confusing errors before the redirect lands.
+  if (resumingSession) {
+    return (
+      <main className={`login ${display.variable}`}>
+        <section className="login__panel">
+          <div className="login__card">
+            <Logo small />
+            <h1 className="login__title">You&apos;re already signed in</h1>
+            <p className="login__sub">Taking you to your dashboard…</p>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
