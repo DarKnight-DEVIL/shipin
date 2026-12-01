@@ -5,6 +5,8 @@
  * server is ready to handle requests. Used for startup validation.
  */
 
+import * as Sentry from "@sentry/nextjs";
+
 import { childLogger } from "@/lib/logger";
 import { installRequestContext } from "@/lib/requestContext";
 import { appCheckLogger } from "@/lib/appCheck";
@@ -170,19 +172,35 @@ export async function register() {
 
   // Wire the server-side Sentry SDK into the process. The init module is a
   // side-effect import — nothing is exported from it, but its `Sentry.init` runs
-  // when the file is evaluated. Kept behind the same gate as the Discord
-  // pipeline so a missing or empty SENTRY_DSN leaves the deployment healthy
-  // (the /api/health probe reports `sentry: false` in that state). A non-empty
-  // DSN means the SDK starts capturing unhandled promise rejections, node
-  // warnings, and HTTP instrumented spans automatically; our own handlers
-  // still call `captureServerError` explicitly for deduplication and alerting.
-  try {
-    await import("@/sentry.server.config");
-  } catch (error) {
-    childLogger({ service: "instrumentation" }).warn(
-      "[instrumentation] Sentry server initialization failed",
-      { error: error instanceof Error ? error.message : String(error) }
-    );
+  // when the file is evaluated. Gated on the Node runtime: instrumentation also
+  // runs in the edge runtime, where the node-oriented config does not belong.
+  // A missing or empty SENTRY_DSN leaves the deployment healthy (the
+  // /api/health probe reports `sentry: false` in that state). A non-empty DSN
+  // means the SDK starts capturing unhandled promise rejections, node warnings,
+  // and HTTP instrumented spans automatically; our own handlers still call
+  // `captureServerError` explicitly for deduplication and alerting.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    try {
+      await import("@/sentry.server.config");
+    } catch (error) {
+      childLogger({ service: "instrumentation" }).warn(
+        "[instrumentation] Sentry server initialization failed",
+        { error: error instanceof Error ? error.message : String(error) }
+      );
+    }
+  }
+
+  // The edge runtime gets its own config the same way: without it, middleware
+  // errors never reach Sentry.
+  if (process.env.NEXT_RUNTIME === "edge") {
+    try {
+      await import("@/sentry.edge.config");
+    } catch (error) {
+      childLogger({ service: "instrumentation" }).warn(
+        "[instrumentation] Sentry edge initialization failed",
+        { error: error instanceof Error ? error.message : String(error) }
+      );
+    }
   }
 
   // Initialize App Check client once at boot to avoid per-request dynamic import overhead.
@@ -217,3 +235,12 @@ export async function register() {
     }
   }
 }
+
+/*
+ * Next.js calls this for every unhandled request error (route handlers, RSC
+ * render, middleware) with the request and span attached. Without it, Sentry
+ * only sees boot-time and explicitly captured errors - a thrown route error
+ * never reaches the tracker. Gated by Sentry itself: with no DSN configured
+ * the capture is a no-op, so this export is safe in every deployment.
+ */
+export const onRequestError = Sentry.captureRequestError;
