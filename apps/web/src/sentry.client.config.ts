@@ -31,8 +31,12 @@ if (!dsn) {
           ? "staging"
           : "development",
     // An empty-string variable counts as unset: `??` alone would ship "" as
-    // the release and split events across phantom releases.
-    release: process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() || "local",
+    // the release and split events across phantom releases. Vercel's injected
+    // commit SHA gives per-deploy grouping without operator config.
+    release:
+      process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+      "local",
     tracesSampleRate: process.env.NODE_ENV === "development" ? 0 : 0.1,
     attachStacktrace: true,
     // Do not include the full request payload — the server-side handler already

@@ -330,6 +330,7 @@ export async function GET() {
         release:
           process.env.SENTRY_RELEASE ??
           process.env.NEXT_PUBLIC_SENTRY_RELEASE ??
+          process.env.VERCEL_GIT_COMMIT_SHA ??
           "local",
         // Source maps are only active when SENTRY_AUTH_TOKEN is present at build
         // time; a DSN without one leaves traces minified but still ingestible.

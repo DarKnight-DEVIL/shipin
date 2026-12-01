@@ -34,6 +34,10 @@ if (!dsn) {
     release:
       process.env.SENTRY_RELEASE ??
       process.env.NEXT_PUBLIC_SENTRY_RELEASE ??
+      // Vercel injects the deploy's commit SHA at runtime: without an
+      // operator-set release, events still group per deployment instead of
+      // collapsing into the meaningless "local".
+      process.env.VERCEL_GIT_COMMIT_SHA ??
       "local",
     tracesSampleRate: 0.1,
     // Skip profiling until someone measures its cost. Next's Turbopack trace

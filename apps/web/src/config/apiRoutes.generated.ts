@@ -82,6 +82,7 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/requests/[requestId]/shipment-status",
   "/api/requests/[requestId]/status",
   "/api/send-email",
+  "/api/sentry-prod-check",
   "/api/support/[ticketId]/message",
   "/api/tracking/[trackingId]",
   "/api/user/age-verification",

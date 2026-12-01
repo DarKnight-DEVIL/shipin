@@ -117,6 +117,7 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   "/api/send-email": "admin",
   "/api/whatsapp": "admin",
   "/api/compliance": "admin",
+  "/api/sentry-prod-check": "public",
 };
 
 export type RouteClassification = RouteAuth | "unclassified";
