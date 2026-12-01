@@ -133,6 +133,8 @@ describe("POST /api/user/password", () => {
     );
 
     expect(response.status).toBe(429);
+    // Seconds, so a client can wait the budget out instead of guessing.
+    expect(response.headers.get("retry-after")).toBe("900");
     await expect(response.json()).resolves.toMatchObject({
       code: "PASSWORD_VERIFY_LOCKED",
       error: "Too many failed attempts. Try again in 15 minutes.",

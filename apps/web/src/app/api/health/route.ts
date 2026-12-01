@@ -273,7 +273,8 @@ export async function GET() {
               warning:
                 "Alert deliveries to the operator webhook failed recently — check the webhook URL and the sink's status; incidents in this window were logged but may not have paged anyone.",
             }
-          : {}),        ...(isProduction && !alertTarget.configured
+          : {}),
+        ...(isProduction && !alertTarget.configured
           ? {
               warning:
                 "No alert webhook is configured (APP_CHECK_ALERT_WEBHOOK_URL), so an App Check quota outage would be reported only by this probe. Set it to a Discord webhook URL or alert on status != healthy.",
@@ -301,7 +302,12 @@ export async function GET() {
             }
           : {}),
       },
-      mfaDenylist,
+      /*
+       * Boolean by contract. An unauthenticated probe may report that
+       * revocations are not being enforced, but not the breaker's mode, its
+       * failure count or how long the fail-open window has left.
+       */
+      mfaDenylist: { degraded: mfaDenylist.degraded },
       crons: {
         jobs: cronFreshness.jobs,
         stale: cronFreshness.stale,

@@ -63,9 +63,10 @@ describe("recordAppCheckFailureReason", () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    // The stored field is the fixed label, not the caller's detail.
     expect(hincrby).toHaveBeenCalledWith(
       DETAIL_HASH,
-      `${Math.floor(NOW / BUCKET_MS)}:token expired`,
+      `${Math.floor(NOW / BUCKET_MS)}:unrecognized`,
       1
     );
     // Without the expiry the hash grows forever, one field per distinct message.
@@ -90,30 +91,60 @@ describe("recordAppCheckFailureReason", () => {
   });
 
   it("counts locally when there is no shared store, and health reports it", async () => {
-    recordAppCheckFailureReason("no site key", NOW);
+    recordAppCheckFailureReason("invalid-signature", NOW);
 
     const status = await readAppCheckRejections(NOW);
 
     // The local map is what a development deployment, or a degraded store, reports.
-    expect(status.invalidReasons["no site key"]).toBe(1);
+    expect(status.invalidReasons["invalid-signature"]).toBe(1);
   });
 
-  it("keeps a label that itself contains the separator", async () => {
-    recordAppCheckFailureReason("400: something: odd", NOW);
+  it("collapses a free-form detail instead of publishing it", async () => {
+    recordAppCheckFailureReason("unrecognized|no-code|store said: nope", NOW);
 
     const status = await readAppCheckRejections(NOW);
 
-    // Only the leading bucket is parsed apart; the rest is the label an operator reads.
-    expect(status.invalidReasons["400: something: odd"]).toBe(1);
+    // The probe is public: only a fixed label is reported, never the detail.
+    expect(status.invalidReasons).toEqual({ unrecognized: 1 });
+  });
+
+  it("strips token claims recorded beside the label", async () => {
+    recordAppCheckFailureReason(
+      "audience-mismatch len=847 parts=3 aud=123456789 iss=https://securetoken.googleapis.com expires-in=-5s",
+      NOW
+    );
+
+    const status = await readAppCheckRejections(NOW);
+
+    expect(status.invalidReasons).toEqual({ "audience-mismatch": 1 });
+    expect(JSON.stringify(status.invalidReasons)).not.toContain("aud=");
+  });
+
+  it("normalises a bucket written before the allowlist", async () => {
+    state.redis = {
+      hincrby: vi.fn(),
+      expire: vi.fn(),
+      hgetall: vi.fn(async (key: string) => {
+        if (key !== DETAIL_HASH) return {};
+
+        return {
+          [`${Math.floor(NOW / BUCKET_MS)}:audience-mismatch aud=123456789 iss=https://securetoken.googleapis.com`]: 2,
+        };
+      }),
+    };
+
+    const status = await readAppCheckRejections(NOW);
+
+    expect(status.invalidReasons).toEqual({ "audience-mismatch": 2 });
   });
 
   it("aggregates the same reason across buckets", async () => {
-    recordAppCheckFailureReason("token expired", NOW);
-    recordAppCheckFailureReason("token expired", NOW + BUCKET_MS);
+    recordAppCheckFailureReason("time-invalid", NOW);
+    recordAppCheckFailureReason("time-invalid", NOW + BUCKET_MS);
 
     const status = await readAppCheckRejections(NOW + BUCKET_MS);
 
-    expect(status.invalidReasons["token expired"]).toBe(2);
+    expect(status.invalidReasons["time-invalid"]).toBe(2);
   });
 });
 

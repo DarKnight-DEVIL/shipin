@@ -164,7 +164,11 @@ describe("recordAppCheckRejection / readAppCheckRejections", () => {
 
   it("writes the reason alongside the total", async () => {
     const hincrby = vi.fn().mockResolvedValue(1);
-    state.redis = { hincrby, expire: vi.fn().mockResolvedValue(1), hgetall: vi.fn().mockResolvedValue({}) };
+    state.redis = {
+      hincrby,
+      expire: vi.fn().mockResolvedValue(1),
+      hgetall: vi.fn().mockResolvedValue({}),
+    };
 
     recordAppCheckRejection("missing", bucketAt(0));
     await Promise.resolve();
@@ -201,12 +205,15 @@ describe("recordAppCheckRejection / readAppCheckRejections", () => {
 });
 
 describe("failure reason storage", () => {
-  it("keeps a label that contains the field separator", async () => {
-    // The label is free-form ("unrecognized|<code>|<message>") and was stored
-    // as `bucket:label`. Splitting on every colon truncated it to its first
-    // word, so a diagnostic meant to end the guessing printed nothing useful.
+  it("publishes a fixed label for a legacy free-form bucket", async () => {
+    /*
+     * Buckets used to store "unrecognized|<code>|<message>" (and, later, the
+     * rejected token's claims beside the label). The probe is public, so the
+     * free-form detail collapses to the allowlisted label on read.
+     */
     const bucket = String(Math.floor(Date.now() / 5 / 60 / 1000));
-    const label = "unrecognized|no-code|The provided App Check token is invalid.";
+    const label =
+      "unrecognized|no-code|The provided App Check token is invalid.";
 
     state.redis = {
       hincrby: vi.fn().mockResolvedValue(1),
@@ -220,13 +227,19 @@ describe("failure reason storage", () => {
 
     const status = await readAppCheckRejections(Date.now());
 
-    expect(status.invalidReasons[label]).toBe(2);
+    expect(status.invalidReasons).toEqual({ unrecognized: 2 });
   });
 });
 
 describe("reportAppCheckSpike", () => {
   it("alerts once per bucket and not again for the same window", () => {
-    const status = { recentRejections: 50, spike: true, missing: 0, invalid: 0, invalidReasons: {} };
+    const status = {
+      recentRejections: 50,
+      spike: true,
+      missing: 0,
+      invalid: 0,
+      invalidReasons: {},
+    };
 
     expect(reportAppCheckSpike(status, bucketAt(0))).toBe(true);
     expect(captureAlert).toHaveBeenCalledTimes(1);
@@ -237,7 +250,13 @@ describe("reportAppCheckSpike", () => {
   });
 
   it("alerts again only when a new bucket spikes", () => {
-    const status = { recentRejections: 50, spike: true, missing: 0, invalid: 0, invalidReasons: {} };
+    const status = {
+      recentRejections: 50,
+      spike: true,
+      missing: 0,
+      invalid: 0,
+      invalidReasons: {},
+    };
     reportAppCheckSpike(status, bucketAt(0));
 
     expect(reportAppCheckSpike(status, bucketAt(1))).toBe(true);
@@ -246,7 +265,16 @@ describe("reportAppCheckSpike", () => {
 
   it("stays silent below the threshold", () => {
     expect(
-      reportAppCheckSpike({ recentRejections: 3, spike: false, missing: 0, invalid: 0, invalidReasons: {} }, bucketAt(0))
+      reportAppCheckSpike(
+        {
+          recentRejections: 3,
+          spike: false,
+          missing: 0,
+          invalid: 0,
+          invalidReasons: {},
+        },
+        bucketAt(0)
+      )
     ).toBe(false);
     expect(captureAlert).not.toHaveBeenCalled();
   });
@@ -256,7 +284,13 @@ describe("buildAppCheckAlertPayload", () => {
   it("carries the title, the count, the threshold and a timestamp", () => {
     const now = bucketAt(0);
     const payload = buildAppCheckAlertPayload(
-      { recentRejections: 42, spike: true, missing: 0, invalid: 0, invalidReasons: {} },
+      {
+        recentRejections: 42,
+        spike: true,
+        missing: 0,
+        invalid: 0,
+        invalidReasons: {},
+      },
       now
     );
 
@@ -281,7 +315,13 @@ describe("buildAppCheckAlertPayload", () => {
   it("names the deployment environment from VERCEL_ENV when present", () => {
     process.env.VERCEL_ENV = "production";
     const payload = buildAppCheckAlertPayload(
-      { recentRejections: 30, spike: true, missing: 0, invalid: 0, invalidReasons: {} },
+      {
+        recentRejections: 30,
+        spike: true,
+        missing: 0,
+        invalid: 0,
+        invalidReasons: {},
+      },
       bucketAt(0)
     );
 
@@ -295,7 +335,13 @@ describe("buildAppCheckAlertPayload", () => {
 
   it("reminds the on-call of the escape hatch", () => {
     const payload = buildAppCheckAlertPayload(
-      { recentRejections: 99, spike: true, missing: 0, invalid: 0, invalidReasons: {} },
+      {
+        recentRejections: 99,
+        spike: true,
+        missing: 0,
+        invalid: 0,
+        invalidReasons: {},
+      },
       bucketAt(0)
     );
     const remediation = payload.embeds[0].fields.find(
@@ -320,7 +366,9 @@ describe("resolveAppCheckAlertWebhookUrl", () => {
   it("falls back to the breach webhook when the dedicated one is unset", () => {
     process.env.BREACH_ALERT_WEBHOOK_URL = "https://discord.test/breach";
 
-    expect(resolveAppCheckAlertWebhookUrl()).toBe("https://discord.test/breach");
+    expect(resolveAppCheckAlertWebhookUrl()).toBe(
+      "https://discord.test/breach"
+    );
   });
 
   it("returns null when neither variable is configured", () => {
@@ -363,7 +411,13 @@ describe("getAppCheckAlertTarget", () => {
 
 describe("dispatchAppCheckAlert", () => {
   const payload = buildAppCheckAlertPayload(
-    { recentRejections: 25, spike: true, missing: 0, invalid: 0, invalidReasons: {} },
+    {
+      recentRejections: 25,
+      spike: true,
+      missing: 0,
+      invalid: 0,
+      invalidReasons: {},
+    },
     1_700_000_000_000
   );
 
@@ -417,8 +471,18 @@ describe("dispatchAppCheckAlert", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 });
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(reportAppCheckSpike({ recentRejections: 40, spike: true, missing: 0, invalid: 0, invalidReasons: {} }, bucketAt(0)))
-      .toBe(true);
+    expect(
+      reportAppCheckSpike(
+        {
+          recentRejections: 40,
+          spike: true,
+          missing: 0,
+          invalid: 0,
+          invalidReasons: {},
+        },
+        bucketAt(0)
+      )
+    ).toBe(true);
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls[0][0]).toBe("https://discord.test/hook");

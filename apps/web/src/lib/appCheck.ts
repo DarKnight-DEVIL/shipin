@@ -118,7 +118,10 @@ export function reportAppCheckStatus(): AppCheckConfiguration {
 export function sanitizeAppCheckMessage(message: string): string {
   return message
     .replace(/ey[A-Za-z0-9_-]{6,}(\.[A-Za-z0-9_-]+){0,2}/g, "[jwt]")
-    .replace(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g, "[uuid]")
+    .replace(
+      /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g,
+      "[uuid]"
+    )
     .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "[opaque]")
     .replace(/\s+/g, " ")
     .trim();
@@ -140,7 +143,10 @@ export function describeAppCheckTokenClaims(token: string): string {
     }
 
     const decoded = JSON.parse(
-      Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")
+      Buffer.from(
+        payload.replace(/-/g, "+").replace(/_/g, "/"),
+        "base64"
+      ).toString("utf8")
     ) as { aud?: unknown; iss?: unknown; exp?: unknown };
 
     const aud = Array.isArray(decoded.aud)
@@ -174,7 +180,7 @@ export function describeAppCheckTokenClaims(token: string): string {
 export function classifyAppCheckFailure(error: unknown): string {
   const code =
     typeof (error as { code?: unknown }).code === "string"
-      ? ((error as { code: string }).code)
+      ? (error as { code: string }).code
       : "";
   const message = error instanceof Error ? error.message : String(error);
 
@@ -187,8 +193,11 @@ export function classifyAppCheckFailure(error: unknown): string {
   if (message.includes('"sub"')) return "subject-missing";
   if (/expired|is not yet valid/i.test(message)) return "time-invalid";
   if (message.includes("Invalid token signature")) return "invalid-signature";
-  if (message.includes("Decoding App Check token failed")) return "token-not-decodable";
-  if (/fetch|network|socket|timeout|ECONN|ENOTFOUND|getaddrinfo/i.test(message)) {
+  if (message.includes("Decoding App Check token failed"))
+    return "token-not-decodable";
+  if (
+    /fetch|network|socket|timeout|ECONN|ENOTFOUND|getaddrinfo/i.test(message)
+  ) {
     return "jwks-unreachable";
   }
 
@@ -230,9 +239,12 @@ export async function verifyAppCheckRequest(
       reason,
       claims: describeAppCheckTokenClaims(token),
     });
-    recordAppCheckFailureReason(
-      `${reason} ${describeAppCheckTokenClaims(token)}`
-    );
+    /*
+     * The reason only. The claim detail above stays in the log line: this
+     * counter is published by the unauthenticated health probe, where a token's
+     * `aud` and `iss` are internal detail rather than diagnosis.
+     */
+    recordAppCheckFailureReason(reason);
     return "invalid";
   }
 }

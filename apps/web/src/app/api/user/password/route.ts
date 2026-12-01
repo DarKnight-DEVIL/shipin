@@ -153,7 +153,16 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           }.`,
           code: "PASSWORD_VERIFY_LOCKED",
         },
-        { status: 429, headers: NO_STORE }
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE,
+            // Seconds per RFC 9110, so a client waits the budget out instead of
+            // guessing and spending another refusal. The window is always
+            // positive here, so this rounds up to at least one second.
+            "Retry-After": String(Math.ceil(reservation.retryAfterMs / 1000)),
+          },
+        }
       );
     }
 

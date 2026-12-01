@@ -177,7 +177,8 @@ vi.mock("@/lib/redisRateLimiter", () => ({
    * every call while a truthiness check would keep answering `healthy`.
    */
   getRateLimitStoreStatus: () => {
-    const configured = /^https:\/\/\S+$/.test(state.url) && Boolean(state.token);
+    const configured =
+      /^https:\/\/\S+$/.test(state.url) && Boolean(state.token);
     return { configured, degraded: state.isProduction && !configured };
   },
   /**
@@ -214,21 +215,16 @@ beforeEach(() => {
 });
 
 describe("GET /api/health", () => {
-  it("reports the MFA revocation list, so a bypass is never silent", async () => {
+  it("reports only whether MFA revocations are being enforced", async () => {
     const response = await GET();
     const body = await response.json();
 
     /*
-     * `degraded: true` here would mean elevation sessions are being accepted without a
-     * revocation check, which is the one state where a revoked admin keeps working. It
-     * has to be readable from a probe, not only from a log line.
+     * A bypass has to be readable from a probe, not only from a log line — but
+     * this probe is public, so the flag is all it may carry: no breaker mode, no
+     * failure count, no window in which revocation is skipped.
      */
-    expect(body.mfaDenylist).toMatchObject({
-      mode: "closed",
-      degraded: false,
-      consecutiveFailures: 0,
-    });
-    expect(body.mfaDenylist.degradedAccepts).toEqual(expect.any(Number));
+    expect(body.mfaDenylist).toEqual({ degraded: false });
   });
 
   it("reports the WhatsApp channel configuration", async () => {
@@ -522,7 +518,8 @@ describe("GET /api/health", () => {
     expect(body.alerting.warning).toContain("APP_CHECK_ALERT_WEBHOOK_URL");
   });
 
-  it("reports degraded when production tracking serves the placeholder feed", async () => {    state.isProduction = true;
+  it("reports degraded when production tracking serves the placeholder feed", async () => {
+    state.isProduction = true;
     state.url = "https://t.upstash.io";
     state.token = "tok";
     state.indiaPostUrl = "https://tracking.example";

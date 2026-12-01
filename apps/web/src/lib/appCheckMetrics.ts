@@ -87,9 +87,12 @@ export function recordAppCheckRejection(
     // that must not wait on the counter, and a chain would put the reason and
     // the TTL behind the first write's latency.
     const warn = (error: unknown) =>
-      logger.warn("Could not record an App Check rejection in the shared store", {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      logger.warn(
+        "Could not record an App Check rejection in the shared store",
+        {
+          error: error instanceof Error ? error.message : String(error),
+        }
+      );
 
     void client.hincrby(REJECTION_HASH, String(bucket), 1).catch(warn);
     void client.hincrby(REASON_HASH, reasonField, 1).catch(warn);
@@ -102,14 +105,42 @@ export function recordAppCheckRejection(
 }
 
 /**
+ * The only reason labels `/api/health` may publish.
+ *
+ * `classifyAppCheckFailure` can carry a fallback detail (a code and a message
+ * excerpt), and buckets written before this allowlist recorded the rejected
+ * token's claims beside the label. The probe is unauthenticated, so anything
+ * that is not one of these fixed labels is published as `unrecognized`.
+ */
+const APP_CHECK_REASON_LABELS = new Set([
+  "no-admin-app",
+  "no-project-id",
+  "audience-mismatch",
+  "algorithm-mismatch",
+  "issuer-mismatch",
+  "subject-missing",
+  "time-invalid",
+  "invalid-signature",
+  "token-not-decodable",
+  "jwks-unreachable",
+]);
+
+/** Collapse a recorded detail to one fixed, publishable label. */
+function appCheckReasonLabel(detail: string): string {
+  const label = detail.split(/[\s|]/, 1)[0];
+
+  return APP_CHECK_REASON_LABELS.has(label) ? label : "unrecognized";
+}
+
+/**
  * Record why an invalid token failed verification: a fixed label, never the
- * token. Fire-and-forget, like the counter above.
+ * token and never the detail. Fire-and-forget, like the counter above.
  */
 export function recordAppCheckFailureReason(
   detail: string,
   now = Date.now()
 ): void {
-  const field = `${currentBucket(now)}:${detail}`;
+  const field = `${currentBucket(now)}:${appCheckReasonLabel(detail)}`;
 
   const client = getSharedRedisClient();
   if (client) {
@@ -135,7 +166,7 @@ export interface AppCheckRejectionStatus {
   missing: number;
   /** Of the above, requests that carried a token the server refused. */
   invalid: number;
-  /** Why those tokens were refused, by label (e.g. audience-mismatch). */
+  /** Why those tokens were refused, by fixed label (e.g. audience-mismatch). */
   invalidReasons: Record<string, number>;
 }
 
@@ -149,14 +180,16 @@ export async function readAppCheckRejections(
 
   const invalidReasons: Record<string, number> = {};
   const countDetail = (field: string, raw: unknown) => {
-    // First colon only: the label itself is free-form, and splitting on
-    // every colon silently truncated it to its first word.
+    // First colon only: the bucket is numeric, and a legacy field can carry
+    // colons in the detail that follows it.
     const splitAt = field.indexOf(":");
     const bucket = field.slice(0, splitAt);
     const detail = field.slice(splitAt + 1);
     if (Number(bucket) < oldest) return;
-    invalidReasons[detail] =
-      (invalidReasons[detail] ?? 0) + (Number(raw) || 0);
+    // Normalised again on read: a bucket written before the allowlist can still
+    // carry a token's claims in its field name.
+    const label = appCheckReasonLabel(detail);
+    invalidReasons[label] = (invalidReasons[label] ?? 0) + (Number(raw) || 0);
   };
 
   const countReason = (field: string, raw: unknown) => {
@@ -170,15 +203,16 @@ export async function readAppCheckRejections(
   const client = getSharedRedisClient();
   if (client) {
     try {
-      const stored = await client.hgetall<Record<string, unknown>>(
-        REJECTION_HASH
-      );
+      const stored =
+        await client.hgetall<Record<string, unknown>>(REJECTION_HASH);
       for (const [bucket, raw] of Object.entries(stored ?? {})) {
         if (Number(bucket) < oldest) continue;
         total += Number(raw) || 0;
       }
-      const reasons = await client.hgetall<Record<string, unknown>>(REASON_HASH);
-      const details = await client.hgetall<Record<string, unknown>>(DETAIL_HASH);
+      const reasons =
+        await client.hgetall<Record<string, unknown>>(REASON_HASH);
+      const details =
+        await client.hgetall<Record<string, unknown>>(DETAIL_HASH);
       for (const [field, raw] of Object.entries(details ?? {})) {
         countDetail(field, raw);
       }
@@ -193,10 +227,9 @@ export async function readAppCheckRejections(
         invalidReasons,
       };
     } catch (error) {
-      logger.warn(
-        "Could not read App Check rejections from the shared store",
-        { error: error instanceof Error ? error.message : String(error) }
-      );
+      logger.warn("Could not read App Check rejections from the shared store", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       // Fall through to the local counters rather than reporting a false zero.
     }
   }
@@ -287,9 +320,7 @@ export function getAppCheckAlertTarget(): {
 /** The deployment name Discord should show; Vercel sets VERCEL_ENV. */
 function deploymentEnvironment(): string {
   return (
-    process.env.VERCEL_ENV?.trim() ||
-    process.env.NODE_ENV?.trim() ||
-    "unknown"
+    process.env.VERCEL_ENV?.trim() || process.env.NODE_ENV?.trim() || "unknown"
   );
 }
 
