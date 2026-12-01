@@ -6,8 +6,7 @@ import "./globals.css";
 import ThemeProvider from "@/components/ThemeProvider";
 import AuthRedirectHandler from "@/components/AuthRedirectHandler";
 import CookieBanner from "@/components/CookieBanner";
-import { OfflineBanner } from "@/components/ui";
-import SessionExpiryGuard from "@/components/SessionExpiryGuard";
+import GlobalGuards from "@/components/GlobalGuards";
 import ClientErrorReporter from "@/components/ClientErrorReporter";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/next";
@@ -126,8 +125,7 @@ export default function RootLayout({
           {children}
         </ThemeProvider>
 
-        <OfflineBanner />
-        <SessionExpiryGuard />
+        <GlobalGuards />
 
         <Toaster
           position="top-right"
