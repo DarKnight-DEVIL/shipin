@@ -90,6 +90,23 @@ describe("POST /api/user/password", () => {
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
+  it("reports a verification outage instead of a wrong password", async () => {
+    // The deadline aborted the call; the password itself was never judged.
+    mocks.fetch.mockRejectedValue(
+      new DOMException("The operation timed out.", "AbortError")
+    );
+
+    const response = await POST(
+      request({ currentPassword: "oldpass1", newPassword: "newpass123" })
+    );
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "EXTERNAL_SERVICE_ERROR",
+    });
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+
   it("requires the current password for an account that has one", async () => {
     const response = await POST(request({ newPassword: "newpass123" }));
 
@@ -106,6 +123,9 @@ describe("POST /api/user/password", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.fetch.mock.calls[0][0]).toContain("signInWithPassword");
+    // The re-verification carries a deadline: a hung Identity Toolkit call must
+    // abort instead of holding the route open for the whole invocation.
+    expect(mocks.fetch.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
     expect(mocks.updateUser).toHaveBeenCalledWith("user-1", {
       password: "newpass123",
     });

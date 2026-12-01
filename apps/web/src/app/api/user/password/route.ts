@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuthWithProfile } from "@/lib/auth";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { clientEnv } from "@/config/env";
+import { fetchWithTimeout } from "@/lib/http";
 import { validatePassword } from "@/lib/passwordPolicy";
-import { withErrorHandler } from "@/utils/errors";
+import { createShipINError, withErrorHandler } from "@/utils/errors";
 import {
   passwordChangeBodySchema,
   readAndValidateBody,
@@ -33,7 +34,10 @@ async function verifyCurrentPassword(
   if (!apiKey) return false;
 
   try {
-    const response = await fetch(
+    // `fetchWithTimeout`, never a bare `fetch`: a hung Identity Toolkit call
+    // would hold this route open for the whole serverless invocation. The
+    // abort lands in the catch below, which fails closed.
+    const response = await fetchWithTimeout(
       `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
@@ -45,7 +49,17 @@ async function verifyCurrentPassword(
 
     return response.ok;
   } catch {
-    return false;
+    /*
+     * A transport failure — the timeout above, DNS, TLS — is not a rejected
+     * password. Answering `false` here would tell the user their password is
+     * wrong and invite a retry loop with a credential that may be fine. 503
+     * keeps the question open, and the caller can try again.
+     */
+    throw createShipINError(
+      "Could not verify your current password right now. Try again.",
+      "EXTERNAL_SERVICE_ERROR",
+      503
+    );
   }
 }
 
