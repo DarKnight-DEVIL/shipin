@@ -13,6 +13,7 @@ import {
 } from "@/lib/appCheckFailure";
 import { HTTP_TIMEOUT_MS } from "@/config/constants";
 import { beginRetryNotice, endRetryNotice } from "@/lib/requestRetry";
+import { isSessionExpiry, notifySessionExpired } from "@/lib/sessionExpiry";
 import { auth, getAppCheckToken } from "@/lib/firebase";
 
 export interface ApiErrorOptions {
@@ -414,6 +415,10 @@ export async function apiFetch<T>(
     // force-refreshed retry above has already failed, so the banner appears only
     // when a new token could not fix it — not on the first transient rejection.
     if (code === APP_CHECK_FAILED_CODE) notifyAppCheckFailure();
+    // A 401 that survived the force-refreshed retry is an expired sign-in.
+    // MFA, App Check, verification and profile-repair codes are excluded inside
+    // `isSessionExpiry`, so they keep their own, more specific handling.
+    else if (isSessionExpiry(response.status, code)) notifySessionExpired();
 
     throw createError(
       errorClass,

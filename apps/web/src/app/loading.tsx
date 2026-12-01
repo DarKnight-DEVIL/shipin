@@ -1,3 +1,5 @@
+import LoadingHint from "@/components/ui/LoadingHint";
+
 /**
  * Root loading state.
  *
@@ -27,6 +29,8 @@ export default function Loading() {
         </div>
 
         <div className="mt-8 h-11 w-40 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse" />
+
+        <LoadingHint label="Still loading this page…" />
 
         <span className="sr-only">Loading page…</span>
       </div>

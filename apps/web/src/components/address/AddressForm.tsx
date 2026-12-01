@@ -44,6 +44,7 @@ export default function AddressForm({
 
   return (
     <form
+      data-session-draft
       onSubmit={async (e) => {
         e.preventDefault();
         if (submitting) return;

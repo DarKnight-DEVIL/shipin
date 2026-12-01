@@ -35,6 +35,20 @@ const retrySignal = vi.hoisted(() => ({
   endRetryNotice: vi.fn(),
 }));
 
+const sessionSignal = vi.hoisted(() => ({
+  notifySessionExpired: vi.fn(),
+}));
+
+// Keep the real classifier (MFA and App Check must stay excluded) and stub only
+// the window event, so the assertions do not need a DOM.
+vi.mock("@/lib/sessionExpiry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/sessionExpiry")>();
+  return {
+    ...actual,
+    notifySessionExpired: sessionSignal.notifySessionExpired,
+  };
+});
+
 // Stubbed so the assertions can see that a backoff was published, without
 // depending on module-level state shared across files.
 vi.mock("@/lib/requestRetry", () => ({
@@ -90,6 +104,7 @@ beforeEach(async () => {
   appCheckSignal.clearAppCheckFailure.mockClear();
   retrySignal.beginRetryNotice.mockClear();
   retrySignal.endRetryNotice.mockClear();
+  sessionSignal.notifySessionExpired.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -706,6 +721,77 @@ describe("revoked-session recovery", () => {
 
     // Two attempts, not a loop.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("announces an expired session when the refreshed token is still rejected", async () => {
+    signIn();
+    const getIdToken = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValue("still-bad-token");
+    state.currentUser = { ...state.currentUser!, getIdToken };
+    fetchMock.mockImplementation(() => Promise.resolve(invalidAuth()));
+
+    await expect(apiFetch("/api/admin/analytics")).rejects.toMatchObject({
+      code: "INVALID_AUTHENTICATION",
+      status: 401,
+    });
+
+    expect(sessionSignal.notifySessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not announce expiry for an MFA challenge", async () => {
+    signIn();
+    const getIdToken = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValue("fresh-token");
+    state.currentUser = { ...state.currentUser!, getIdToken };
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse(
+          {
+            success: false,
+            error: "Multi-factor authentication required.",
+            code: "MFA_REQUIRED",
+          },
+          401
+        )
+      )
+    );
+
+    await expect(apiFetch("/api/admin/analytics")).rejects.toMatchObject({
+      code: "MFA_REQUIRED",
+      status: 401,
+    });
+
+    expect(sessionSignal.notifySessionExpired).not.toHaveBeenCalled();
+    // The refresh path did run; the code is simply not an expiry.
+    expect(getIdToken).toHaveBeenLastCalledWith(true);
+  });
+
+  it("does not announce expiry for an App Check rejection", async () => {
+    signIn();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse(
+          {
+            success: false,
+            error: "App Check failed.",
+            code: "APP_CHECK_FAILED",
+          },
+          401
+        )
+      )
+    );
+
+    await expect(apiFetch("/api/requests")).rejects.toMatchObject({
+      code: "APP_CHECK_FAILED",
+      status: 401,
+    });
+
+    expect(sessionSignal.notifySessionExpired).not.toHaveBeenCalled();
+    // Proves the App Check branch was reached, so the expiry check did not
+    // simply get skipped.
+    expect(appCheckSignal.notifyAppCheckFailure).toHaveBeenCalled();
   });
 });
 

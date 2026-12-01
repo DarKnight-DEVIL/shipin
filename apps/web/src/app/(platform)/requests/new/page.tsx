@@ -242,7 +242,7 @@ export default function NewRequestPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
         {/* ── Main column ── */}
-        <div className="space-y-5">
+        <div className="space-y-5" data-session-draft>
           {/* Items */}
           <section className="app-panel app-panel-flush">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">

@@ -9,7 +9,7 @@
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   adminApi: vi.fn(),
@@ -17,11 +17,22 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/adminApiClient", () => ({
-  AdminApiError: class AdminApiError extends Error {},
+  AdminApiError: class AdminApiError extends Error {
+    code: string;
+    status: number;
+
+    constructor(message: string, code = "API_ERROR", status = 0) {
+      super(message);
+      this.code = code;
+      this.status = status;
+    }
+  },
   adminApi: mocks.adminApi,
 }));
 
 vi.mock("sonner", () => ({ toast: mocks.toast }));
+
+import { AdminApiError } from "@/lib/adminApiClient";
 
 import BreachRegister, { type BreachRegisterEntry } from "./BreachRegister";
 
@@ -57,6 +68,14 @@ beforeEach(() => {
   mocks.adminApi.mockResolvedValue({ success: true, breaches: [entry()] });
   mocks.toast.success.mockReset();
   mocks.toast.error.mockReset();
+  window.localStorage.clear();
+});
+
+afterEach(() => {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
 });
 
 describe("BreachRegister", () => {
@@ -95,6 +114,9 @@ describe("BreachRegister", () => {
       })
     );
     expect(mocks.toast.success).toHaveBeenCalledWith("Filing recorded.");
+    expect(
+      await screen.findByRole("status")
+    ).toHaveTextContent(/Filing recorded for/);
   });
 
   it("disables the CERT-In field when the breach is not a cyber incident", async () => {
@@ -161,7 +183,7 @@ describe("BreachRegister", () => {
     );
   });
 
-  it("refuses to save a filing form with nothing entered", async () => {
+  it("flags an empty filing beside the form", async () => {
     render(<BreachRegister />);
 
     fireEvent.click(
@@ -169,11 +191,100 @@ describe("BreachRegister", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save filings" }));
 
-    expect(mocks.toast.error).toHaveBeenCalledWith(
-      "Enter at least one filing before saving."
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Enter at least one filing time or a note/
     );
     expect(
       mocks.adminApi.mock.calls.some(([, options]) => options?.method === "PATCH")
     ).toBe(false);
+  });
+
+  it("flags a filing time in the future at the field", async () => {
+    render(<BreachRegister />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record filings" })
+    );
+
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const pad = (part: number) => String(part).padStart(2, "0");
+    const value = `${tomorrow.getFullYear()}-${pad(
+      tomorrow.getMonth() + 1
+    )}-${pad(tomorrow.getDate())}T${pad(tomorrow.getHours())}:${pad(
+      tomorrow.getMinutes()
+    )}`;
+
+    fireEvent.change(screen.getByLabelText(/Board detailed report/), {
+      target: { value },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save filings" }));
+
+    expect(screen.getByText(/in the future/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Fix the highlighted time before saving."
+    );
+    expect(
+      mocks.adminApi.mock.calls.some(([, options]) => options?.method === "PATCH")
+    ).toBe(false);
+  });
+
+  it("keeps a draft when the form is closed before saving", async () => {
+    render(<BreachRegister />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record filings" })
+    );
+    fireEvent.change(screen.getByLabelText(/Board intimation/), {
+      target: { value: "2026-03-02T09:30" },
+    });
+    fireEvent.change(screen.getByLabelText(/Notes/), {
+      target: { value: "Contacted the DPO by phone" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record filings" }));
+
+    expect(screen.getByLabelText(/Board intimation/)).toHaveValue(
+      "2026-03-02T09:30"
+    );
+    // Free-text notes are not persisted: they can contain personal data.
+    expect(screen.getByLabelText(/Notes/)).toHaveValue("");
+  });
+
+  it("explains a rejected admin session and offers a way back", async () => {
+    mocks.adminApi.mockRejectedValue(
+      new AdminApiError("Admin access required", "FORBIDDEN", 403)
+    );
+
+    render(<BreachRegister />);
+
+    expect(
+      await screen.findByText("This account cannot read the breach register.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Anything typed into an open filing form is kept/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Sign in again" })
+    ).toHaveAttribute(
+      "href",
+      "/login?next=%2Fadmin%2Fcompliance%2Fbreaches"
+    );
+    expect(
+      screen.getByRole("link", { name: "Go to my dashboard" })
+    ).toHaveAttribute("href", "/dashboard");
+  });
+
+  it("names the offline state instead of a blank list", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    mocks.adminApi.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    render(<BreachRegister />);
+
+    expect(await screen.findByText("You are offline.")).toBeInTheDocument();
+    expect(screen.getByText(/cannot be read without a connection/)).toBeInTheDocument();
   });
 });

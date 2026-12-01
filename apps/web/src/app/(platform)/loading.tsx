@@ -1,3 +1,5 @@
+import LoadingHint from "@/components/ui/LoadingHint";
+
 /**
  * Loading state for the authenticated platform shell (dashboard, requests,
  * wallet, addresses, settings…). Mirrors the stat-card + list layout so the
@@ -46,6 +48,8 @@ export default function PlatformLoading() {
           ))}
         </div>
       </div>
+
+      <LoadingHint label="Still loading your dashboard…" />
 
       <span className="sr-only">Loading your dashboard…</span>
     </div>

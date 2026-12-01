@@ -3,11 +3,11 @@
 /**
  * Breach register — the admin surface for the DPDP Rule 7 clocks.
  *
- * The register itself lives in `dataBreaches` and its status is computed by
- * `breachFilingStatus` on the server, so this screen never re-derives a
- * deadline. It lists every recorded breach and lets an admin record the three
- * filings the policy promises: the Board (initial and detailed), CERT-In for a
- * cyber incident, and the notice to affected Data Principals.
+ * The register lives in `dataBreaches`; status comes from `breachFilingStatus`
+ * on the server, so this screen never re-derives a deadline. It lists every
+ * recorded breach and lets an admin record the three filings the policy
+ * promises: the Board (initial and detailed), CERT-In for a cyber incident,
+ * and the notice to affected Data Principals.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -17,6 +17,7 @@ import {
   Clock,
   RefreshCw,
   ShieldAlert,
+  WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -62,6 +63,12 @@ type BreachListResponse = {
   breaches: BreachRegisterEntry[];
 };
 
+type LoadFailure = {
+  title: string;
+  hint: string;
+  signIn: boolean;
+};
+
 const FIELD_CLASS =
   "mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-red-400";
 
@@ -89,6 +96,51 @@ function toLocalInput(value: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
     date.getDate()
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Say what happened and what the reader can do. A 401/403 is the only case
+ * where the fix is on the account rather than the network, so it gets its own
+ * copy and a way back.
+ */
+function describeLoadError(error: unknown): LoadFailure {
+  if (error instanceof AdminApiError) {
+    if (error.status === 401 || error.status === 403) {
+      return {
+        title: "This account cannot read the breach register.",
+        hint: `The admin API rejected the request (${error.status}). If your admin role was removed, ask an owner to restore it. Otherwise sign in again and approve the second factor if prompted. Anything typed into an open filing form is kept on this device.`,
+        signIn: true,
+      };
+    }
+
+    if (error.status >= 500) {
+      return {
+        title: "The register could not be loaded.",
+        hint: `The server returned ${error.status}. Retrying will not change that by itself — check the API logs, then try again. (${error.message})`,
+        signIn: false,
+      };
+    }
+
+    return {
+      title: "The register could not be loaded.",
+      hint: error.message,
+      signIn: false,
+    };
+  }
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return {
+      title: "You are offline.",
+      hint: "The register is fetched from the admin API, so it cannot be read without a connection. Reconnect and it will retry automatically; nothing on screen has been lost.",
+      signIn: false,
+    };
+  }
+
+  return {
+    title: "The register could not be loaded.",
+    hint: "The request did not reach the server. Check your connection and try again; if it keeps failing, the admin API may be down.",
+    signIn: false,
+  };
 }
 
 function Chip({
@@ -162,17 +214,14 @@ function certInChip(breach: BreachRegisterEntry) {
   );
 }
 
-function loadErrorMessage(error: unknown): string {
-  return error instanceof AdminApiError
-    ? error.message
-    : "Could not load the breach register.";
-}
-
 export default function BreachRegister() {
   const [breaches, setBreaches] = useState<BreachRegisterEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<LoadFailure | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
 
   const fetchBreaches = useCallback(async () => {
     const response = await adminApi<BreachListResponse>(
@@ -181,27 +230,54 @@ export default function BreachRegister() {
     return response.breaches ?? [];
   }, []);
 
+  const load = useCallback(async () => {
+    setLoading(true);
+    setElapsed(0);
+    setFailure(null);
+
+    try {
+      setBreaches(await fetchBreaches());
+    } catch (requestError) {
+      setFailure(describeLoadError(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchBreaches]);
+
   // The mount fetch is a promise chain rather than `load()`: calling a
   // state-setting function synchronously in an effect is a cascading render.
   useEffect(() => {
     fetchBreaches()
       .then(setBreaches)
-      .catch((requestError) => setError(loadErrorMessage(requestError)))
+      .catch((requestError) => {
+        setFailure(describeLoadError(requestError));
+      })
       .finally(() => setLoading(false));
   }, [fetchBreaches]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  useEffect(() => {
+    const goOffline = () => setOffline(true);
+    const goOnline = () => {
+      setOffline(false);
+      void load();
+    };
 
-    try {
-      setBreaches(await fetchBreaches());
-    } catch (requestError) {
-      setError(loadErrorMessage(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchBreaches]);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, [load]);
+
+  // Slow connections get an honest elapsed count instead of a frozen spinner.
+  useEffect(() => {
+    if (!loading) return;
+
+    const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   const overdueCount = breaches.filter(
     (breach) =>
@@ -239,6 +315,33 @@ export default function BreachRegister() {
         </button>
       </header>
 
+      {notice ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 size={16} />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="rounded-lg bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {offline ? (
+        <p className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <WifiOff size={16} />
+          You are offline. The list keeps what was last loaded; recording a
+          filing needs a connection, and will retry when you reconnect.
+        </p>
+      ) : null}
+
       {overdueCount > 0 ? (
         <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
           {overdueCount} breach{overdueCount === 1 ? "" : "es"} show an
@@ -248,27 +351,76 @@ export default function BreachRegister() {
       ) : null}
 
       {loading ? (
-        <p className="text-sm text-slate-400">Loading breaches…</p>
-      ) : error ? (
-        <div className="space-y-3">
-          <p className="text-sm text-rose-400">{error}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true);
-              void load();
-            }}
-            className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
-          >
-            Try again
-          </button>
+        <div aria-busy="true" aria-live="polite" className="space-y-4">
+          <p className="text-sm text-slate-400">
+            Loading breaches…
+            {elapsed >= 4
+              ? ` Still working (${elapsed}s). The register is read from the admin API, so a slow connection can take a few seconds.`
+              : ""}
+          </p>
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="animate-pulse rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+            >
+              <div className="h-3 w-40 rounded bg-slate-800" />
+              <div className="mt-3 h-3 w-3/4 rounded bg-slate-800" />
+              <div className="mt-4 flex gap-2">
+                <div className="h-6 w-32 rounded-full bg-slate-800" />
+                <div className="h-6 w-24 rounded-full bg-slate-800" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : failure ? (
+        <div className="space-y-4 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5">
+          <h2 className="text-base font-semibold text-rose-200">
+            {failure.title}
+          </h2>
+          <p className="max-w-2xl text-sm text-slate-300">{failure.hint}</p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void load();
+              }}
+              className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
+            >
+              Try again
+            </button>
+            {failure.signIn ? (
+              <>
+                <a
+                  href="/login?next=%2Fadmin%2Fcompliance%2Fbreaches"
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                >
+                  Sign in again
+                </a>
+                <a
+                  href="/dashboard"
+                  className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-800"
+                >
+                  Go to my dashboard
+                </a>
+              </>
+            ) : null}
+          </div>
         </div>
       ) : breaches.length === 0 ? (
-        <p className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-6 text-sm text-slate-400">
-          No breaches recorded. Record one with{" "}
-          <code className="text-slate-300">POST /api/compliance/breach</code> as
-          soon as an incident is discovered.
-        </p>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+            <CheckCircle2 size={18} className="text-emerald-400" />
+            No breaches recorded
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+            This is the state you want. When an incident is discovered, record
+            it immediately with{" "}
+            <code className="text-slate-300">POST /api/compliance/breach</code>{" "}
+            — that fixes the 72-hour Board and six-hour CERT-In clocks — then
+            refresh this page to record each filing as it happens.
+          </p>
+        </div>
       ) : (
         <ul className="space-y-4">
           {breaches.map((breach) => (
@@ -283,9 +435,7 @@ export default function BreachRegister() {
                   >
                     {breach.severity}
                   </span>
-                  <span className="text-xs text-slate-500">
-                    {breach.status}
-                  </span>
+                  <span className="text-xs text-slate-500">{breach.status}</span>
                   {breach.cyberIncident ? (
                     <span className="text-xs text-slate-400">
                       cyber incident
@@ -308,9 +458,7 @@ export default function BreachRegister() {
                 </button>
               </div>
 
-              <p className="mt-3 text-sm text-slate-200">
-                {breach.description}
-              </p>
+              <p className="mt-3 text-sm text-slate-200">{breach.description}</p>
               <p className="mt-1 text-xs text-slate-500">
                 {breach.estimatedAffectedUsers} affected ·{" "}
                 {breach.affectedCategories.join(", ") ||
@@ -353,7 +501,8 @@ export default function BreachRegister() {
                 <FilingForm
                   key={breach.id}
                   breach={breach}
-                  onSaved={async () => {
+                  onSaved={async (message) => {
+                    setNotice(message);
                     setOpenId(null);
                     setLoading(true);
                     await load();
@@ -368,51 +517,155 @@ export default function BreachRegister() {
   );
 }
 
+type TimestampField =
+  | "boardIntimatedAt"
+  | "boardDetailedReportAt"
+  | "principalsNotifiedAt"
+  | "certInReportedAt";
+
+// Only the four timestamps are kept on the device. Free-text notes can contain
+// personal data and must not outlive the form, so they are never persisted.
+type FilingDraft = Record<TimestampField, string>;
+
+function draftKeyFor(breachId: string): string {
+  return `shipin:breach-filing-draft:${breachId}`;
+}
+
+/**
+ * A filing typed but not yet saved survives a session timeout, a reload or a
+ * closed tab. Only the draft fields live here — nothing is sent until Save.
+ */
+function readDraft(key: string): FilingDraft | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<FilingDraft>;
+
+    return {
+      boardIntimatedAt: String(parsed.boardIntimatedAt ?? ""),
+      boardDetailedReportAt: String(parsed.boardDetailedReportAt ?? ""),
+      principalsNotifiedAt: String(parsed.principalsNotifiedAt ?? ""),
+      certInReportedAt: String(parsed.certInReportedAt ?? ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Private mode or a full quota: losing a draft must not fail the save.
+  }
+}
+
+/** A pictured filing time cannot be in the future; that is almost always a typo. */
+function timestampError(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Enter a valid date and time.";
+  if (date.getTime() > Date.now() + 60_000) {
+    return "This time is in the future. Record when the filing happened.";
+  }
+  return null;
+}
+
 function FilingForm({
   breach,
   onSaved,
 }: {
   breach: BreachRegisterEntry;
-  onSaved: () => Promise<void>;
+  onSaved: (message: string) => Promise<void>;
 }) {
+  const draftKey = draftKeyFor(breach.id);
+  const [draft] = useState(() => readDraft(draftKey));
+
   const [boardIntimatedAt, setBoardIntimatedAt] = useState(
-    toLocalInput(breach.filing?.boardIntimatedAt ?? null)
+    draft?.boardIntimatedAt ||
+      toLocalInput(breach.filing?.boardIntimatedAt ?? null)
   );
   const [boardDetailedReportAt, setBoardDetailedReportAt] = useState(
-    toLocalInput(breach.filing?.boardDetailedReportAt ?? null)
+    draft?.boardDetailedReportAt ||
+      toLocalInput(breach.filing?.boardDetailedReportAt ?? null)
   );
   const [principalsNotifiedAt, setPrincipalsNotifiedAt] = useState(
-    toLocalInput(breach.filing?.principalsNotifiedAt ?? null)
+    draft?.principalsNotifiedAt ||
+      toLocalInput(breach.filing?.principalsNotifiedAt ?? null)
   );
   const [certInReportedAt, setCertInReportedAt] = useState(
-    toLocalInput(breach.filing?.certInReportedAt ?? null)
+    draft?.certInReportedAt ||
+      toLocalInput(breach.filing?.certInReportedAt ?? null)
   );
   const [boardExtensionGranted, setBoardExtensionGranted] = useState(
     breach.filing?.boardExtensionGranted ?? false
   );
   const [notes, setNotes] = useState(breach.filing?.notes ?? "");
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<TimestampField, string>>
+  >({});
+
+  // Keep the draft current without a "save draft" button to forget.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          boardIntimatedAt,
+          boardDetailedReportAt,
+          principalsNotifiedAt,
+          certInReportedAt,
+        } satisfies FilingDraft)
+      );
+    } catch {
+      // Same as clearDraft: a storage failure only costs the draft.
+    }
+  }, [
+    draftKey,
+    boardIntimatedAt,
+    boardDetailedReportAt,
+    principalsNotifiedAt,
+    certInReportedAt,
+  ]);
 
   async function save() {
     if (saving) return;
 
-    const filing: Record<string, string | boolean> = {};
+    setFormError(null);
 
-    if (boardIntimatedAt) {
-      filing.boardIntimatedAt = new Date(boardIntimatedAt).toISOString();
+    const values: Record<TimestampField, string> = {
+      boardIntimatedAt,
+      boardDetailedReportAt,
+      principalsNotifiedAt,
+      certInReportedAt,
+    };
+
+    const errors: Partial<Record<TimestampField, string>> = {};
+    for (const [field, value] of Object.entries(values) as [
+      TimestampField,
+      string,
+    ][]) {
+      const message = timestampError(value);
+      if (message) errors[field] = message;
     }
-    if (boardDetailedReportAt) {
-      filing.boardDetailedReportAt = new Date(
-        boardDetailedReportAt
-      ).toISOString();
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError("Fix the highlighted time before saving.");
+      return;
     }
-    if (principalsNotifiedAt) {
-      filing.principalsNotifiedAt = new Date(
-        principalsNotifiedAt
-      ).toISOString();
-    }
-    if (certInReportedAt) {
-      filing.certInReportedAt = new Date(certInReportedAt).toISOString();
+    setFieldErrors({});
+
+    const filing: Record<string, string | boolean> = {};
+    for (const [field, value] of Object.entries(values) as [
+      TimestampField,
+      string,
+    ][]) {
+      if (value) filing[field] = new Date(value).toISOString();
     }
     // Unticking a recorded extension has to write `false`: omitting the field
     // would leave the old grant in place and keep the 72-hour clock paused.
@@ -424,7 +677,9 @@ function FilingForm({
     }
 
     if (Object.keys(filing).length === 0) {
-      toast.error("Enter at least one filing before saving.");
+      setFormError(
+        "Enter at least one filing time or a note before saving — an empty save would leave the clocks unchanged."
+      );
       return;
     }
 
@@ -434,67 +689,105 @@ function FilingForm({
         method: "PATCH",
         body: { breachId: breach.id, filing },
       });
+      clearDraft(draftKey);
       toast.success("Filing recorded.");
-      await onSaved();
-    } catch (error) {
-      toast.error(
-        error instanceof AdminApiError
-          ? error.message
-          : "Could not record the filing."
+      await onSaved(
+        `Filing recorded for “${breach.description}”. The status chips above now include it; record any remaining filing when it happens.`
       );
+    } catch (error) {
+      // The draft stays in storage on purpose: a rejected request, an expired
+      // session or an MFA challenge must not cost what was typed.
+      const message =
+        error instanceof AdminApiError && error.status === 401
+          ? "Your session has expired. The filing is still saved on this device — sign in again and it will be here."
+          : error instanceof AdminApiError && error.code === "MFA_REQUIRED"
+            ? "A second factor is required. Enter a code from the banner at the top, then save again; this form keeps your entries."
+            : error instanceof AdminApiError
+              ? error.message
+              : "Could not record the filing. Your entries are still here — try again.";
+
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
   }
 
+  function field(
+    label: string,
+    value: string,
+    onChange: (next: string) => void,
+    key: TimestampField,
+    disabled = false
+  ) {
+    const error = fieldErrors[key];
+
+    return (
+      <label className="text-xs font-medium text-slate-400">
+        {label}
+        <input
+          type="datetime-local"
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value);
+            if (error) {
+              setFieldErrors((current) => ({ ...current, [key]: undefined }));
+            }
+          }}
+          disabled={disabled}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${key}-error` : undefined}
+          className={`${FIELD_CLASS} ${
+            error ? "border-rose-500" : ""
+          } disabled:cursor-not-allowed disabled:opacity-40`}
+        />
+        {error ? (
+          <span
+            id={`${key}-error`}
+            className="mt-1 block text-[11px] font-normal text-rose-400"
+          >
+            {error}
+          </span>
+        ) : null}
+      </label>
+    );
+  }
+
   return (
     <div className="mt-4 space-y-4 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium text-slate-400">
-          Board intimation (r.7(2)(a))
-          <input
-            type="datetime-local"
-            value={boardIntimatedAt}
-            onChange={(event) => setBoardIntimatedAt(event.target.value)}
-            className={FIELD_CLASS}
-          />
-        </label>
-
-        <label className="text-xs font-medium text-slate-400">
-          Board detailed report (r.7(2)(b))
-          <input
-            type="datetime-local"
-            value={boardDetailedReportAt}
-            onChange={(event) => setBoardDetailedReportAt(event.target.value)}
-            className={FIELD_CLASS}
-          />
-        </label>
-
-        <label className="text-xs font-medium text-slate-400">
-          Affected people notified (r.7(1))
-          <input
-            type="datetime-local"
-            value={principalsNotifiedAt}
-            onChange={(event) => setPrincipalsNotifiedAt(event.target.value)}
-            className={FIELD_CLASS}
-          />
-        </label>
-
-        <label className="text-xs font-medium text-slate-400">
-          CERT-In reported
-          <input
-            type="datetime-local"
-            value={certInReportedAt}
-            onChange={(event) => setCertInReportedAt(event.target.value)}
-            disabled={!breach.cyberIncident}
-            className={`${FIELD_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
-          />
+        {field(
+          "Board intimation (r.7(2)(a))",
+          boardIntimatedAt,
+          setBoardIntimatedAt,
+          "boardIntimatedAt"
+        )}
+        {field(
+          "Board detailed report (r.7(2)(b))",
+          boardDetailedReportAt,
+          setBoardDetailedReportAt,
+          "boardDetailedReportAt"
+        )}
+        {field(
+          "Affected people notified (r.7(1))",
+          principalsNotifiedAt,
+          setPrincipalsNotifiedAt,
+          "principalsNotifiedAt"
+        )}
+        <div>
+          {field(
+            "CERT-In reported",
+            certInReportedAt,
+            setCertInReportedAt,
+            "certInReportedAt",
+            !breach.cyberIncident
+          )}
           {!breach.cyberIncident ? (
             <span className="mt-1 block text-[11px] text-slate-500">
               Only a breach marked as a cyber incident has a CERT-In duty.
             </span>
           ) : null}
-        </label>
+        </div>
       </div>
 
       <label className="flex items-center gap-2 text-xs text-slate-400">
@@ -518,7 +811,17 @@ function FilingForm({
         />
       </label>
 
-      <div className="flex justify-end">
+      {formError ? (
+        <p role="alert" className="text-xs text-rose-400">
+          {formError}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[11px] text-slate-500">
+          Filing times are kept on this device until you record the filing, so a
+          session timeout will not lose them. Notes are not stored.
+        </p>
         <button
           type="button"
           onClick={() => void save()}
