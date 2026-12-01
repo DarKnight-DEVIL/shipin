@@ -126,6 +126,12 @@ export default function LoginClient() {
   useEffect(() => {
     void getAppCheckToken();
     void initializeRecaptchaConfig(auth).catch(() => {});
+    // The profile module is dynamically imported inside finishSignIn; on the
+    // first sign-in that import lands mid-flight, between Firebase answering
+    // and the profile read. Preloading it here (idle, best-effort) takes it
+    // off the critical path — the module only touches its own imports, so a
+    // failed preload just means the click pays the cost, as before.
+    void import("@/features/users/client/userProfile").catch(() => {});
     // The warm-up handlers only touch module-level Firebase singletons, so
     // they behave identically on every render — mount-only is the intent.
   }, []);
