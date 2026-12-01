@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
   revokeRefreshTokens: vi.fn(),
   fetch: vi.fn(),
+  reserveAttempt: vi.fn(),
+  clearAttempts: vi.fn(),
+  refundAttempt: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -21,6 +24,11 @@ vi.mock("@/lib/firebaseAdmin", () => ({
 }));
 vi.mock("@/config/env", () => ({
   clientEnv: { NEXT_PUBLIC_FIREBASE_API_KEY: "test-key" },
+}));
+vi.mock("@/lib/passwordChangeAttempts", () => ({
+  reserveCurrentPasswordAttempt: mocks.reserveAttempt,
+  clearCurrentPasswordAttempts: mocks.clearAttempts,
+  refundCurrentPasswordAttempt: mocks.refundAttempt,
 }));
 
 import { POST } from "./route";
@@ -44,6 +52,11 @@ beforeEach(() => {
   mocks.updateUser.mockReset().mockResolvedValue(undefined);
   mocks.revokeRefreshTokens.mockReset().mockResolvedValue(undefined);
   mocks.fetch.mockReset().mockResolvedValue({ ok: true });
+  mocks.reserveAttempt
+    .mockReset()
+    .mockResolvedValue({ allowed: true, attempts: 1 });
+  mocks.clearAttempts.mockReset().mockResolvedValue(undefined);
+  mocks.refundAttempt.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("fetch", mocks.fetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -105,6 +118,44 @@ describe("POST /api/user/password", () => {
       code: "EXTERNAL_SERVICE_ERROR",
     });
     expect(mocks.updateUser).not.toHaveBeenCalled();
+    // The password was never judged, so the attempt is not spent.
+    expect(mocks.refundAttempt).toHaveBeenCalledWith("user-1");
+  });
+
+  it("refuses a locked account without asking Identity Toolkit", async () => {
+    mocks.reserveAttempt.mockResolvedValue({
+      allowed: false,
+      retryAfterMs: 15 * 60 * 1000,
+    });
+
+    const response = await POST(
+      request({ currentPassword: "oldpass1", newPassword: "newpass123" })
+    );
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "PASSWORD_VERIFY_LOCKED",
+      error: "Too many failed attempts. Try again in 15 minutes.",
+    });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("spends the attempt before verifying", async () => {
+    await POST(
+      request({ currentPassword: "oldpass1", newPassword: "newpass123" })
+    );
+
+    expect(mocks.reserveAttempt).toHaveBeenCalledWith("user-1");
+  });
+
+  it("clears the attempt budget after a correct password", async () => {
+    const response = await POST(
+      request({ currentPassword: "oldpass1", newPassword: "newpass123" })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.clearAttempts).toHaveBeenCalledWith("user-1");
   });
 
   it("requires the current password for an account that has one", async () => {

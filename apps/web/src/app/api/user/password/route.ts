@@ -5,6 +5,11 @@ import { adminAuth } from "@/lib/firebaseAdmin";
 import { clientEnv } from "@/config/env";
 import { fetchWithTimeout } from "@/lib/http";
 import { validatePassword } from "@/lib/passwordPolicy";
+import {
+  clearCurrentPasswordAttempts,
+  refundCurrentPasswordAttempt,
+  reserveCurrentPasswordAttempt,
+} from "@/lib/passwordChangeAttempts";
 import { createShipINError, withErrorHandler } from "@/utils/errors";
 import {
   passwordChangeBodySchema,
@@ -129,7 +134,44 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    if (!(await verifyCurrentPassword(email, currentPassword))) {
+    /*
+     * Take the attempt before making it. This route is a password oracle for a
+     * stolen ID token, and the global limiter only counts per address; the
+     * reservation is atomic so parallel guesses cannot all slip through a
+     * check-then-count gate.
+     */
+    const reservation = await reserveCurrentPasswordAttempt(auth.profile.uid);
+
+    if (!reservation.allowed) {
+      const minutes = Math.ceil(reservation.retryAfterMs / 60_000);
+
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many failed attempts. Try again in ${minutes} minute${
+            minutes === 1 ? "" : "s"
+          }.`,
+          code: "PASSWORD_VERIFY_LOCKED",
+        },
+        { status: 429, headers: NO_STORE }
+      );
+    }
+
+    let verified: boolean;
+    try {
+      verified = await verifyCurrentPassword(email, currentPassword);
+    } catch (error) {
+      // The password was never judged, so give the reservation back: an
+      // Identity Toolkit outage must not spend a customer's budget.
+      try {
+        await refundCurrentPasswordAttempt(auth.profile.uid);
+      } catch {
+        // The 503 is the answer that matters; the counter is best-effort here.
+      }
+      throw error;
+    }
+
+    if (!verified) {
       return NextResponse.json(
         {
           success: false,
@@ -138,6 +180,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         },
         { status: 401, headers: NO_STORE }
       );
+    }
+
+    try {
+      await clearCurrentPasswordAttempts(auth.profile.uid);
+    } catch {
+      // Verified is verified: a failed counter reset must not fail the change.
     }
   }
 
