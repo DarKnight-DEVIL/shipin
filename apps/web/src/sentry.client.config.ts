@@ -37,7 +37,10 @@ if (!dsn) {
       process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
       process.env.VERCEL_GIT_COMMIT_SHA ||
       "local",
-    tracesSampleRate: process.env.NODE_ENV === "development" ? 0 : 0.1,
+    // Sample every trace locally (Sentry's own guidance: verify locally at
+    // 1.0) and start low in deployed environments.
+    tracesSampleRate:
+      process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? 0.1 : 1.0,
     attachStacktrace: true,
     // Do not include the full request payload — the server-side handler already
     // sends enough context through captureServerError. Only id / user / path.

@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
     init: vi.fn(),
     captureException: vi.fn(),
     setTags: vi.fn(),
+    // The server config adds the http integration explicitly (Turbopack
+    // performs no build-time wrapping, so request spans need it); the mock
+    // returns a marker object so the config's `integrations` array is
+    // observable in the init call if a test wants to assert it.
+    httpIntegration: vi.fn(() => ({ name: "httpIntegration" })),
   },
 }));
 
@@ -65,6 +70,34 @@ describe("sentry.server.config", () => {
     expect(mocks.sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({ release: "server-sha-1" })
     );
+  });
+
+  it("samples every trace locally and adds the http integration", async () => {
+    // Turbopack performs no build-time wrapping, so request spans only exist
+    // if the http integration subscribes to Node's diagnostics channels. And
+    // Sentry's guidance is to sample everything locally so a verification
+    // trace always arrives; deployed environments start low.
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("VERCEL_ENV", "");
+
+    await import("@/sentry.server.config");
+
+    const opts = mocks.sentry.init.mock.calls[0][0];
+    expect(opts.tracesSampleRate).toBe(1.0);
+    expect(opts.integrations).toEqual([
+      { name: "httpIntegration" },
+    ]);
+    expect(mocks.sentry.httpIntegration).toHaveBeenCalled();
+  });
+
+  it("starts low on tracing in production", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("VERCEL_ENV", "production");
+
+    await import("@/sentry.server.config");
+
+    const opts = mocks.sentry.init.mock.calls[0][0];
+    expect(opts.tracesSampleRate).toBe(0.1);
   });
 
   it("redacts emails and bearer tokens in beforeSend before sending upstream", async () => {

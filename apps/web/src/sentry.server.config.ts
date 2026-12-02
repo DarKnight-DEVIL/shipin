@@ -27,7 +27,7 @@ const dsn = process.env.SENTRY_DSN;
  * known-good value without exposing the DSN itself.
  */
 declare global {
-  // eslint-disable-next-line no-var
+  // eslint-disable-next-line no-var -- `var` keeps this valid under all TS targets
   var __SHIPIN_SENTRY_BOOT__: { initialized: boolean; dsnFingerprint: string } | undefined;
 }
 
@@ -58,7 +58,18 @@ if (!dsn) {
       // collapsing into the meaningless "local".
       process.env.VERCEL_GIT_COMMIT_SHA ??
       "local",
-    tracesSampleRate: 0.1,
+    // Sample everything locally so a verification trace always arrives; start
+    // low (0.1) in deployed environments for cost control.
+    tracesSampleRate: process.env.VERCEL_ENV === "production" ? 0.1 : 1.0,
+    // Next 16 builds with Turbopack, and Sentry's Turbopack path performs no
+    // build-time wrapping: autoInstrumentServerFunctions and
+    // autoInstrumentAppDirectory are no-ops, so framework-level request spans
+    // never exist. The http integration fills that gap from the other side —
+    // it subscribes to Node's native diagnostics channels (no loader hook,
+    // no wrapping) and creates an incoming-request span per request. Passing
+    // it explicitly also documents why it is here; Sentry dedupes by name if
+    // a default ever re-includes it.
+    integrations: [Sentry.httpIntegration()],
     // Skip profiling until someone measures its cost. Next's Turbopack trace
     // passes through it anyway; the CPU overhead of sampling at 10% on every
     // Lambda invocation is worth deferring until we have a baseline.
