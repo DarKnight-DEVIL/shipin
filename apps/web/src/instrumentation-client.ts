@@ -49,9 +49,18 @@ if (!dsn) {
     // follows the same environment split as traces (1.0 locally so a
     // verification replay always arrives, 0.1 in production); a session with
     // an error is always captured so the replay lands next to the issue.
+    // Session sampling: 1.0 in production during the validation window so the
+    // operator's own visits reliably produce a replay (Sentry's guidance while
+    // testing). Lower to 0.1 once replays are confirmed and the volume is
+    // understood. A session with an error is always captured.
     integrations: [Sentry.replayIntegration()],
-    replaysSessionSampleRate:
-      process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? 0.1 : 1.0,
+    // The Replay recorder ships optional parts this app does not use; cutting
+    // them keeps the +86 KB the SDK costs every route as small as it can be.
+    bundleSizeOptimizations: {
+      excludeReplayIframe: true,
+      excludeReplayShadowDom: true,
+    },
+    replaysSessionSampleRate: 1.0,
     replaysOnErrorSampleRate: 1.0,
     // Do not include the full request payload — the server-side handler already
     // sends enough context through captureServerError. Only id / user / path.

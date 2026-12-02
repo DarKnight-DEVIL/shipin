@@ -31,7 +31,7 @@ describe("sentry.client.config", () => {
   });
 
   it("sets a global marker and skips init when no DSN is configured", async () => {
-    await import("@/sentry.client.config");
+    await import("@/instrumentation-client");
 
     expect(mocks.sentry.init).not.toHaveBeenCalled();
     expect((globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"]).toBe(true);
@@ -41,7 +41,7 @@ describe("sentry.client.config", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
 
-    await import("@/sentry.client.config");
+    await import("@/instrumentation-client");
 
     expect(mocks.sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -55,42 +55,32 @@ describe("sentry.client.config", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
     vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "");
 
-    await import("@/sentry.client.config");
+    await import("@/instrumentation-client");
 
     expect(mocks.sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({ release: "local" })
     );
   });
 
-  it("adds Session Replay with environment-split session sampling", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
-    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
-
-    await import("@/sentry.client.config");
-
-    const opts = mocks.sentry.init.mock.calls[0][0];
-    expect(opts.integrations).toEqual([{ name: "Replay" }]);
-    // Locally every session is recorded so a verification replay arrives.
-    expect(opts.replaysSessionSampleRate).toBe(1.0);
-    // A session that hits an error is always recorded, in every environment.
-    expect(opts.replaysOnErrorSampleRate).toBe(1.0);
-  });
-
-  it("samples replay sessions low in production", async () => {
+  it("adds Session Replay recording every session during validation", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
 
-    await import("@/sentry.client.config");
+    await import("@/instrumentation-client");
 
     const opts = mocks.sentry.init.mock.calls[0][0];
-    expect(opts.replaysSessionSampleRate).toBe(0.1);
+    expect(opts.integrations).toEqual([{ name: "Replay" }]);
+    // Validation phase: every session is recorded so the operator's own
+    // visits reliably produce a replay. Lower to 0.1 once confirmed.
+    expect(opts.replaysSessionSampleRate).toBe(1.0);
+    // A session that hits an error is always recorded, in every environment.
     expect(opts.replaysOnErrorSampleRate).toBe(1.0);
   });
 
   it("redacts emails and tokens from exceptions in beforeSend", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
 
-    await import("@/sentry.client.config");
+    await import("@/instrumentation-client");
 
     const beforeSend = mocks.sentry.init.mock.calls[0][0].beforeSend;
     const event = {

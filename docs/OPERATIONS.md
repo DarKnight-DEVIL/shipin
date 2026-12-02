@@ -1088,6 +1088,16 @@ The `sentry` block reports more than presence:
 then uploads maps automatically and `sourceMapsEnabled` flips to true. The
 upload is skipped, never fatal, when the token is absent.
 
+**Session Replay.** The browser records sessions into Sentry so an error can
+be replayed. Sentry defaults mask all text and inputs and block all media, so
+replays show structure and interaction, not typed customer content. During
+the validation phase every session is recorded (`replaysSessionSampleRate:
+1.0`); lower it to 0.1 once replays are confirmed. Sessions that hit an error
+are always recorded. The client init lives in `instrumentation-client.ts` —
+the file Next.js loads natively; the old `sentry.client.config.ts` convention
+is webpack-era and Turbopack never injected it, which is why the browser side
+of Sentry was silently absent from early builds.
+
 **Agent tracing (AI monitoring): N/A.** The application makes no model calls
 — no AI SDK in the dependencies and no LLM code paths — so there are no AI
 spans to instrument, and adding the integrations now would be dead code. When
