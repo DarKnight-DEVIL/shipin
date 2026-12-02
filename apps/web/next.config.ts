@@ -16,66 +16,55 @@ const ANALYZE = process.env.ANALYZE === "true";
 // /__/auth through this app makes the helper same-origin, which is Firebase's
 // documented fix for apps not served by Firebase Hosting:
 // https://firebase.google.com/docs/auth/web/redirect-best-practices (Option 3).
-const FIREBASE_PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim();
+const FIREBASE_PROJECT =
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || null;
 
 /**
- * The repo's declared Firebase project, from `.firebaserc`.
- *
- * That file is the canonical default for `firebase deploy` and the emulator
- * scripts, so it is a real project id rather than a guess. It is only consulted
- * when the environment carries none: a bare `turbo run build` (the check task a
- * sandbox runs after a push) has no deployment environment, and failing it on
- * a variable that the repository itself declares made every such run red for a
- * configuration error that did not exist.
- *
- * `next build` runs with cwd = apps/web, so the repo root is two levels up; the
- * second candidate covers a build started from the repo root.
+ * The project declared in `.firebaserc` — the same default `firebase deploy`
+ * and the emulator scripts use. Consulted only for a production build outside
+ * Vercel: a check build (turbo task in a sandbox) carries no deployment
+ * environment, while a Vercel deployment must supply its own. `next build` runs
+ * with cwd = apps/web, so the repo root is two levels up.
  */
 function repoFirebaseProject(): string | null {
-  const candidates = [
-    path.resolve(process.cwd(), "../../.firebaserc"),
-    path.resolve(process.cwd(), ".firebaserc"),
-  ];
+  try {
+    const parsed: unknown = JSON.parse(
+      readFileSync(path.resolve(process.cwd(), "../../.firebaserc"), "utf8")
+    );
+    const fallback = (parsed as { projects?: Record<string, unknown> } | null)
+      ?.projects?.default;
 
-  for (const candidate of candidates) {
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(candidate, "utf8"));
-      const projects = (parsed as { projects?: Record<string, unknown> } | null)
-        ?.projects;
-      const fallback = projects?.default;
-
-      if (typeof fallback === "string" && fallback.trim()) {
-        return fallback.trim();
-      }
-    } catch {
-      // Not at this path; try the next one.
-    }
+    return typeof fallback === "string" && fallback.trim()
+      ? fallback.trim()
+      : null;
+  } catch {
+    return null;
   }
-
-  return null;
 }
 
 // A production build without any project id would silently proxy the auth
-// helper to a hardcoded project — sign-in would fail or, worse, complete
-// against the wrong Firebase project, with nothing visibly wrong until a
-// customer tried it. Fail the build instead when neither the environment nor
-// `.firebaserc` names one. Every supported deployment path still sets the
-// variable: Vercel's project environment, CI's build step, and .env.local
-// locally (the template ships it); this fallback only serves check builds,
-// where the client config is never loaded by a browser.
-const REPO_FIREBASE_PROJECT = FIREBASE_PROJECT ? null : repoFirebaseProject();
+// helper to a hardcoded project — sign-in would fail, or complete against the
+// wrong project, with nothing visibly wrong until a customer tried it. A Vercel
+// deployment missing the variable is a configuration error and must fail here;
+// only an env-less check build may fall back to the repo's declared project.
+const REPO_FIREBASE_PROJECT =
+  process.env.NODE_ENV === "production" &&
+  !FIREBASE_PROJECT &&
+  !process.env.VERCEL
+    ? repoFirebaseProject()
+    : null;
 
 if (
+  process.env.NODE_ENV === "production" &&
   !FIREBASE_PROJECT &&
-  !REPO_FIREBASE_PROJECT &&
-  process.env.NODE_ENV === "production"
+  !REPO_FIREBASE_PROJECT
 ) {
   throw new Error(
     "NEXT_PUBLIC_FIREBASE_PROJECT_ID is required for a production build: the /__/auth rewrite targets <project>.firebaseapp.com."
   );
 }
 
-if (REPO_FIREBASE_PROJECT && process.env.NODE_ENV === "production") {
+if (REPO_FIREBASE_PROJECT) {
   console.warn(
     "[next.config] NEXT_PUBLIC_FIREBASE_PROJECT_ID is not set; using the .firebaserc default for the /__/auth rewrite. Set the variable in real deployment environments so the client config is populated too."
   );
