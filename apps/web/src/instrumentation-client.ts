@@ -54,12 +54,6 @@ if (!dsn) {
     // testing). Lower to 0.1 once replays are confirmed and the volume is
     // understood. A session with an error is always captured.
     integrations: [Sentry.replayIntegration()],
-    // The Replay recorder ships optional parts this app does not use; cutting
-    // them keeps the +86 KB the SDK costs every route as small as it can be.
-    bundleSizeOptimizations: {
-      excludeReplayIframe: true,
-      excludeReplayShadowDom: true,
-    },
     replaysSessionSampleRate: 1.0,
     replaysOnErrorSampleRate: 1.0,
     // Do not include the full request payload — the server-side handler already

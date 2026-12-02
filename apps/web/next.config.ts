@@ -141,5 +141,14 @@ export default withBundleAnalyzer({ enabled: ANALYZE })(
   withSentryConfig(nextConfig, {
     silent: true,
     sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN?.trim() },
+    // Documented as tree-shaking replay recorder modules, but the flag is
+    // implemented in the webpack path only - under Turbopack (Next 16's
+    // default) it measurably changes nothing (334 KB with or without). Kept
+    // so a future webpack build, or a Turbopack implementation, gets it for
+    // free.
+    bundleSizeOptimizations: {
+      excludeReplayIframe: true,
+      excludeReplayShadowDom: true,
+    },
   })
 );
