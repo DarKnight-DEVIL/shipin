@@ -120,7 +120,7 @@ beforeEach(() => {
         ? snapshot({ balance: 10, currency: "EUR" })
         : ref.__kind === "refundTransaction"
           ? mocks.registryGet()
-        : mocks.get()
+          : mocks.get()
     );
   mocks.txSet.mockReset();
   mocks.txUpdate.mockReset();
@@ -171,7 +171,9 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
     const response = await POST(request(), context());
 
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(response.json()).resolves.toMatchObject({
+      code: "BAD_REQUEST",
+    });
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
@@ -251,21 +253,22 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
       expect.objectContaining({ balance: 20, currency: "USD" }),
       { merge: true }
     );
-    expect(mocks.txSet).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "wtx-1" }),
-      expect.objectContaining({
-        description: "Partial refund",
-        createdByEmail: null,
-      })
+    // Neither customer-readable copy may carry the operator's address: the
+    // wallet ledger row (readable by the row's owner) nor the request
+    // document's partialRefunds entry (readable by the request's owner).
+    const ledgerWrite = mocks.txSet.mock.calls.find(
+      ([ref]) => (ref as { id?: string }).id === "wtx-1"
     );
-    expect(mocks.txUpdate).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        partialRefunds: [
-          expect.objectContaining({ reason: "", createdByEmail: null }),
-        ],
-      })
+    expect(ledgerWrite?.[1]).toMatchObject({ description: "Partial refund" });
+    expect(ledgerWrite?.[1]).not.toHaveProperty("createdByEmail");
+    const requestUpdate = mocks.txUpdate.mock.calls.find(([ref]) =>
+      (ref as { id?: string }).id?.startsWith("req-")
     );
+    const refundsPatch = (
+      requestUpdate?.[1] as { partialRefunds?: Record<string, unknown>[] }
+    )?.partialRefunds;
+    expect(refundsPatch).toHaveLength(1);
+    expect(refundsPatch?.[0]).not.toHaveProperty("createdByEmail");
   });
 
   it("uses a zero balance and USD when the wallet document is empty", async () => {
@@ -650,8 +653,18 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
         ...requestDoc,
         totalRefundedAmount: 100,
         partialRefunds: [
-          { id: "a", amount: 50, walletRefundAmount: 20, paypalRefundAmount: 30 },
-          { id: "b", amount: 50, walletRefundAmount: 0, paypalRefundAmount: 50 },
+          {
+            id: "a",
+            amount: 50,
+            walletRefundAmount: 20,
+            paypalRefundAmount: 30,
+          },
+          {
+            id: "b",
+            amount: 50,
+            walletRefundAmount: 0,
+            paypalRefundAmount: 50,
+          },
         ],
       })
     );
@@ -660,7 +673,8 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
-      error: "The partial refund amount cannot be covered by the original payment sources.",
+      error:
+        "The partial refund amount cannot be covered by the original payment sources.",
     });
   });
 });

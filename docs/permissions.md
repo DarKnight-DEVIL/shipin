@@ -62,6 +62,7 @@ still rate-limits them.
 | `/api/admin/requests/[requestId]/refund/complete` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/refund/settle` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/shipment` | admin | admin | any |  |
+| `/api/admin/requests/[requestId]/staff-attribution` | admin | admin | any | resolves operator uids to emails for the SupportPanel; the stored email copies on the request document were removed (migration 008) |
 | `/api/admin/requests/[requestId]/tracking/refresh` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/warehouse/checklist` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/warehouse/inspection` | admin | admin | any |  |

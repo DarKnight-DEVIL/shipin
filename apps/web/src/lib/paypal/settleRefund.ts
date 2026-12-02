@@ -71,8 +71,7 @@ export async function settleRefund(
 
     const data = snapshot.data() ?? {};
     const refundRequest = data.refundRequest as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
 
     if (!refundRequest) {
       refusal = {
@@ -188,7 +187,6 @@ export async function settleRefund(
             : "Refund",
         requestId: requestRef.id,
         createdBy: input.actor.uid,
-        createdByEmail: input.actor.email ?? null,
       });
 
       walletCredited = portions.walletAmount;

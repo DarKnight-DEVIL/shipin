@@ -206,7 +206,6 @@ export const POST = withErrorHandler(
           description: offer.reason || "Partial refund",
           requestId,
           createdBy: admin.uid,
-          createdByEmail: admin.email || null,
         });
 
         walletTransactionId = walletTransactionRef.id;
@@ -222,7 +221,6 @@ export const POST = withErrorHandler(
         ...(paypalRefund > 0 ? { paypalRefundTransactionId } : {}),
         createdAt: new Date(),
         createdBy: admin.uid,
-        createdByEmail: admin.email || null,
       };
 
       const { partialRefunds, totalRefundedAmount } = appendPartialRefund(

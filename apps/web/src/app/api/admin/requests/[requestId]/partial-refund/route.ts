@@ -295,8 +295,6 @@ export const POST = withErrorHandler(
         createdAt: FieldValue.serverTimestamp(),
 
         createdBy: admin.uid,
-
-        createdByEmail: admin.email || null,
       };
 
       /*

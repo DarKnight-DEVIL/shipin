@@ -9,18 +9,21 @@
  * back.
  *
  * Both the admin credit route and every refund route go through here. They
- * differ in the ledger's `type` and in fields only they record (an admin email,
- * the replay copy an idempotent request stores), not in how money is added.
+ * differ in the ledger's `type` and in fields only they record (the replay copy
+ * an idempotent request stores), not in how money is added.
+ *
+ * The ledger row is readable by the customer it belongs to (firestore.rules),
+ * so it names the actor by opaque uid only. The actor's email is written to
+ * `adminAuditLog`, which no customer can read.
  */
 
-import { FieldValue, type DocumentReference, type Transaction } from "firebase-admin/firestore";
-
 import {
-  isMinor,
-  minorFromStored,
-  storedMinor,
-  toDecimal,
-} from "@/lib/money";
+  FieldValue,
+  type DocumentReference,
+  type Transaction,
+} from "firebase-admin/firestore";
+
+import { isMinor, minorFromStored, storedMinor, toDecimal } from "@/lib/money";
 import { balanceFields, ledgerFields } from "@/lib/moneyMode";
 
 /** The balance before and after the credit, in both units the code uses. */
@@ -42,9 +45,8 @@ export interface WalletCreditInput {
   type: "refund" | "admin_credit";
   description: string;
   requestId: string | null;
+  /** The acting account's uid; the email lives in `adminAuditLog` instead. */
   createdBy: string;
-  /** Present-but-null records an admin without an email; absent records no admin. */
-  createdByEmail?: string | null;
   /**
    * Extra ledger fields that depend on the resulting balance — the idempotent
    * credit route stores the response it will replay, which names the new
@@ -106,9 +108,6 @@ export async function creditWallet(
     requestId: input.requestId,
     createdAt: FieldValue.serverTimestamp(),
     createdBy: input.createdBy,
-    ...(input.createdByEmail !== undefined
-      ? { createdByEmail: input.createdByEmail }
-      : {}),
     ...(input.ledgerExtras ? input.ledgerExtras(change) : {}),
   });
 

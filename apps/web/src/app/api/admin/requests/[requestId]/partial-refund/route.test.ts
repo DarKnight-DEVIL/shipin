@@ -138,7 +138,11 @@ describe("POST /api/admin/requests/[requestId]/partial-refund", () => {
     });
     expect(mocks.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        partialRefundOffer: expect.objectContaining({ createdByEmail: null }),
+        // The customer can read their own request document, so the offer must
+        // not carry the operator's email address.
+        partialRefundOffer: expect.not.objectContaining({
+          createdByEmail: expect.anything(),
+        }),
       })
     );
   });
@@ -305,7 +309,6 @@ describe("POST /api/admin/requests/[requestId]/partial-refund", () => {
         status: "offered",
         createdAt: "__SERVER_TS__",
         createdBy: "admin-1",
-        createdByEmail: "a@x.com",
       },
       "statusHistory.partial_refund_offered": "__SERVER_TS__",
       updatedAt: "__SERVER_TS__",

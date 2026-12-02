@@ -30,6 +30,7 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/admin/requests/[requestId]/refund/complete",
   "/api/admin/requests/[requestId]/refund/settle",
   "/api/admin/requests/[requestId]/shipment",
+  "/api/admin/requests/[requestId]/staff-attribution",
   "/api/admin/requests/[requestId]/tracking/refresh",
   "/api/admin/requests/[requestId]/warehouse/checklist",
   "/api/admin/requests/[requestId]/warehouse/inspection",

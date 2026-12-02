@@ -4,7 +4,7 @@
  * A credit is a balance update plus a ledger entry, and they only mean anything
  * together. These cases pin the shapes both writers depend on: the balance is
  * added in minor units, the wallet's own currency survives, and the ledger row
- * carries who did it and what it was for.
+ * carries which account did it (by uid) and what it was for.
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -15,9 +15,10 @@ vi.mock("firebase-admin/firestore", () => ({
 
 import { creditWallet } from "./creditWallet";
 
-function fakeTransaction(
-  snapshot: { exists: boolean; data: () => Record<string, unknown> | undefined }
-) {
+function fakeTransaction(snapshot: {
+  exists: boolean;
+  data: () => Record<string, unknown> | undefined;
+}) {
   const writes: Array<{ ref: unknown; data: Record<string, unknown> }> = [];
 
   const transaction = {
@@ -80,28 +81,20 @@ describe("creditWallet", () => {
     });
   });
 
-  it("records an admin email when one is given, and an explicit null as null", async () => {
-    const withEmail = fakeTransaction({
-      exists: true,
-      data: () => ({ balance: 0 }),
-    });
-
-    await creditWallet(
-      baseInput({ transaction: withEmail.transaction, createdByEmail: null })
-    );
-
-    expect(withEmail.writes[1].data).toHaveProperty("createdByEmail", null);
-  });
-
-  it("does not record an admin email for a customer-initiated credit", async () => {
+  it("never records the actor's email, even if a caller passes one", async () => {
     const { transaction, writes } = fakeTransaction({
       exists: true,
       data: () => ({ balance: 0 }),
     });
 
-    await creditWallet(baseInput({ transaction, createdBy: "user-1" }));
+    // The owning customer can read this row, so an operator email here would be
+    // a disclosure. `adminAuditLog` keeps the email for staff instead.
+    await creditWallet(
+      baseInput({ transaction, createdByEmail: "admin@shipin.test" })
+    );
 
     expect(writes[1].data).not.toHaveProperty("createdByEmail");
+    expect(writes[1].data).toMatchObject({ createdBy: "admin-1" });
   });
 
   it("defaults a missing wallet to a zero USD balance", async () => {

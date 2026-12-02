@@ -38,6 +38,60 @@ export default function SupportPanel({ request }: Props) {
   const [partialRefundAmount, setPartialRefundAmount] = useState("");
   const [partialRefundReason, setPartialRefundReason] = useState("");
   const [partialRefundProcessing, setPartialRefundProcessing] = useState(false);
+
+  /*
+   * Operator attribution. The request document no longer stores the
+   * operator's email (the customer who owns the document can read it from
+   * the client SDK, so storing it there disclosed the operator's address),
+   * so the panel resolves the email behind each `createdBy` uid through the
+   * staff-only attribution endpoint. Records that still carry a stored email
+   * (written before migration 008 runs) keep using it. A failed resolution
+   * degrades to the entry rendering without its "By:" line — the panel
+   * itself, the amounts and the statuses are unaffected.
+   */
+  const [staffEmails, setStaffEmails] = useState<Record<string, string>>({});
+
+  const refundHistory = Array.isArray(request.partialRefunds)
+    ? request.partialRefunds
+    : [];
+
+  const attributionKey = [
+    ...new Set([
+      ...(request.partialRefundOffer?.createdBy
+        ? [request.partialRefundOffer.createdBy]
+        : []),
+      ...refundHistory.map((entry) => entry.createdBy),
+    ]),
+  ].join("|");
+
+  useEffect(() => {
+    if (!attributionKey) return;
+
+    let cancelled = false;
+
+    adminApi<{ success: boolean; emails: Record<string, string> }>(
+      `/api/admin/requests/${request.id}/staff-attribution`
+    )
+      .then((result) => {
+        if (!cancelled) setStaffEmails(result.emails ?? {});
+      })
+      .catch(() => {
+        // Left silent on purpose: the attribution is cosmetic, and a toast
+        // on every panel mount would be noise. The entries render without
+        // their "By:" line until a refetch succeeds.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [request.id, attributionKey]);
+
+  const operatorEmailFor = (entry: {
+    createdBy?: string;
+    createdByEmail?: string;
+  }): string | undefined =>
+    entry.createdByEmail ??
+    (entry.createdBy ? staffEmails[entry.createdBy] : undefined);
   const [partialRefundCompleting, setPartialRefundCompleting] = useState(false);
   const [
     partialRefundPaypalTransactionId,
@@ -241,8 +295,7 @@ export default function SupportPanel({ request }: Props) {
         {
           method: "POST",
           body: {
-            paypalRefundTransactionId:
-              partialRefundPaypalTransactionId.trim(),
+            paypalRefundTransactionId: partialRefundPaypalTransactionId.trim(),
           },
         }
       );
@@ -548,9 +601,7 @@ export default function SupportPanel({ request }: Props) {
 
           {/* ========== PARTIAL REFUND TRACKING ========== */}
           {(() => {
-            const history = Array.isArray(request.partialRefunds)
-              ? request.partialRefunds
-              : [];
+            const history = refundHistory;
             const activeOffer = request.partialRefundOffer;
             const hasActiveOffer =
               activeOffer &&
@@ -672,8 +723,8 @@ export default function SupportPanel({ request }: Props) {
                               PayPal TX: {entry.paypalRefundTransactionId}
                             </span>
                           )}
-                          {entry.createdByEmail && (
-                            <span>By: {entry.createdByEmail}</span>
+                          {operatorEmailFor(entry) && (
+                            <span>By: {operatorEmailFor(entry)}</span>
                           )}
                         </div>
                       </div>

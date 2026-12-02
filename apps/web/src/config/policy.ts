@@ -155,6 +155,12 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "any",
   },
   {
+    path: "/api/admin/requests/[requestId]/staff-attribution",
+    audience: "admin",
+    ownership: "any",
+    note: "resolves operator uids to emails for the SupportPanel; the stored email copies on the request document were removed (migration 008)",
+  },
+  {
     path: "/api/admin/requests/[requestId]/shipment",
     audience: "admin",
     ownership: "any",
