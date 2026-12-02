@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -9,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   availableMfaMethods: vi.fn(),
   verifyMfaProof: vi.fn(),
+  hasAnyMfaMethod: vi.fn(),
   isChallengeExpired: vi.fn(),
   readStoredCredentials: vi.fn(),
   verifyAssertion: vi.fn(),
@@ -20,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   record: vi.fn(),
   isRateLimited: vi.fn(),
   addRateLimitHeaders: vi.fn(),
+  verifyTotp: vi.fn(),
+  hashBackupCode: vi.fn((code: string) => `hash:${code}`),
+  totpAttemptWrite: vi.fn(),
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
@@ -31,7 +37,27 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         update: mocks.update,
       }),
     }),
+    // The real verifyTotpAttempt runs against this: the transaction reads the
+    // secrets document and records the attempt write through the spy.
+    runTransaction: vi.fn(
+      async (
+        fn: (tx: {
+          get: (ref: unknown) => Promise<unknown>;
+          set: (ref: unknown, patch: Record<string, unknown>) => void;
+        }) => Promise<unknown>
+      ) =>
+        fn({
+          get: () => mocks.secretsGet(),
+          set: (_ref: unknown, patch: Record<string, unknown>) => {
+            mocks.totpAttemptWrite(patch);
+          },
+        })
+    ),
   },
+}));
+vi.mock("@/lib/mfa", () => ({
+  hashBackupCode: mocks.hashBackupCode,
+  verifyTotp: mocks.verifyTotp,
 }));
 vi.mock("@/lib/appCheck", () => ({
   verifyAppCheckRequest: mocks.verifyAppCheckRequest,
@@ -39,6 +65,7 @@ vi.mock("@/lib/appCheck", () => ({
 vi.mock("@/lib/mfaProof", () => ({
   availableMfaMethods: mocks.availableMfaMethods,
   verifyMfaProof: mocks.verifyMfaProof,
+  hasAnyMfaMethod: mocks.hasAnyMfaMethod,
 }));
 vi.mock("@/lib/mfaSession", () => ({
   MFA_SESSION_TTL_MS: 900_000,
@@ -57,6 +84,7 @@ vi.mock("firebase-admin/firestore", () => ({
   FieldValue: {
     delete: () => "__DELETE__",
     serverTimestamp: () => "__SERVER_TS__",
+    arrayRemove: (...items: unknown[]) => `__ARRAY_REMOVE__:${items.join(",")}`,
   },
 }));
 
@@ -94,6 +122,7 @@ beforeEach(() => {
   });
   mocks.update.mockReset().mockResolvedValue(undefined);
   mocks.availableMfaMethods.mockReset().mockReturnValue(["totp"]);
+  mocks.hasAnyMfaMethod.mockReset().mockReturnValue(true);
   mocks.verifyMfaProof
     .mockReset()
     .mockReturnValue({ ok: true, method: "totp" });
@@ -116,6 +145,8 @@ beforeEach(() => {
   mocks.record.mockReset().mockResolvedValue(limit);
   mocks.isRateLimited.mockReset().mockReturnValue(false);
   mocks.addRateLimitHeaders.mockReset();
+  mocks.verifyTotp.mockReset().mockReturnValue(true);
+  mocks.totpAttemptWrite.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -277,7 +308,8 @@ describe("POST /api/auth/mfa/session", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(mocks.verifyMfaProof).toHaveBeenCalled();
+    // The TOTP path now runs the shared budget helper, not verifyMfaProof.
+    expect(mocks.verifyTotp).toHaveBeenCalledWith("SECRET", "123456", 1);
     expect(mocks.addRateLimitHeaders).not.toHaveBeenCalled();
   });
 
@@ -300,10 +332,18 @@ describe("POST /api/auth/mfa/session", () => {
   });
 
   it("reports an account with no MFA configured", async () => {
-    mocks.verifyMfaProof.mockReturnValue({
-      ok: false,
-      reason: "NO_MFA_CONFIGURED",
+    // The TOTP branch runs the real budget helper: with no secret stored and
+    // no other method configured, the attempt resolves to NO_MFA_CONFIGURED.
+    mocks.getUser.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "admin" }),
     });
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ totp: {} }),
+    });
+    mocks.availableMfaMethods.mockReturnValue([]);
+    mocks.hasAnyMfaMethod.mockReturnValue(false);
 
     const response = await POST(
       authRequest({ method: "totp", code: "123456" })
@@ -316,7 +356,7 @@ describe("POST /api/auth/mfa/session", () => {
   });
 
   it("rejects an incorrect code", async () => {
-    mocks.verifyMfaProof.mockReturnValue({ ok: false, reason: "MISMATCH" });
+    mocks.verifyTotp.mockReturnValue(false);
 
     const response = await POST(
       authRequest({ method: "totp", code: "000000" })
@@ -338,6 +378,113 @@ describe("POST /api/auth/mfa/session", () => {
       code: "INVALID_REQUEST_BODY",
     });
     expect(mocks.verifyMfaProof).not.toHaveBeenCalled();
+  });
+
+  it("429s when the shared TOTP budget is spent, without minting a session", async () => {
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          verifyAttempts: 5,
+          lastVerifyAttemptAt: Date.now(),
+        },
+      }),
+    });
+
+    const response = await POST(
+      authRequest({ method: "totp", code: "123456" })
+    );
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "TOTP_VERIFY_LOCKED",
+    });
+    // Locked means locked: the code is not checked, nothing is written, and
+    // no elevation cookie is minted.
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.totpAttemptWrite).not.toHaveBeenCalled();
+    expect(mocks.createMfaSessionToken).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed TOTP attempt against the shared budget", async () => {
+    mocks.verifyTotp.mockReturnValue(false);
+
+    const response = await POST(
+      authRequest({ method: "totp", code: "000000" })
+    );
+
+    expect(response.status).toBe(401);
+    expect(mocks.totpAttemptWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "totp.verifyAttempts": 1,
+        "totp.lastVerifyAttemptAt": expect.any(Number),
+      })
+    );
+    expect(mocks.createMfaSessionToken).not.toHaveBeenCalled();
+  });
+
+  it("a successful TOTP verification clears the failure count", async () => {
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          verifyAttempts: 3,
+          lastVerifyAttemptAt: Date.now() - 60_000,
+        },
+      }),
+    });
+
+    const response = await POST(
+      authRequest({ method: "totp", code: "123456" })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.totpAttemptWrite).toHaveBeenCalledWith(
+      expect.objectContaining({ "totp.verifyAttempts": 0 })
+    );
+  });
+
+  it("a replayed code is rejected without burning budget", async () => {
+    const codeHash = crypto.createHash("sha256").update("123456").digest("hex");
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          lastTotpCodeHash: codeHash,
+          lastTotpVerifiedAt: Date.now(),
+        },
+      }),
+    });
+
+    const response = await POST(
+      authRequest({ method: "totp", code: "123456" })
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "MFA_INVALID_CODE",
+    });
+    // A replay is a double-submit, not a guess: the budget is untouched.
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.totpAttemptWrite).not.toHaveBeenCalled();
+  });
+
+  it("the backup path stays on verifyMfaProof, outside the TOTP budget", async () => {
+    mocks.verifyTotp.mockClear();
+    mocks.verifyMfaProof.mockReturnValue({ ok: true, method: "backup" });
+
+    const response = await POST(
+      authRequest({ method: "backup", code: "AAAA-BBBB-CCCC-DDDD" })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.verifyMfaProof).toHaveBeenCalled();
+    // A backup attempt neither checks nor counts the TOTP budget.
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.totpAttemptWrite).not.toHaveBeenCalled();
   });
 });
 

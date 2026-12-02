@@ -5,9 +5,14 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { hashBackupCode } from "@/lib/mfa";
-import { loadTotpSecrets, userSecretsRef } from "@/lib/mfaSecrets";
+import {
+  loadTotpSecrets,
+  userSecretsRef,
+  verifyTotpAttempt,
+} from "@/lib/mfaSecrets";
 import {
   availableMfaMethods,
+  hasAnyMfaMethod,
   verifyMfaProof,
   type MfaMethod,
 } from "@/lib/mfaProof";
@@ -285,12 +290,54 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     profileMfa?.totp?.lastTotpCodeHash === codeHash &&
     Date.now() - Number(profileMfa?.totp?.lastTotpVerifiedAt ?? 0) < 90_000;
 
-  const verification = replayedTotp
-    ? ({ ok: false, reason: "INVALID_CODE" } as const)
-    : verifyMfaProof(caller.profile as never, {
-        totp: method === "totp" ? code : undefined,
-        backup: method === "backup" ? code : undefined,
-      });
+  /*
+   * The TOTP path goes through the same shared per-account failure budget as
+   * the enrollment verify route, backup-code regeneration and the admin gate:
+   * five failures lock TOTP for 15 minutes everywhere, so a stolen admin ID
+   * token cannot guess codes here at the IP limiter's pace (which also fails
+   * open during a Redis outage — the budget lives in Firestore and does not).
+   * A replayed code is a double-submit, not a guess: rejected without burning
+   * budget. The backup path stays on verifyMfaProof — backup codes are
+   * 64-bit, single-use, and consumed on success, so entropy is the bound.
+   */
+  type SessionVerification =
+    | { ok: true; method: MfaMethod }
+    | { ok: false; reason: "NO_MFA_CONFIGURED" | "INVALID_CODE" };
+
+  let verification: SessionVerification;
+
+  if (method === "totp") {
+    if (replayedTotp) {
+      verification = { ok: false, reason: "INVALID_CODE" };
+    } else {
+      const outcome = await verifyTotpAttempt(caller.uid, code);
+
+      if (outcome === "locked") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Too many failed attempts. Try again in 15 minutes.",
+            code: "TOTP_VERIFY_LOCKED",
+          },
+          { status: 429, headers: NO_STORE }
+        );
+      }
+
+      verification =
+        outcome === "verified"
+          ? { ok: true, method: "totp" }
+          : {
+              ok: false,
+              reason: hasAnyMfaMethod(caller.profile as never)
+                ? "INVALID_CODE"
+                : "NO_MFA_CONFIGURED",
+            };
+    }
+  } else {
+    verification = verifyMfaProof(caller.profile as never, {
+      backup: method === "backup" ? code : undefined,
+    });
+  }
 
   if (!verification.ok) {
     if (verification.reason === "NO_MFA_CONFIGURED") {
