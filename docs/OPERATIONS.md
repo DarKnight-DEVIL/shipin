@@ -1131,6 +1131,12 @@ To verify end to end: open any production issue and check the stack frames
 read as TypeScript filenames, or check the project's Settings → Source Maps
 page for the artifact bundle of the latest release.
 
+**Verified (2026-12-02, same day):** the Source Maps page shows 1,534
+artifacts associated with the production release of `923f7210` — the upload
+side is proven. The near-empty 51-byte maps next to the 1.5 KiB route
+wrappers under `~/app/` are expected (stubs get stub maps); the entries that
+matter are the `~/static/chunks/*.map` files next to the real client chunks.
+
 **Session Replay.** The browser records sessions into Sentry so an error can
 be replayed. Sentry defaults mask all text and inputs and block all media, so
 replays show structure and interaction, not typed customer content. During
