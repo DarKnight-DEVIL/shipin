@@ -196,8 +196,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
         if (priorLedger.exists) {
           const replay = priorLedger.data()?.replayResponse as
-            | CreditResponse
-            | undefined;
+            CreditResponse | undefined;
 
           if (replay) {
             return { replayed: true as const, response: replay };
@@ -261,7 +260,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         description,
         requestId: null,
         createdBy: admin.uid,
-        createdByEmail: admin.email || null,
         ...(idempotencyKey
           ? {
               ledgerExtras: (credited) => {
