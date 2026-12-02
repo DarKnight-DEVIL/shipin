@@ -22,6 +22,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { calculateProcessingFee } from "@/features/finance/services/calculateProcessingFee";
 import { isQuoteExpired } from "@/features/requests/services/quoteExpiry";
 import { requireAuthWithProfile } from "@/lib/auth";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import { PAYPAL_FIXED_FEE, PAYPAL_PERCENTAGE } from "@/config/constants";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { minorFromStored, storedMinor } from "@/lib/money";
@@ -109,7 +110,16 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    if (requestData.userId !== auth.profile.uid) {
+    // Ownership per the central policy table (self). KNOWN DEVIATION from the
+    // documented "a foreign id answers 404" contract: this route answers 403
+    // (pinned by its tests), which distinguishes an existing foreign request
+    // from a missing one. Aligning it is an owner decision -- see the
+    // capture-order note in the migration commit.
+    if (
+      deniedByPolicy("/api/paypal/create-order", auth.profile, {
+        ownerId: requestData.userId,
+      })
+    ) {
       return NextResponse.json(
         {
           success: false,

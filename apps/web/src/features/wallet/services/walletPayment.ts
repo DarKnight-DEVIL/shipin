@@ -5,6 +5,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { calculatePayment } from "@/features/finance/services/calculatePayment";
 import { isQuoteExpired } from "@/features/requests/services/quoteExpiry";
 import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import type { QuoteBreakdown } from "@/types/request";
 import { toShipINError } from "@/utils/errors";
 import { minorFromStored, storedMinor } from "@/lib/money";
@@ -125,10 +126,20 @@ export async function processWalletPayment(
 
       const request = requestSnapshot.data();
 
-      // Ownership check: the caller must own this request. A stranger's request
-      // answers exactly like a missing one — a distinct 403 would confirm that
-      // the id exists.
-      if (!request || request.userId !== userId) {
+      // Ownership per the central policy table (self), decided through
+      // deniedByPolicy so a POLICY change flows through without touching this
+      // service. A stranger's request answers exactly like a missing one — a
+      // distinct 403 would confirm that the id exists.
+      if (
+        !request ||
+        deniedByPolicy(
+          "/api/payment/complete-wallet",
+          { uid: userId },
+          {
+            ownerId: request.userId,
+          }
+        )
+      ) {
         throw new WalletPaymentFailure("REQUEST_NOT_FOUND");
       }
 
