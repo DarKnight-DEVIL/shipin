@@ -1,27 +1,27 @@
 /**
- * The authorization matrix: one suite that ties the route tree, the
- * classification table, the ownership declarations and the human-readable
- * document together, so none of them can drift.
+ * The authorization matrix: one suite that ties the route tree, the proxy
+ * classification, the central policy table and the human-readable document
+ * together, so none of them can drift.
  *
- * Three layers enforce authorization in this app:
+ * The semantic source of truth is `src/config/policy.ts` — the `POLICY` table
+ * and the `can()` oracle (`policy.test.ts` pins the table to the route
+ * manifest; `policy.behavior.test.ts` proves the 401/403/404 contract against
+ * real handlers). This suite adds what those cannot see:
  *
- *   1. Edge proxy (`src/proxy.ts`) — classifies the route and rejects
- *      anonymous callers on customer/admin routes (401), fails closed on
- *      unclassified routes in production (500).
- *   2. Handler (`requireAuth*` / `requireAdmin`) — verifies the token, the
- *      role and MFA.
- *   3. Ownership scoping — the resource document is matched against the
- *      caller's uid; a foreign id answers 404 so existence is not disclosed.
+ *   - the **edge layer**: the real proxy is probed for every classified
+ *     entry, so anonymous → 401 and public → pass-through hold for the whole
+ *     matrix, not just spot routes;
+ *   - **handler invariants**: an admin-classified source must reference
+ *     `requireAdmin`/`verifyCronRequest`, a customer-classified source must
+ *     authenticate;
+ *   - a **prefix-widening guard**: a `public` classification can never
+ *     widen access to a non-public route;
+ *   - the **document**: `docs/permissions.md` is generated from the same
+ *     inputs, so the human-readable matrix cannot drift from the code.
  *
- * Layer 1 is probed for real below, table-driven across every classified
- * route. Layers 2 and 3 are asserted as invariants over the handler sources
- * and the ownership declarations; the per-route behavioural proofs live in
- * the 46 route test files that already exercise them (404s on foreign ids,
- * 403s on role).
- *
- * `docs/permissions.md` is generated from the same inputs. Regenerate with
+ * Regenerate the doc with
  * `UPDATE_PERMISSIONS_DOC=1 npx vitest run src/config/permissions.test.ts`;
- * a hand edit or a new route without a regeneration fails the sync test.
+ * a hand edit or an unregenerated route fails the sync test.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -29,11 +29,8 @@ import { NextRequest } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 
-import {
-  ROUTE_AUTH_CLASSIFICATION,
-  classifyRoute,
-} from "./routeAuth";
-import { OWNERSHIP_SCOPES } from "./routeOwnership";
+import { ROUTE_AUTH_CLASSIFICATION, classifyRoute } from "./routeAuth";
+import { policyFor } from "./policy";
 
 // The edge probe below runs the real proxy, so its collaborators are mocked
 // exactly as proxy.test.ts does: limiters allow, security headers static,
@@ -101,41 +98,46 @@ function readRouteSource(route: RouteFile): string {
   return fs.readFileSync(path.join(API_DIR, route.file), "utf8");
 }
 
-/** The ownership declaration covering a route, or undefined. */
-function ownershipFor(url: string) {
-  return OWNERSHIP_SCOPES.find((o) => url === o.pattern || url.startsWith(`${o.pattern}/`));
-}
-
 function buildMatrixDoc(routes: RouteFile[]): string {
   const lines: string[] = [];
   lines.push("# API permissions matrix");
   lines.push("");
   lines.push(
-    "Generated from `src/config/routeAuth.ts` (classification), the route tree and"
+    "Generated from `src/config/policy.ts` (the central policy table),"
   );
   lines.push(
-    "`src/config/routeOwnership.ts` (resource scoping) by"
+    "`src/config/routeAuth.ts` (edge classification) and the route tree by"
   );
-  lines.push("`src/config/permissions.test.ts`. **Do not edit by hand** — regenerate with");
+  lines.push(
+    "`src/config/permissions.test.ts`. **Do not edit by hand** — regenerate with"
+  );
   lines.push(
     "`UPDATE_PERMISSIONS_DOC=1 npx vitest run src/config/permissions.test.ts`; a hand"
   );
   lines.push("edit or an unregenerated route fails the sync test.");
   lines.push("");
-  lines.push("## The three classes");
+  lines.push("## The vocabulary");
   lines.push("");
   lines.push(
-    "| Class | Edge proxy | Handler | Typical caller |"
+    "Policy audiences (from `policy.ts`) say the minimum strength of caller the"
   );
+  lines.push(
+    "handler accepts; the edge classification says what the proxy checks:"
+  );
+  lines.push("");
+  lines.push("| Policy audience | Edge class | Handler | Typical caller |");
   lines.push("| --- | --- | --- | --- |");
   lines.push(
-    "| `public` | passes through | own contract (HMAC, signed token, bounded body) | anyone, GitHub Actions cron, browser pre-session |"
+    "| `public` | `public` | own contract (HMAC, signed token, bounded body) | anyone, GitHub Actions cron, browser pre-session |"
   );
   lines.push(
-    "| `customer` | requires a Bearer token (401 without) | `requireAuth*` verifies token + verified email | signed-in customer |"
+    "| `machine` | `public` | cron HMAC (`verifyCronRequest`) | GitHub Actions schedule only — no role can reach it |"
   );
   lines.push(
-    "| `admin` | requires a Bearer token (401 without) | `requireAdmin` verifies role + MFA | operator |"
+    "| `customer` | `customer` | `requireAuth*` verifies token + verified email | signed-in customer |"
+  );
+  lines.push(
+    "| `admin` | `admin` | `requireAdmin` verifies role + MFA | operator |"
   );
   lines.push("");
   lines.push("## Enforcement layers");
@@ -146,46 +148,47 @@ function buildMatrixDoc(routes: RouteFile[]): string {
   lines.push(
     "   customer/admin routes get 401, unclassified routes fail closed with 500"
   );
-  lines.push(
-    "   in production. Presence only: role checks are downstream."
-  );
+  lines.push("   in production. Presence only: role checks are downstream.");
   lines.push(
     "2. **Handler** — `requireAuth*` / `requireAdmin` verify what the proxy"
   );
   lines.push("   cannot (signature validity, role, MFA).");
+  lines.push("3. **Ownership scoping** — decided by `can()` from the policy");
   lines.push(
-    "3. **Ownership scoping** — resource documents are matched against the"
+    "   table: `self` routes match the document's owner against the caller's"
   );
   lines.push(
-    "   caller's uid; a foreign id answers **404**, never 403, so existence is"
+    "   uid and answer **404** (never 403) on a foreign id, so existence is"
   );
-  lines.push("   not disclosed.");
+  lines.push(
+    "   not disclosed; `self-or-staff` lets an admin read staff-visible"
+  );
+  lines.push("   resources; `any` is operator-side.");
   lines.push("");
   lines.push(
-    "Cron routes classified `public` under `/api/admin` authenticate themselves"
+    "Machine routes under the admin prefix authenticate themselves with a"
   );
   lines.push(
-    "with a timestamp + HMAC signed with `CRON_SECRET` (`verifyCronRequest`);"
+    "timestamp + HMAC signed with CRON_SECRET (verifyCronRequest); the proxy"
   );
-  lines.push("the proxy still rate-limits them.");
+  lines.push("still rate-limits them.");
   lines.push("");
   lines.push("## Matrix");
   lines.push("");
-  lines.push("| Route | Class | Resource scope |");
-  lines.push("| --- | --- | --- |");
+  lines.push("| Route | Audience | Edge | Ownership | Note |");
+  lines.push("| --- | --- | --- | --- | --- |");
   for (const route of routes) {
+    const entry = policyFor(route.url);
+    if (!entry) {
+      throw new Error(
+        `${route.url} has no POLICY entry — add one in src/config/policy.ts`
+      );
+    }
     const cls = classifyRoute(route.url);
-    const own = ownershipFor(route.url);
-    const scope = own ? own.scope : cls === "admin" ? "admin-role" : "—";
-    lines.push(`| \`${route.url}\` | \`${cls}\` | ${scope} |`);
-  }
-  lines.push("");
-  lines.push("## Ownership declarations");
-  lines.push("");
-  lines.push("| Pattern | Scope | Note |");
-  lines.push("| --- | --- | --- |");
-  for (const o of OWNERSHIP_SCOPES) {
-    lines.push(`| \`${o.pattern}\` | \`${o.scope}\` | ${o.note} |`);
+    const note = entry.note ?? "";
+    lines.push(
+      `| \`${route.url}\` | ${entry.audience} | ${cls} | ${entry.ownership} | ${note} |`
+    );
   }
   lines.push("");
   return `${lines.join("\n")}\n`;
@@ -208,6 +211,12 @@ describe("authorization matrix", () => {
       fs.writeFileSync(DOC_PATH, doc);
     }
     expect(fs.readFileSync(DOC_PATH, "utf8")).toBe(doc);
+  });
+
+  it("every route has a POLICY entry — generation fails otherwise", () => {
+    for (const route of routes) {
+      expect(policyFor(route.url), route.url).toBeDefined();
+    }
   });
 
   it("classifies every route — none inherits a public prefix by accident", () => {
@@ -262,22 +271,15 @@ describe("authorization matrix", () => {
     }
   });
 
-  it("every parameterized route declares its ownership scope", () => {
+  it("a parameterized customer route never waives ownership", () => {
     for (const route of routes) {
+      const entry = policyFor(route.url);
+      if (!entry || entry.audience !== "customer") continue;
       if (!route.url.includes("[")) continue;
-      const own = ownershipFor(route.url);
       expect(
-        own,
-        `${route.url} has no ownership declaration in routeOwnership.ts`
-      ).toBeDefined();
-    }
-  });
-
-  it("customer-owned resources answer 404, never 403, on a foreign id", () => {
-    for (const o of OWNERSHIP_SCOPES) {
-      if (o.scope === "owner-uid") {
-        expect(o.note).toMatch(/404|uid/);
-      }
+        ["self", "self-or-staff"],
+        `${route.url} names a document but the policy waives ownership`
+      ).toContain(entry.ownership);
     }
   });
 
