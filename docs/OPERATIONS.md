@@ -1088,6 +1088,15 @@ The `sentry` block reports more than presence:
 then uploads maps automatically and `sourceMapsEnabled` flips to true. The
 upload is skipped, never fatal, when the token is absent.
 
+**Agent tracing (AI monitoring): N/A.** The application makes no model calls
+— no AI SDK in the dependencies and no LLM code paths — so there are no AI
+spans to instrument, and adding the integrations now would be dead code. When
+an AI feature lands: SDK v11+ auto-instruments the popular AI SDKs (OpenAI,
+Vercel AI SDK, Anthropic) out of the box with tracing enabled, and
+Conversations group multi-turn chats via a stable conversation id. Revisit
+alongside the playbook's AI rows — untrusted retrieved content, scoped
+queries, and per-user spend caps all re-open with the first model call.
+
 **Deliberately not done** (playbook Layer 14 gaps): SLO dashboards, alert
 thresholds beyond the defaults, and a customer-facing status page — revisit
 if uptime becomes a promise.
