@@ -153,17 +153,22 @@ function buildMatrixDoc(routes: RouteFile[]): string {
     "2. **Handler** — `requireAuth*` / `requireAdmin` verify what the proxy"
   );
   lines.push("   cannot (signature validity, role, MFA).");
-  lines.push("3. **Ownership scoping** — decided by `can()` from the policy");
   lines.push(
-    "   table: `self` routes match the document's owner against the caller's"
+    "3. **Ownership scoping** — decided by `can()` from the policy table"
   );
   lines.push(
-    "   uid and answer **404** (never 403) on a foreign id, so existence is"
+    "   through `deniedByPolicy` (`src/lib/policyGuard.ts`), the load-bearing"
   );
   lines.push(
-    "   not disclosed; `self-or-staff` lets an admin read staff-visible"
+    "   bridge handlers delegate decisions to: `self` routes match the document's"
   );
-  lines.push("   resources; `any` is operator-side.");
+  lines.push(
+    "   owner against the caller's uid and answer **404** (never 403) on a"
+  );
+  lines.push(
+    "   foreign id, so existence is not disclosed; `self-or-staff` lets an"
+  );
+  lines.push("   admin read staff-visible resources; `any` is operator-side.");
   lines.push("");
   lines.push(
     "Machine routes under the admin prefix authenticate themselves with a"
@@ -280,6 +285,17 @@ describe("authorization matrix", () => {
         ["self", "self-or-staff"],
         `${route.url} names a document but the policy waives ownership`
       ).toContain(entry.ownership);
+    }
+  });
+
+  it("a handler delegating to the policy guard names its own route template", () => {
+    for (const route of routes) {
+      const src = readRouteSource(route);
+      if (!src.includes("deniedByPolicy")) continue;
+      expect(
+        src.includes(route.url),
+        `${route.url} calls deniedByPolicy with a foreign template`
+      ).toBe(true);
     }
   });
 

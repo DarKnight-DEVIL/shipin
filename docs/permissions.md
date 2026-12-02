@@ -25,11 +25,12 @@ handler accepts; the edge classification says what the proxy checks:
    in production. Presence only: role checks are downstream.
 2. **Handler** — `requireAuth*` / `requireAdmin` verify what the proxy
    cannot (signature validity, role, MFA).
-3. **Ownership scoping** — decided by `can()` from the policy
-   table: `self` routes match the document's owner against the caller's
-   uid and answer **404** (never 403) on a foreign id, so existence is
-   not disclosed; `self-or-staff` lets an admin read staff-visible
-   resources; `any` is operator-side.
+3. **Ownership scoping** — decided by `can()` from the policy table
+   through `deniedByPolicy` (`src/lib/policyGuard.ts`), the load-bearing
+   bridge handlers delegate decisions to: `self` routes match the document's
+   owner against the caller's uid and answer **404** (never 403) on a
+   foreign id, so existence is not disclosed; `self-or-staff` lets an
+   admin read staff-visible resources; `any` is operator-side.
 
 Machine routes under the admin prefix authenticate themselves with a
 timestamp + HMAC signed with CRON_SECRET (verifyCronRequest); the proxy

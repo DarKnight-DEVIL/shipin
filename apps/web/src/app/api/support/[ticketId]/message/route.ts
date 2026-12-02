@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAuthWithProfile } from "@/lib/auth";
+import { deniedByPolicy } from "@/lib/policyGuard";
 
 import { sendNotification } from "@/features/notifications/services/notificationService";
 import { WHATSAPP_TEMPLATES } from "@/features/notifications/templates";
@@ -108,8 +109,14 @@ export const POST = withErrorHandler(
       throw new Error("Unable to read support ticket.");
     }
 
-    // Authorization: a customer may only reply to their own tickets.
-    if (sender === "customer" && ticketData.customerId !== auth.profile.uid) {
+    // Authorization: decided by the central policy table (self) — a customer
+    // may only reply to their own tickets; a foreign id answers 404.
+    if (
+      sender === "customer" &&
+      deniedByPolicy("/api/support/[ticketId]/message", auth.profile, {
+        ownerId: ticketData.customerId as string | undefined,
+      })
+    ) {
       return NextResponse.json(
         {
           success: false,

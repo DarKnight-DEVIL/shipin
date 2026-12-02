@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { requireAuthWithProfile } from "@/lib/auth";
 import { adminDb } from "@/lib/firebaseAdmin";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import { idSchema } from "@/lib/validation";
 import {
   NotFoundError,
@@ -26,7 +27,13 @@ async function getOwnedNotification(
     throw new NotFoundError("Notification");
   }
 
-  if (snapshot.data()?.userId !== auth.profile.uid) {
+  // Ownership is decided by the central policy table (self): a foreign id
+  // answers 404, never 403, so existence is not disclosed.
+  if (
+    deniedByPolicy("/api/notifications/[notificationId]", auth.profile, {
+      ownerId: snapshot.data()?.userId,
+    })
+  ) {
     throw new NotFoundError("Notification");
   }
 
