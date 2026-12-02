@@ -11,6 +11,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   sentry: {
     init: vi.fn(),
+    // The client config adds Session Replay; the mock returns a marker so the
+    // integrations array is observable in the init call.
+    replayIntegration: vi.fn(() => ({ name: "Replay" })),
   },
 }));
 
@@ -57,6 +60,31 @@ describe("sentry.client.config", () => {
     expect(mocks.sentry.init).toHaveBeenCalledWith(
       expect.objectContaining({ release: "local" })
     );
+  });
+
+  it("adds Session Replay with environment-split session sampling", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+
+    await import("@/sentry.client.config");
+
+    const opts = mocks.sentry.init.mock.calls[0][0];
+    expect(opts.integrations).toEqual([{ name: "Replay" }]);
+    // Locally every session is recorded so a verification replay arrives.
+    expect(opts.replaysSessionSampleRate).toBe(1.0);
+    // A session that hits an error is always recorded, in every environment.
+    expect(opts.replaysOnErrorSampleRate).toBe(1.0);
+  });
+
+  it("samples replay sessions low in production", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+
+    await import("@/sentry.client.config");
+
+    const opts = mocks.sentry.init.mock.calls[0][0];
+    expect(opts.replaysSessionSampleRate).toBe(0.1);
+    expect(opts.replaysOnErrorSampleRate).toBe(1.0);
   });
 
   it("redacts emails and tokens from exceptions in beforeSend", async () => {

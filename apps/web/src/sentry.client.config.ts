@@ -42,6 +42,17 @@ if (!dsn) {
     tracesSampleRate:
       process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? 0.1 : 1.0,
     attachStacktrace: true,
+    // Session Replay: records the DOM so an error can be replayed as a video-
+    // like session. Sentry's defaults keep this privacy-safe — all text and
+    // inputs are masked and all media blocked — which matters here because
+    // customer pages carry addresses and order details. Session sampling
+    // follows the same environment split as traces (1.0 locally so a
+    // verification replay always arrives, 0.1 in production); a session with
+    // an error is always captured so the replay lands next to the issue.
+    integrations: [Sentry.replayIntegration()],
+    replaysSessionSampleRate:
+      process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? 0.1 : 1.0,
+    replaysOnErrorSampleRate: 1.0,
     // Do not include the full request payload — the server-side handler already
     // sends enough context through captureServerError. Only id / user / path.
     beforeSend(event) {
