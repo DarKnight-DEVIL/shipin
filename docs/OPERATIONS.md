@@ -1107,6 +1107,21 @@ The `sentry` block reports more than presence:
 then uploads maps automatically and `sourceMapsEnabled` flips to true. The
 upload is skipped, never fatal, when the token is absent.
 
+State (2026-12-02): `SENTRY_ORG=shipin` and `SENTRY_PROJECT=shipin-web` are
+set in Vercel for all three environments, `turbo.json` passes them to the
+build, and the Sentry GitHub app is installed on the repo (commit linking is
+automatic once releases exist — the release id is already the commit SHA).
+The only missing piece is the token. Two ways to add it:
+
+1. **Sentry Vercel integration** (if linked to the Vercel project): enable
+   source-map upload in the integration's settings and it injects
+   `SENTRY_AUTH_TOKEN` itself.
+2. **Manually**: create a token in Sentry (Settings → Auth Tokens, scope
+   `project:write`), then `npx vercel env add SENTRY_AUTH_TOKEN` for
+   production + preview. The next deploy uploads the maps; verify by opening
+   a production issue and checking the stack frames read as TypeScript
+   filenames instead of minified chunks.
+
 **Session Replay.** The browser records sessions into Sentry so an error can
 be replayed. Sentry defaults mask all text and inputs and block all media, so
 replays show structure and interaction, not typed customer content. During
