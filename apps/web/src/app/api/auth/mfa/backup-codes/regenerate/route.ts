@@ -4,8 +4,12 @@ import { withErrorHandler } from "@/utils/errors";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuthWithProfile } from "@/lib/auth";
-import { generateBackupCodes, hashBackupCode, verifyTotp } from "@/lib/mfa";
-import { loadTotpSecrets, userSecretsRef } from "@/lib/mfaSecrets";
+import { generateBackupCodes, hashBackupCode } from "@/lib/mfa";
+import {
+  loadTotpSecrets,
+  userSecretsRef,
+  verifyTotpAttempt,
+} from "@/lib/mfaSecrets";
 import {
   readAndValidateBody,
   regenerateBackupCodesBodySchema,
@@ -68,8 +72,24 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // Verify TOTP before regenerating backup codes
-  if (!verifyTotp(totpSecret, totpCode, 1)) {
+  // Verify TOTP before regenerating backup codes — through the same shared
+  // per-account budget the enrollment verify route and the admin gate use, so
+  // a valid ID token cannot guess codes here freely: five failures lock TOTP
+  // for 15 minutes, a success clears the count.
+  const outcome = await verifyTotpAttempt(auth.profile.uid, totpCode);
+
+  if (outcome === "locked") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Too many failed attempts. Try again in 15 minutes.",
+        code: "TOTP_VERIFY_LOCKED",
+      },
+      { status: 429, headers: NO_STORE }
+    );
+  }
+
+  if (outcome === "invalid") {
     return NextResponse.json(
       {
         success: false,

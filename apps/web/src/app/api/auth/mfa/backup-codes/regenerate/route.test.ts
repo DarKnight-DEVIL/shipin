@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   generateBackupCodes: vi.fn(),
   hashBackupCode: vi.fn((code: string) => `hash:${code}`),
   verifyTotp: vi.fn(),
+  totpAttemptWrite: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -22,6 +23,22 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         update: mocks.secretUpdate,
       })),
     })),
+    // The real verifyTotpAttempt runs against this: the transaction reads the
+    // secrets document and records the attempt write through the spy.
+    runTransaction: vi.fn(
+      async (
+        fn: (tx: {
+          get: (ref: unknown) => Promise<unknown>;
+          set: (ref: unknown, patch: Record<string, unknown>) => void;
+        }) => Promise<unknown>
+      ) =>
+        fn({
+          get: () => mocks.secretsGet(),
+          set: (_ref: unknown, patch: Record<string, unknown>) => {
+            mocks.totpAttemptWrite(patch);
+          },
+        })
+    ),
   },
 }));
 vi.mock("@/lib/mfa", () => ({
@@ -56,6 +73,7 @@ beforeEach(() => {
   mocks.secretUpdate.mockReset().mockResolvedValue(undefined);
   mocks.generateBackupCodes.mockReset().mockReturnValue(["CODE-1", "CODE-2"]);
   mocks.verifyTotp.mockReset().mockReturnValue(true);
+  mocks.totpAttemptWrite.mockReset();
 });
 
 describe("POST /api/auth/mfa/backup-codes/regenerate", () => {
@@ -140,5 +158,97 @@ describe("POST /api/auth/mfa/backup-codes/regenerate", () => {
       success: true,
       backupCodes: ["CODE-1", "CODE-2"],
     });
+  });
+
+  it("429s when the shared TOTP budget is spent, without generating codes", async () => {
+    // The budget lives on the secrets document: five recorded failures with a
+    // lockout window that has not elapsed.
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          backupCodes: [],
+          verifyAttempts: 5,
+          lastVerifyAttemptAt: Date.now(),
+        },
+      }),
+    });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "TOTP_VERIFY_LOCKED",
+    });
+    // Locked means locked: the code is not even checked, nothing is written.
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.totpAttemptWrite).not.toHaveBeenCalled();
+    expect(mocks.secretUpdate).not.toHaveBeenCalled();
+  });
+
+  it("records a failed attempt against the shared budget", async () => {
+    mocks.verifyTotp.mockReturnValue(false);
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "INVALID_TOTP_CODE",
+    });
+    // The failure is counted on the same budget the enrollment verify route
+    // and the admin gate read, in the same transaction.
+    expect(mocks.totpAttemptWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "totp.verifyAttempts": 1,
+        "totp.lastVerifyAttemptAt": expect.any(Number),
+      })
+    );
+    expect(mocks.secretUpdate).not.toHaveBeenCalled();
+  });
+
+  it("a success clears the failure count", async () => {
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          backupCodes: [],
+          verifyAttempts: 3,
+          lastVerifyAttemptAt: Date.now() - 60_000,
+        },
+      }),
+    });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(200);
+    expect(mocks.totpAttemptWrite).toHaveBeenCalledWith(
+      expect.objectContaining({ "totp.verifyAttempts": 0 })
+    );
+  });
+
+  it("an expired lockout starts a fresh budget instead of staying locked", async () => {
+    mocks.secretsGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        totp: {
+          secret: "SECRET",
+          backupCodes: [],
+          verifyAttempts: 5,
+          lastVerifyAttemptAt: Date.now() - 16 * 60_000,
+        },
+      }),
+    });
+    mocks.verifyTotp.mockReturnValue(false);
+
+    const response = await POST(request());
+
+    // Not locked: the expired window resets the budget, so this failure is
+    // attempt 1 of the new five, not a re-lock.
+    expect(response.status).toBe(400);
+    expect(mocks.totpAttemptWrite).toHaveBeenCalledWith(
+      expect.objectContaining({ "totp.verifyAttempts": 1 })
+    );
   });
 });
