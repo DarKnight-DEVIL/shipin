@@ -1,5 +1,6 @@
 [
   "src/lib/paypal/__fixtures__/paypal-responses.ts",
   "src/instrumentation-client.ts",
-  "src/sentry.edge.config.ts"
+  "src/sentry.edge.config.ts",
+  "src/config/policy.ts"
 ]
