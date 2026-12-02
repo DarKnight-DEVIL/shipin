@@ -1107,20 +1107,29 @@ The `sentry` block reports more than presence:
 then uploads maps automatically and `sourceMapsEnabled` flips to true. The
 upload is skipped, never fatal, when the token is absent.
 
-State (2026-12-02): `SENTRY_ORG=shipin` and `SENTRY_PROJECT=shipin-web` are
-set in Vercel for all three environments, `turbo.json` passes them to the
-build, and the Sentry GitHub app is installed on the repo (commit linking is
-automatic once releases exist — the release id is already the commit SHA).
-The only missing piece is the token. Two ways to add it:
+State (2026-12-02): **fully wired and deployed.** `SENTRY_ORG=shipin`,
+`SENTRY_PROJECT=shipin-web` and `SENTRY_AUTH_TOKEN` are set in Vercel
+(production + preview; deliberately not development — local builds don't
+upload). The Sentry wizard ran once to mint the token (stored in the
+gitignored `.sentryclirc`, never committed); its build-script changes were
+reverted — the integrated path needs no separate CLI step:
 
-1. **Sentry Vercel integration** (if linked to the Vercel project): enable
-   source-map upload in the integration's settings and it injects
-   `SENTRY_AUTH_TOKEN` itself.
-2. **Manually**: create a token in Sentry (Settings → Auth Tokens, scope
-   `project:write`), then `npx vercel env add SENTRY_AUTH_TOKEN` for
-   production + preview. The next deploy uploads the maps; verify by opening
-   a production issue and checking the stack frames read as TypeScript
-   filenames instead of minified chunks.
+- `withSentryConfig` injects Next's `compiler.runAfterProductionCompile`
+  hook, which — after Turbopack compiles — creates the release, injects
+  Debug IDs into `.next`, and uploads the source maps. Verified live: the
+  release for the deploy SHA was created by the build with 20 commits
+  linked by the GitHub app, and the deployed chunks carry
+  `//# debugId=` markers.
+- The wizard's `sentry:sourcemaps` script + root `@sentry/cli` dependency
+  were removed as redundant (and its `.next` path was wrong at the repo
+  root); `@sentry/cli` remains available transitively through
+  `@sentry/nextjs`.
+- `instrumentation-client.ts` exports `onRouterTransitionStart` (the SDK's
+  build-time ACTION REQUIRED), so client-side navigations produce spans.
+
+To verify end to end: open any production issue and check the stack frames
+read as TypeScript filenames, or check the project's Settings → Source Maps
+page for the artifact bundle of the latest release.
 
 **Session Replay.** The browser records sessions into Sentry so an error can
 be replayed. Sentry defaults mask all text and inputs and block all media, so
