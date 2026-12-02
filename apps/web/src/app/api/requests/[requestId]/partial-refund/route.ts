@@ -3,16 +3,14 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAuthWithProfile } from "@/lib/auth";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import {
   customerPartialRefundBodySchema,
   requestIdSchema,
   validateBody,
 } from "@/lib/validation";
 import { createShipINError, withErrorHandler } from "@/utils/errors";
-import {
-  appendPartialRefund,
-  roundMoney,
-} from "@/lib/paypal/refundSettlement";
+import { appendPartialRefund, roundMoney } from "@/lib/paypal/refundSettlement";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 
 /**
@@ -76,7 +74,17 @@ export const POST = withErrorHandler(
 
       const data = snapshot.data() || {};
 
-      if (data.userId !== uid) {
+      // Ownership per the central policy table (self): a foreign id inside
+      // the transaction is the same 404 a missing request gets.
+      if (
+        deniedByPolicy(
+          "/api/requests/[requestId]/partial-refund",
+          auth.profile,
+          {
+            ownerId: data.userId,
+          }
+        )
+      ) {
         throw createShipINError("Request not found.", "NOT_FOUND", 404);
       }
 

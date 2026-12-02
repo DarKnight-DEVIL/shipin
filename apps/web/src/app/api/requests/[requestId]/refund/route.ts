@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAuthWithProfile } from "@/lib/auth";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import { sameCents } from "@/lib/paypal/amounts";
 import {
   customerRefundRequestBodySchema,
@@ -86,7 +87,13 @@ export const POST = withErrorHandler(
 
         const data = snapshot.data() || {};
 
-        if (data.userId !== auth.profile.uid) {
+        // Ownership per the central policy table (self): a foreign id inside
+        // the transaction is the same 404 a missing request gets.
+        if (
+          deniedByPolicy("/api/requests/[requestId]/refund", auth.profile, {
+            ownerId: data.userId,
+          })
+        ) {
           throw createShipINError("Request not found.", "NOT_FOUND", 404);
         }
 
@@ -197,7 +204,10 @@ export const POST = withErrorHandler(
            * request document changed underneath it, so a partial refund that
            * lands concurrently is seen here rather than lost in a stale read.
            */
-          if (!Number.isFinite(offeredAmount) || !sameCents(offeredAmount, amount)) {
+          if (
+            !Number.isFinite(offeredAmount) ||
+            !sameCents(offeredAmount, amount)
+          ) {
             transaction.update(requestRef, {
               "refundOffer.amount": amount,
               "refundOffer.refreshedAt": FieldValue.serverTimestamp(),

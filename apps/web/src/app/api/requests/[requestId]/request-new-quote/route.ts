@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { requireAuthWithProfile } from "@/lib/auth";
+import { deniedByPolicy } from "@/lib/policyGuard";
 import { requestIdSchema } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 import { isQuoteExpired } from "@/features/requests/services/quoteExpiry";
@@ -56,7 +57,17 @@ export const POST = withErrorHandler(
 
     const data = snapshot.data() ?? {};
 
-    if (data.userId !== auth.profile.uid) {
+    // Ownership is decided by the central policy table (self): a foreign id
+    // is indistinguishable from a missing one.
+    if (
+      deniedByPolicy(
+        "/api/requests/[requestId]/request-new-quote",
+        auth.profile,
+        {
+          ownerId: data.userId,
+        }
+      )
+    ) {
       return NextResponse.json(
         { success: false, error: "Request not found." },
         { status: 404, headers: NO_STORE }
