@@ -2,6 +2,24 @@
 
 ## Getting Started
 
+### Git hooks (one-time per clone)
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The pre-commit hook (`.githooks/pre-commit`, dependency-free) then checks
+every staged file before a commit is created:
+
+1. **Secret tripwire** — blocks a private-key block, or a literal assignment
+   to a known secret variable (`PAYPAL_APP_SECRET`, `R2_SECRET_ACCESS_KEY`,
+   `CRON_SECRET`, …). The full scan stays in CI (TruffleHog); this catches
+   the obvious paste locally.
+2. **Prettier** — `--check` on staged `ts/tsx/js/mjs/json/css/md` files.
+3. **ESLint** — on staged source files under `apps/web`.
+
+Bypass with `git commit --no-verify` — CI still runs everything.
+
 ### Prerequisites
 - Node.js >= 22.12 (engines field); `.nvmrc` set to 24
 - npm >= 10

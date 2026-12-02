@@ -1,0 +1,75 @@
+#!/bin/sh
+#
+# Pre-commit hook: staged-file hygiene + a cheap secret tripwire.
+#
+# Installed repo-wide via `git config core.hooksPath .githooks` (see
+# CONTRIBUTING.md). Deliberately dependency-free: it only uses git, node and
+# the devDependencies the repo already carries (prettier, eslint). The full
+# secret scan stays in CI (TruffleHog, verified secrets only); this hook is
+# the fast local tripwire for the obvious cases, so a paste never reaches a
+# push.
+#
+# Bypass with `git commit --no-verify` — CI still runs everything.
+
+set -u
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged" ] && exit 0
+
+fail() {
+  echo "pre-commit: $1" >&2
+  echo "pre-commit: fix the above, or bypass with --no-verify (CI will still check)." >&2
+  exit 1
+}
+
+# --- 1. Secret tripwire -------------------------------------------------------
+# Known secret env names for this repo. A staged line that ASSIGNS a literal
+# value to one of them (outside .env.example, which holds placeholders) is
+# almost certainly a real credential: .env.local is gitignored, so any of
+# these lines that got staged came from somewhere it should not be.
+SECRET_NAMES='FIREBASE_ADMIN_PRIVATE_KEY|PAYPAL_APP_SECRET|R2_SECRET_ACCESS_KEY|CRON_SECRET|RECAPTCHA_ENTERPRISE_API_KEY|SENTRY_AUTH_TOKEN|STRIPE_SECRET_KEY'
+
+for f in $staged; do
+  case "$f" in
+    *.env.example|*.example|**.md) continue ;;
+  esac
+  [ -f "$f" ] || continue
+  # Private key blocks, in any file.
+  if grep -q -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" "$f" 2>/dev/null; then
+    fail "staged file $f contains a private key block"
+  fi
+  # Literal assignment of a known secret name (not process.env, not a
+  # placeholder, not an import/type reference).
+  if grep -nE "(^|[^A-Z_])(${SECRET_NAMES})[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{8,}" "$f" 2>/dev/null \
+     | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]" >/dev/null 2>&1; then
+    fail "staged file $f assigns a literal value to a secret variable (see the line above this message: run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
+  fi
+done
+
+# --- 2. Prettier on staged supported files ------------------------------------
+pretty=""
+for f in $staged; do
+  case "$f" in
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css|*.md) pretty="$pretty $f" ;;
+  esac
+done
+if [ -n "$pretty" ]; then
+  npx --no-install prettier --check $pretty >/dev/null 2>&1 || fail "prettier --check failed on staged files (run: npx prettier --write$pretty)"
+fi
+
+# --- 3. ESLint on staged source files -----------------------------------------
+lint=""
+for f in $staged; do
+  case "$f" in
+    apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
+      case "$f" in
+        *.ts|*.tsx|*.js|*.mjs) lint="$lint ${f#apps/web/}" ;;
+      esac
+      ;;
+  esac
+done
+if [ -n "$lint" ]; then
+  ( cd apps/web && npx --no-install eslint $lint ) || fail "eslint failed on staged files"
+fi
+
+exit 0
