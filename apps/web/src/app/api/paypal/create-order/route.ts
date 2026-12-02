@@ -110,11 +110,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    // Ownership per the central policy table (self). KNOWN DEVIATION from the
-    // documented "a foreign id answers 404" contract: this route answers 403
-    // (pinned by its tests), which distinguishes an existing foreign request
-    // from a missing one. Aligning it is an owner decision -- see the
-    // capture-order note in the migration commit.
+    // Ownership per the central policy table (self): a foreign id answers the
+    // same 404 a missing request gets, so the endpoint cannot be used to
+    // probe which request ids exist.
     if (
       deniedByPolicy("/api/paypal/create-order", auth.profile, {
         ownerId: requestData.userId,
@@ -123,9 +121,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       return NextResponse.json(
         {
           success: false,
-          error: "You do not have permission to pay for this request.",
+          error: "Request not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 

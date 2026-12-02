@@ -102,13 +102,16 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     }
 
     // --- 5. The order must be for this request, this payment type, this item ---
+    // A mismatched requestId answers the same 404 a missing request got in
+    // step 3: a 403 here would let a caller with a valid order probe which
+    // request ids exist.
     if (paymentOrder.requestId !== requestId) {
       return NextResponse.json(
         {
           success: false,
-          error: "This payment does not belong to the requested order.",
+          error: "Request not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 
@@ -136,6 +139,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     }
 
     // --- 6. …and for this caller ---
+    // Same 404 as steps 3 and 5: ownership failures never confirm that the
+    // request exists. The payment-order owner and the request owner must be
+    // the same account as the caller -- a cross-document invariant can()
+    // cannot express, so it stays explicit here.
     const requestUserId = requestData.userId;
     const paymentOrderUserId = paymentOrder.userId;
 
@@ -148,9 +155,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       return NextResponse.json(
         {
           success: false,
-          error: "This payment does not belong to the authenticated account.",
+          error: "Request not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 

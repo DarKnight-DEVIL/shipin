@@ -189,17 +189,19 @@ describe("POST /api/paypal/create-order", () => {
 
     const response = await POST(request(body));
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
   });
 
-  it("refuses to charge another customer's request", async () => {
+  it("404s for another customer's request (no id oracle)", async () => {
     mocks.requestGet.mockResolvedValue(
       snap({ ...requestDoc, userId: "someone-else" })
     );
 
     const response = await POST(request(body));
 
-    expect(response.status).toBe(403);
+    // A foreign id must be indistinguishable from a missing one: a distinct
+    // status would let a caller probe which request ids exist.
+    expect(response.status).toBe(404);
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
@@ -272,12 +274,13 @@ describe("POST /api/paypal/create-order", () => {
     expect(response.status).not.toBe(400);
   });
 
-  it("requires a request owner", async () => {
+  it("404s for a request with no owner on record", async () => {
     mocks.requestGet.mockResolvedValue(snap({ quote: requestDoc.quote }));
 
     const response = await POST(request(body));
 
-    expect(response.status).toBe(403);
+    // An ownerless record is not public: same 404 as a missing request.
+    expect(response.status).toBe(404);
   });
 
   it("refuses to spend more wallet balance than exists", async () => {

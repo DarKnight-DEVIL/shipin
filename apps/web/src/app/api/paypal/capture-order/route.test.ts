@@ -41,8 +41,8 @@ vi.mock("@/lib/firebaseAdmin", () => ({
             get: async () => {
               const write = mocks.txSet.mock.calls.find(
                 ([ref]) =>
-                  (ref as { __kind?: string }).__kind === "notificationOutbox" &&
-                  (ref as { id?: string }).id === id
+                  (ref as { __kind?: string }).__kind ===
+                    "notificationOutbox" && (ref as { id?: string }).id === id
               );
               return write
                 ? { exists: true, data: () => write[1] }
@@ -229,7 +229,7 @@ describe("POST /api/paypal/capture-order", () => {
     mocks.requestGet.mockResolvedValueOnce(snap({}));
     const noData = await POST(request({ ...body, requestId: "req-2" }));
 
-    expect([missing.status, noData.status]).toEqual([404, 403]);
+    expect([missing.status, noData.status]).toEqual([404, 404]);
   });
 
   it("404s for an unknown request document", async () => {
@@ -252,25 +252,29 @@ describe("POST /api/paypal/capture-order", () => {
     });
   });
 
-  it("403s when our payment order has no data", async () => {
+  it("404s when our payment order has no data", async () => {
     mocks.orderGet.mockResolvedValue(snap({}));
 
     const response = await POST(request({ ...body, requestId: "req-1" }));
 
-    expect(response.status).toBe(403);
+    // An order record with no fields cannot match the request, so it lands
+    // in the same 404 as any other ownership/mismatch failure.
+    expect(response.status).toBe(404);
   });
 
-  it("403s when the order belongs to another request", async () => {
+  it("404s when the order belongs to another request (no id oracle)", async () => {
     mocks.orderGet.mockResolvedValue(
       snap({ ...mainOrder, requestId: "req-9" })
     );
 
     const response = await POST(request(body));
 
-    expect(response.status).toBe(403);
+    // Same 404 a missing request gets: the mismatch must not confirm that
+    // the probed request id exists.
+    expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({
       success: false,
-      error: "This payment does not belong to the requested order.",
+      error: "Request not found.",
     });
   });
 
@@ -302,17 +306,19 @@ describe("POST /api/paypal/capture-order", () => {
     });
   });
 
-  it("403s when the order belongs to another account", async () => {
+  it("404s when the order belongs to another account (no id oracle)", async () => {
     mocks.orderGet.mockResolvedValue(
       snap({ ...mainOrder, userId: "someone-else" })
     );
 
     const response = await POST(request(body));
 
-    expect(response.status).toBe(403);
+    // A foreign id must be indistinguishable from a missing one: a distinct
+    // status would let a caller probe which request ids exist.
+    expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({
       success: false,
-      error: "This payment does not belong to the authenticated account.",
+      error: "Request not found.",
     });
   });
 
