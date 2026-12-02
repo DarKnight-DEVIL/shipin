@@ -65,6 +65,22 @@ describe("recordAdminAudit", () => {
     );
   });
 
+  it("rethrows a failed write when the caller asks for a strict record", async () => {
+    mocks.add.mockRejectedValue(new Error("permission-denied"));
+
+    await expect(
+      recordAdminAudit(
+        {
+          actorUid: "system:retention-purge",
+          action: "compliance.retention_purge",
+          targetType: "system",
+          targetId: "system/retention",
+        },
+        { strict: true }
+      )
+    ).rejects.toThrow("permission-denied");
+  });
+
   it("never rejects when the write fails, and logs the action", async () => {
     mocks.add.mockRejectedValue(new Error("permission-denied"));
 

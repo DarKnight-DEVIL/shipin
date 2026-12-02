@@ -5,7 +5,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebaseAdmin";
 
 /**
- * Security-relevant actions an administrator can take.
+ * Security-relevant actions an administrator — or a scheduled job acting with
+ * service-account authority — can take.
  *
  * Keep this list closed: an audit trail with free-form action strings is
  * impossible to query reliably.
@@ -40,13 +41,16 @@ export type AdminAuditAction =
   // Bypasses a security control, so the reason is mandatory and stored in detail.
   | "user.email.verify_override"
   // Irreversible: the reason and the address typed to confirm go into detail.
-  | "user.account.delete";
+  | "user.account.delete"
+  // Irreversible deletion with no human actor: which pass, what it destroyed.
+  | "compliance.retention_purge";
 
 export interface AdminAuditEvent {
   actorUid: string;
   actorEmail?: string | null;
   action: AdminAuditAction;
-  targetType: "request" | "user";
+  /** What `targetId` names; `system` is a scheduled job's own state record. */
+  targetType: "request" | "user" | "system";
   targetId: string;
   /** Optional structured context (amounts, payment split, reason). */
   detail?: Record<string, unknown>;
@@ -55,12 +59,19 @@ export interface AdminAuditEvent {
 /**
  * Append one entry to `adminAuditLog`.
  *
- * Deliberately best-effort: the money-moving write has already committed by
- * the time this runs, so failing the request here would report an error for
- * an operation that did happen. A failed write is surfaced in the logs with
- * enough context to reconstruct the missing entry.
+ * Best-effort by default: the money-moving write has already committed by the
+ * time this runs, so failing the request here would report an error for an
+ * operation that did happen. A failed write is surfaced in the logs with enough
+ * context to reconstruct the missing entry.
+ *
+ * Callers whose record *is* the point of the operation pass `{ strict: true }`:
+ * the retention purge exists to leave this row, so a failed write must fail the
+ * run rather than report a green job with no evidence of what it deleted.
  */
-export async function recordAdminAudit(event: AdminAuditEvent): Promise<void> {
+export async function recordAdminAudit(
+  event: AdminAuditEvent,
+  options: { strict?: boolean } = {}
+): Promise<void> {
   try {
     await adminDb.collection("adminAuditLog").add({
       actorUid: event.actorUid,
@@ -79,5 +90,7 @@ export async function recordAdminAudit(event: AdminAuditEvent): Promise<void> {
       actorUid: event.actorUid,
       error: error instanceof Error ? error.name : "UNKNOWN",
     });
+
+    if (options.strict) throw error;
   }
 }

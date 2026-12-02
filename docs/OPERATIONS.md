@@ -950,6 +950,12 @@ them: every inspection photo and support transcript was kept forever.
   cannot be parsed. A parse failure must not become a deletion.
 - **Storage failures:** if R2 reports a per-key error, the pointers stay, so the
   next run retries instead of leaving unreferenced objects behind.
+- **Audit:** every run writes one `adminAuditLog` row
+  (`compliance.retention_purge`) naming the cutoffs, the published retention
+  periods, the per-collection counts, each pass state and the failure if there
+  was one — including a run that deleted nothing, so "nothing was eligible" is
+  distinguishable from "the job never ran". It is written before the cursor
+  advances, so a failed state write cannot hide deletions that already happened.
 - **Paging:** each run handles 50 documents per collection and keeps its position
   in `system/retention`. When a page comes back short the cursor is removed, so
   the next run starts a fresh pass from the oldest record.

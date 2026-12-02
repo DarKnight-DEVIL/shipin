@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
   deleteR2Objects: vi.fn(),
   releaseExpiredWalletHolds: vi.fn(),
+  recordAdminAudit: vi.fn(),
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
@@ -51,6 +52,9 @@ vi.mock("@/lib/r2Delete", () => ({
 }));
 vi.mock("@/lib/paypal/walletHolds", () => ({
   releaseExpiredWalletHolds: mocks.releaseExpiredWalletHolds,
+}));
+vi.mock("@/lib/adminAudit", () => ({
+  recordAdminAudit: mocks.recordAdminAudit,
 }));
 vi.mock("firebase-admin/firestore", () => ({
   FieldValue: {
@@ -198,18 +202,156 @@ beforeEach(() => {
   state.startsAfter = [];
 
   mocks.collection.mockReset();
-  mocks.collection.mockImplementation((name: string) =>
-    buildCollection(name)
-  );
+  mocks.collection.mockImplementation((name: string) => buildCollection(name));
   mocks.deleteR2Objects.mockReset();
   mocks.deleteR2Objects.mockResolvedValue({ deleted: 1, failed: 0 });
   mocks.releaseExpiredWalletHolds.mockReset();
   mocks.releaseExpiredWalletHolds.mockResolvedValue(0);
+  mocks.recordAdminAudit.mockReset();
+  mocks.recordAdminAudit.mockResolvedValue(undefined);
   vi.stubEnv("CRON_SECRET", SECRET);
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
+describe("durable audit record", () => {
+  function auditEvent() {
+    return mocks.recordAdminAudit.mock.calls[0][0] as {
+      actorUid: string;
+      actorEmail: string | null;
+      action: string;
+      targetType: string;
+      targetId: string;
+      detail: Record<string, unknown>;
+    };
+  }
+
+  it("records the run and the published cutoffs even when nothing is eligible", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-15T12:00:00.000Z"));
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
+    // Exactly one row on a normal run, zero counts included: "nothing to delete"
+    // must be distinguishable from "the job never ran".
+    expect(mocks.recordAdminAudit).toHaveBeenCalledTimes(1);
+
+    const event = auditEvent();
+    expect(event).toMatchObject({
+      actorUid: "system:retention-purge",
+      actorEmail: null,
+      action: "compliance.retention_purge",
+      targetType: "system",
+      targetId: "system/retention",
+    });
+    expect(event.detail).toMatchObject({
+      job: "retentionPurge",
+      runAt: "2026-06-15T12:00:00.000Z",
+      failure: null,
+      policy: {
+        photoRetentionMonths: 24,
+        supportRetentionMonths: 24,
+        webhookEventRetentionDays: 30,
+      },
+      cutoffs: {
+        photos: "2024-06-15T12:00:00.000Z",
+        support: "2024-06-15T12:00:00.000Z",
+        webhookEvents: "2026-05-16T12:00:00.000Z",
+      },
+      photos: {
+        scanned: 0,
+        cleared: 0,
+        objectsDeleted: 0,
+        objectsFailed: 0,
+        passComplete: true,
+      },
+      support: {
+        scanned: 0,
+        ticketsDeleted: 0,
+        messagesDeleted: 0,
+        passComplete: true,
+      },
+      webhookEvents: { scanned: 0, deleted: 0 },
+      holdsReleased: 0,
+      holdsFailed: false,
+    });
+  });
+
+  it("records what the run destroyed", async () => {
+    mocks.deleteR2Objects.mockResolvedValue({ deleted: 2, failed: 0 });
+    state.requests = [
+      storedDoc("r1", {
+        deliveredAt: LONG_AGO,
+        warehouse: { inspectionPhotos: ["inspection/r1/a.jpg"] },
+      }),
+    ];
+    state.tickets = [
+      storedDoc("t1", { status: "resolved", resolvedAt: LONG_AGO }),
+    ];
+    state.messages = [
+      storedDoc("m1", { ticketId: "t1" }),
+      storedDoc("m2", { ticketId: "t1" }),
+    ];
+    state.webhookEvents = [
+      storedDoc("evt-old", {
+        claimedAt: Date.now() - 40 * 24 * 60 * 60 * 1000,
+      }),
+    ];
+    mocks.releaseExpiredWalletHolds.mockResolvedValue(3);
+
+    await POST(signedRequest());
+
+    expect(auditEvent().detail).toMatchObject({
+      photos: { scanned: 1, cleared: 1, objectsDeleted: 2, passComplete: true },
+      support: {
+        scanned: 1,
+        ticketsDeleted: 1,
+        messagesDeleted: 2,
+        passComplete: true,
+      },
+      webhookEvents: { scanned: 1, deleted: 1 },
+      holdsReleased: 3,
+      holdsFailed: false,
+      failure: null,
+    });
+  });
+
+  it("fails the run when the record itself cannot be written", async () => {
+    mocks.recordAdminAudit.mockRejectedValue(new Error("audit down"));
+
+    const response = await POST(signedRequest());
+
+    // A green job with no evidence of what it deleted is the failure this
+    // record exists to prevent, so the write is strict here.
+    expect(response.status).toBe(500);
+    expect(state.sets.filter((entry) => "photosCursor" in entry.value)).toEqual(
+      []
+    );
+  });
+
+  it("records a failed run before returning 500, and leaves the cursor alone", async () => {
+    mocks.deleteR2Objects.mockRejectedValue(new Error("r2 down"));
+    state.requests = [
+      storedDoc("r1", {
+        deliveredAt: LONG_AGO,
+        warehouse: { inspectionPhotos: ["inspection/r1/a.jpg"] },
+      }),
+    ];
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(500);
+    expect(mocks.recordAdminAudit).toHaveBeenCalledTimes(1);
+    expect(auditEvent().detail).toMatchObject({ failure: "r2 down" });
+    // The cursor document is not advanced: the next run must re-read this page.
+    expect(state.sets.filter((entry) => "photosCursor" in entry.value)).toEqual(
+      []
+    );
+  });
 });
 
 describe("authorisation", () => {
@@ -435,9 +577,7 @@ describe("support conversations", () => {
   });
 
   it("leaves a reopened ticket alone even though it was resolved once", async () => {
-    state.tickets = [
-      storedDoc("t1", { status: "open", resolvedAt: LONG_AGO }),
-    ];
+    state.tickets = [storedDoc("t1", { status: "open", resolvedAt: LONG_AGO })];
     state.messages = [storedDoc("m1", { ticketId: "t1" })];
 
     await POST(signedRequest());

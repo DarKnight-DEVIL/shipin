@@ -6,6 +6,7 @@ import { withErrorHandler } from "@/utils/errors";
 import { verifyCronRequest } from "@/lib/cronAuth";
 import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { deleteR2Objects } from "@/lib/r2Delete";
+import { recordAdminAudit, type AdminAuditEvent } from "@/lib/adminAudit";
 import {
   PHOTO_RETENTION_MONTHS,
   SUPPORT_RETENTION_MONTHS,
@@ -213,8 +214,11 @@ interface WebhookEventPurgeResult {
  * "unparseable timestamp" guard the docblock promises: an unreadable date is
  * never matched, so it is never deleted on a guess.
  */
-async function purgeExpiredWebhookEvents(now: Date): Promise<WebhookEventPurgeResult> {
-  const cutoff = now.getTime() - WEBHOOK_EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+async function purgeExpiredWebhookEvents(
+  now: Date
+): Promise<WebhookEventPurgeResult> {
+  const cutoff =
+    now.getTime() - WEBHOOK_EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
   // One inequality field, no ordering: uses the automatic single-field index,
   // consistent with the project's measured rule in check-firestore-indexes.mjs.
@@ -296,6 +300,75 @@ async function purgeExpiredSupport(
   return result;
 }
 
+interface RetentionAuditInput {
+  now: Date;
+  photos: PhotoPurgeResult;
+  support: SupportPurgeResult;
+  webhookEvents: WebhookEventPurgeResult;
+  holdsReleased: number;
+  holdsFailed: boolean;
+  /** Set on the failure path; the counts then describe the completed steps. */
+  failure: string | null;
+}
+
+/**
+ * The durable record of one retention run.
+ *
+ * Written to `adminAuditLog`, which the purge never prunes and no customer can
+ * read. It answers the question the per-request `retention.photosPurgedAt`
+ * stamps cannot for support data: when was this deleted, under which published
+ * period, and how much went with it.
+ */
+function retentionAuditEvent(input: RetentionAuditInput): AdminAuditEvent {
+  const { now } = input;
+
+  return {
+    // No human actor: the row records the job, so a reader does not mistake the
+    // deletion for an administrator's decision.
+    actorUid: "system:retention-purge",
+    actorEmail: null,
+    action: "compliance.retention_purge",
+    targetType: "system",
+    targetId: "system/retention",
+    detail: {
+      job: "retentionPurge",
+      runAt: now.toISOString(),
+      failure: input.failure,
+      policy: {
+        photoRetentionMonths: PHOTO_RETENTION_MONTHS,
+        supportRetentionMonths: SUPPORT_RETENTION_MONTHS,
+        webhookEventRetentionDays: WEBHOOK_EVENT_RETENTION_DAYS,
+      },
+      cutoffs: {
+        photos: retentionCutoff(PHOTO_RETENTION_MONTHS, now).toISOString(),
+        support: retentionCutoff(SUPPORT_RETENTION_MONTHS, now).toISOString(),
+        webhookEvents: new Date(
+          now.getTime() - WEBHOOK_EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000
+        ).toISOString(),
+      },
+      photos: {
+        scanned: input.photos.scanned,
+        cleared: input.photos.cleared,
+        objectsDeleted: input.photos.objectsDeleted,
+        objectsFailed: input.photos.objectsFailed,
+        passComplete: input.photos.passComplete,
+      },
+      support: {
+        scanned: input.support.scanned,
+        ticketsDeleted: input.support.ticketsDeleted,
+        messagesDeleted: input.support.messagesDeleted,
+        passComplete: input.support.passComplete,
+      },
+      webhookEvents: {
+        scanned: input.webhookEvents.scanned,
+        deleted: input.webhookEvents.deleted,
+      },
+      holdsReleased: input.holdsReleased,
+      holdsFailed: input.holdsFailed,
+    },
+  };
+}
+
 const purgeRetention = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
@@ -313,9 +386,25 @@ const purgeRetention = withErrorHandler(async (request: NextRequest) => {
   const now = new Date();
   const state = await readState();
 
-  const photos = await purgeExpiredPhotos(now, state.photosCursor);
-  const support = await purgeExpiredSupport(now, state.supportCursor);
-  const webhookEvents = await purgeExpiredWebhookEvents(now);
+  /*
+   * Zeroed rather than undefined: if a later step throws, the record written in
+   * the failure path must still be a valid document describing the steps that
+   * did complete.
+   */
+  let photos: PhotoPurgeResult = {
+    scanned: 0,
+    cleared: 0,
+    objectsDeleted: 0,
+    objectsFailed: 0,
+    passComplete: false,
+  };
+  let support: SupportPurgeResult = {
+    scanned: 0,
+    ticketsDeleted: 0,
+    messagesDeleted: 0,
+    passComplete: false,
+  };
+  let webhookEvents: WebhookEventPurgeResult = { scanned: 0, deleted: 0 };
 
   // Abandoned checkouts whose customer never came back would otherwise hold
   // their reservation until that customer's next checkout, which may be never.
@@ -323,11 +412,58 @@ const purgeRetention = withErrorHandler(async (request: NextRequest) => {
   // whole purge run.
   let holdsReleased = 0;
   let holdsFailed = false;
+
   try {
-    holdsReleased = await releaseExpiredWalletHolds(now);
-  } catch {
-    holdsFailed = true;
+    photos = await purgeExpiredPhotos(now, state.photosCursor);
+    support = await purgeExpiredSupport(now, state.supportCursor);
+    webhookEvents = await purgeExpiredWebhookEvents(now);
+
+    try {
+      holdsReleased = await releaseExpiredWalletHolds(now);
+    } catch {
+      holdsFailed = true;
+    }
+  } catch (error) {
+    /*
+     * Deletes may already have happened before this throw. Record them now, or
+     * the only trace of them is a red workflow run that does not say what was
+     * destroyed.
+     */
+    await recordAdminAudit(
+      retentionAuditEvent({
+        now,
+        photos,
+        support,
+        webhookEvents,
+        holdsReleased,
+        holdsFailed,
+        failure: error instanceof Error ? error.message : "UNKNOWN",
+      }),
+      // Strict: a deletion without a record is worse than a red run.
+      { strict: true }
+    );
+
+    throw error;
   }
+
+  /*
+   * One row per run, including a run that found nothing eligible: "nothing was
+   * past retention" and "the job never ran" must be distinguishable, and the
+   * heartbeat only proves the endpoint answered 200. Written before the cursor
+   * so a failed state update cannot erase the record of what was deleted.
+   */
+  await recordAdminAudit(
+    retentionAuditEvent({
+      now,
+      photos,
+      support,
+      webhookEvents,
+      holdsReleased,
+      holdsFailed,
+      failure: null,
+    }),
+    { strict: true }
+  );
 
   // `nextCursor` is `undefined` whenever a pass completed - and Firestore
   // rejects undefined values outright, so the raw results cannot be written as
@@ -366,7 +502,12 @@ const purgeRetention = withErrorHandler(async (request: NextRequest) => {
       support,
       webhookEvents,
       holdsReleased,
-      ...(holdsFailed ? { warning: "The wallet-hold release sweep failed; expired holds remain reserved until the next run." } : {}),
+      ...(holdsFailed
+        ? {
+            warning:
+              "The wallet-hold release sweep failed; expired holds remain reserved until the next run.",
+          }
+        : {}),
       timestamp: now.toISOString(),
     },
     { status: 200, headers: NO_STORE }
