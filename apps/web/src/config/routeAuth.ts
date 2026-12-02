@@ -89,6 +89,14 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // would answer 401 before `verifyCronRequest` could look at the signature. The
   // handler still refuses an unsigned caller.
   "/api/admin/notifications/outbox/drain": "public",
+  // Admin actions on a customer's request: the handler calls requireAdmin, so
+  // the classification must say admin — the /api/requests prefix below is the
+  // customer default and these exact entries override it. Misclassifying them
+  // as customer let any signed-in customer's token past the edge (the handler
+  // still 403'd, but the matrix and the edge safety net both lied).
+  "/api/requests/[requestId]/quote": "admin",
+  "/api/requests/[requestId]/status": "admin",
+  "/api/requests/[requestId]/shipment-status": "admin",
 
   // --- Customer ---
   "/api/profile": "customer",
@@ -96,6 +104,10 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   "/api/paypal": "customer",
   "/api/payment": "customer",
   "/api/r2": "customer",
+  // Photo upload is an admin action (inspection photos go in through the
+  // admin panel); the handler calls requireAdmin from lib/adminAuth. The
+  // /api/r2 prefix stays customer for the signed-URL download side.
+  "/api/r2/upload": "admin",
   "/api/support": "customer",
   "/api/user": "customer",
   "/api/notifications": "customer",
@@ -117,7 +129,6 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   "/api/send-email": "admin",
   "/api/whatsapp": "admin",
   "/api/compliance": "admin",
-  "/api/sentry-prod-check": "public",
 };
 
 export type RouteClassification = RouteAuth | "unclassified";
