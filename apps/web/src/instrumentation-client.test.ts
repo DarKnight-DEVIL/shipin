@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
     // The client config adds Session Replay; the mock returns a marker so the
     // integrations array is observable in the init call.
     replayIntegration: vi.fn(() => ({ name: "Replay" })),
+    // The client config exports this as the navigation-instrumentation hook
+    // Next's App Router calls on every client-side route transition.
+    captureRouterTransitionStart: vi.fn(() => "transition-start"),
   },
 }));
 
@@ -34,7 +37,9 @@ describe("sentry.client.config", () => {
     await import("@/instrumentation-client");
 
     expect(mocks.sentry.init).not.toHaveBeenCalled();
-    expect((globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"]).toBe(true);
+    expect((globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"]).toBe(
+      true
+    );
   });
 
   it("calls init with production environment when VERCEL_ENV=production", async () => {
@@ -86,12 +91,21 @@ describe("sentry.client.config", () => {
     const event = {
       message: "Unhandled: contact admin@example.com or call +1-555-0199",
       exception: {
-        values: [{ type: "TypeError", value: "null ref at https://example.com/path?q=admin@example.com" }],
+        values: [
+          {
+            type: "TypeError",
+            value: "null ref at https://example.com/path?q=admin@example.com",
+          },
+        ],
       },
-      request: { headers: { Authorization: "Bearer eyJhbGciOi.eyJzdWIiOi.J9sig" } },
+      request: {
+        headers: { Authorization: "Bearer eyJhbGciOi.eyJzdWIiOi.J9sig" },
+      },
     };
 
-    const result = beforeSend(event as unknown as Parameters<typeof beforeSend>[0]);
+    const result = beforeSend(
+      event as unknown as Parameters<typeof beforeSend>[0]
+    );
 
     expect(result).toBeTruthy();
     const msg = (result as typeof event).message as string;
@@ -99,9 +113,22 @@ describe("sentry.client.config", () => {
     // phone numbers so this diagnostic value survives intentionally.
     expect(msg).not.toContain("admin@example.com");
     expect(msg).toContain("[email]");
-    const excValue = (result as typeof event).exception.values[0].value as string;
+    const excValue = (result as typeof event).exception.values[0]
+      .value as string;
     expect(excValue).not.toContain("admin@example.com");
-    expect((result as typeof event).request.headers.Authorization).toBeUndefined();
+    expect(
+      (result as typeof event).request.headers.Authorization
+    ).toBeUndefined();
+  });
+
+  it("exports onRouterTransitionStart so navigations are instrumented", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://public@sentry.test/1");
+    const mod = await import("@/instrumentation-client");
+
+    // The build log's ACTION REQUIRED names exactly this hook: without the
+    // export, client-side navigations produce no spans.
+    expect(mod.onRouterTransitionStart).toBe(
+      mocks.sentry.captureRouterTransitionStart
+    );
   });
 });
-

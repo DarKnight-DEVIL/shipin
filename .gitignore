@@ -99,3 +99,6 @@ break-glass-*.txt
 
 # Local document extraction (e.g. playbook PDF → markdown)
 .firecrawl/
+
+# Sentry Config File
+.sentryclirc

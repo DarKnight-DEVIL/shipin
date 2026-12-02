@@ -13,6 +13,15 @@
 
 import * as Sentry from "@sentry/nextjs";
 
+/*
+ * Client-side navigation instrumentation. Next.js's App Router calls this hook
+ * on every client-side route transition, so navigations become spans on the
+ * page-load trace instead of the SDK logging "ACTION REQUIRED" at build time.
+ * Exported unconditionally: the hook is only invoked when the SDK is active,
+ * and the DSN gate below still decides whether anything is sent.
+ */
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim() || undefined;
 
 if (!dsn) {
