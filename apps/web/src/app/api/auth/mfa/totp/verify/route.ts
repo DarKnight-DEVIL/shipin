@@ -3,20 +3,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuthWithProfile } from "@/lib/auth";
-import { generateBackupCodes, hashBackupCode, verifyTotp } from "@/lib/mfa";
+import { generateBackupCodes, hashBackupCode } from "@/lib/mfa";
 import { withErrorHandler } from "@/utils/errors";
 import { readAndValidateBody, verifyTotpBodySchema } from "@/lib/validation";
-import { loadTotpSecrets, userSecretsRef } from "@/lib/mfaSecrets";
+import {
+  loadTotpSecrets,
+  userSecretsRef,
+  verifyTotpAttempt,
+} from "@/lib/mfaSecrets";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 const BACKUP_CODE_COUNT = 10;
-
-/** Failed enrollment attempts before verification locks. */
-const MAX_VERIFY_ATTEMPTS = 5;
-
-/** How long verification stays locked after the attempt budget is spent. */
-const VERIFY_LOCKOUT_MS = 15 * 60 * 1000;
 
 /**
  * POST /api/auth/mfa/totp/verify
@@ -84,17 +82,16 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   /*
    * Enrollment codes are 6 digits with ±1 step of tolerance, so a hijacked
-   * session must not get unlimited guesses at one. Five failures lock
-   * verification for 15 minutes; the lockout is per account, and starting
-   * enrollment again (which mints a new secret and replaces this record)
-   * resets the count.
+   * session must not get unlimited guesses at one. The shared budget checks the
+   * lockout, verifies the code and records the failure in one transaction, so
+   * this route and the admin gate cannot drift and a concurrent burst cannot
+   * outrun the count. Five failures lock verification for 15 minutes; the
+   * lockout is per account, and starting enrollment again (which mints a new
+   * secret and replaces this record) resets the count.
    */
-  const attempts = secrets.verifyAttempts ?? 0;
+  const outcome = await verifyTotpAttempt(auth.profile.uid, code);
 
-  if (
-    attempts >= MAX_VERIFY_ATTEMPTS &&
-    Date.now() - (secrets.lastVerifyAttemptAt ?? 0) < VERIFY_LOCKOUT_MS
-  ) {
+  if (outcome === "locked") {
     return NextResponse.json(
       {
         success: false,
@@ -106,17 +103,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // ±1 step (30s) tolerance covers clock drift between server and phone.
-  if (!verifyTotp(secret, code, 1)) {
-    await userSecretsRef(auth.profile.uid).set(
-      {
-        "totp.verifyAttempts": attempts + 1,
-        "totp.lastVerifyAttemptAt": Date.now(),
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-
+  if (outcome === "invalid") {
     return NextResponse.json(
       {
         success: false,

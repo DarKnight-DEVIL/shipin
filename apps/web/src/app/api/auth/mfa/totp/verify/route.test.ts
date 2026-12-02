@@ -24,6 +24,16 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         update: vi.fn(),
       })),
     })),
+    // The budget check, verification and failure write run in one transaction.
+    runTransaction: async (run: (transaction: unknown) => Promise<unknown>) =>
+      run({
+        get: async () => mocks.secretsGet(),
+        set: (
+          _ref: unknown,
+          data: Record<string, unknown>,
+          options?: { merge?: boolean }
+        ) => mocks.secretSet(data, options),
+      }),
   },
 }));
 vi.mock("firebase-admin/firestore", () => ({
@@ -54,10 +64,7 @@ const secretRecord = (
   totpOverrides?: Record<string, unknown>
 ) => ({
   exists: secret !== undefined,
-  data: () =>
-    secret
-      ? { totp: { secret, ...totpOverrides } }
-      : undefined,
+  data: () => (secret ? { totp: { secret, ...totpOverrides } } : undefined),
 });
 
 beforeEach(() => {

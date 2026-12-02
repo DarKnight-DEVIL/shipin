@@ -5,7 +5,11 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { verifyTotp, verifyBackupCode } from "@/lib/mfa";
-import { loadTotpSecrets, userSecretsRef } from "@/lib/mfaSecrets";
+import {
+  loadTotpSecrets,
+  userSecretsRef,
+  verifyTotpAttempt,
+} from "@/lib/mfaSecrets";
 import { getMfaSession } from "@/lib/mfaSession";
 import { getAccountBlock } from "@/lib/accountStatus";
 import { verifyAppCheckRequest } from "@/lib/appCheck";
@@ -42,13 +46,16 @@ export interface AdminUser {
  *   POST /api/auth/mfa/session after full challenge verification, including
  *   WebAuthn signature and counter checks)
  *
+ * A supplied TOTP code is checked against the same per-account failure
+ * budget as enrollment verification (five failures lock TOTP for 15 minutes),
+ * so an ID token without the second factor cannot be used to guess codes here
+ * for as long as the API limiter allows.
+ *
  * X-MFA-WebAuthn is accepted by the setup/verify API routes but is NOT
  * honored by this gate: the header alone proves nothing. The verified
  * session cookie above is the supported path for security keys.
  */
-export async function requireAdmin(
-  request: Request
-): Promise<AdminUser> {
+export async function requireAdmin(request: Request): Promise<AdminUser> {
   /*
    * ========================================
    * APP CHECK
@@ -214,6 +221,13 @@ export async function requireAdmin(
 
   let mfaVerified = secondFactorVerified;
 
+  /**
+   * Set when a supplied code is refused because the account's failure budget is
+   * spent. Reported only after every other factor has failed, so an operator
+   * holding a valid elevated session is never blocked by it.
+   */
+  let totpLocked = false;
+
   // TOTP verification.
   //
   // The verification runs whenever a code is supplied, against a decoy secret
@@ -221,10 +235,6 @@ export async function requireAdmin(
   // attacker whether an administrator has TOTP configured. The decoy secret can
   // never grant access — the result is only honoured when hasTotp is true.
   if (totpCode) {
-    const secret = hasTotp
-      ? (totpSecrets.secret as string)
-      : TIMING_DECOY_TOTP_SECRET;
-
     /*
      * No replay refusal here, deliberately. Header-based TOTP is per-request proof:
      * a client cannot mint a different code inside the 30-second step it is valid
@@ -234,10 +244,25 @@ export async function requireAdmin(
      * artifact: POST /api/auth/mfa/session refuses an elevation code it has already
      * accepted, and that is the check worth having.
      */
-    if (hasTotp && verifyTotp(secret, totpCode, 1)) {
-      mfaVerified = true;
+    /*
+     * The failure budget is shared with POST /api/auth/mfa/totp/verify. Without
+     * it this header was a second, unlimited guessing surface: a valid but
+     * unelevated ID token could try six-digit codes at the API rate limit
+     * indefinitely, and one hit handed over the whole console. Five failures
+     * lock TOTP for 15 minutes; a success clears the count.
+     */
+    if (hasTotp) {
+      const outcome = await verifyTotpAttempt(uid, totpCode);
+
+      if (outcome === "verified") {
+        mfaVerified = true;
+      } else if (outcome === "locked") {
+        totpLocked = true;
+      }
     } else {
-      verifyTotp(secret, totpCode, 1);
+      // Not enrolled: verify against the decoy so response time does not reveal
+      // whether an administrator has TOTP configured. It can never grant access.
+      verifyTotp(TIMING_DECOY_TOTP_SECRET, totpCode, 1);
     }
   }
 
@@ -273,6 +298,10 @@ export async function requireAdmin(
   }
 
   if (!mfaVerified) {
+    if (totpLocked) {
+      throw new Error("MFA_LOCKED");
+    }
+
     // No valid MFA provided. If the admin has NO MFA methods configured at all,
     // they must set one up before they can proceed.
     if (!hasAnyMfa) {
@@ -308,6 +337,11 @@ const ADMIN_AUTH_DENIALS: Record<string, { status: number; error: string }> = {
     status: 401,
     error:
       "Multi-factor authentication required. Provide a TOTP code, a backup code, or sign in again so Identity Platform completes your SMS second factor.",
+  },
+  MFA_LOCKED: {
+    status: 429,
+    error:
+      "Too many incorrect codes. Wait 15 minutes, then try again, or sign in again to verify your second factor.",
   },
   ACCOUNT_DELETED: {
     status: 403,

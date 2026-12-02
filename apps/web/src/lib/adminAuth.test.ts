@@ -28,6 +28,7 @@ vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: (collection: string) => ({
       doc: (uid: string) => ({
+        uid,
         get: async () => {
           const data =
             collection === "userSecrets"
@@ -40,6 +41,25 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         },
       }),
     }),
+    // The attempt budget is checked, verified and written in one transaction;
+    // this runs it against the same maps the plain reads use.
+    runTransaction: async (run: (transaction: unknown) => Promise<unknown>) =>
+      run({
+        get: async (ref: { uid: string }) => {
+          const data = mocks.secrets.get(ref.uid);
+          return { exists: data !== undefined, data: () => data };
+        },
+        set: (
+          ref: { uid: string },
+          data: Record<string, unknown>,
+          options?: { merge?: boolean }
+        ) => {
+          mocks.secrets.set(ref.uid, {
+            ...(options?.merge ? mocks.secrets.get(ref.uid) : {}),
+            ...data,
+          });
+        },
+      }),
   },
 }));
 
@@ -52,6 +72,7 @@ vi.mock("firebase-admin/firestore", () => ({
     delete: () => "__DELETE__",
     arrayRemove: (value: unknown) => ({ arrayRemove: value }),
     serverTimestamp: () => "__SERVER_TS__",
+    increment: (value: number) => ({ __INCREMENT__: value }),
   },
 }));
 
@@ -204,9 +225,9 @@ describe("requireAdmin — profile and role", () => {
       requireAdmin(bearer({ "x-mfa-totp": "123456" }))
     ).rejects.toThrow("MFA_REQUIRED");
 
-    // Called twice by design: once in the short-circuit check and once to keep
-    // the failure path's timing the same as the success path's.
-    expect(mocks.verifyTotp).toHaveBeenCalledTimes(2);
+    // Once per request. The failure path used to check the code a second time
+    // "for timing", which only made a failure slower than a success.
+    expect(mocks.verifyTotp).toHaveBeenCalledTimes(1);
   });
 
   it("checks account state before MFA so a banned admin never reaches a factor", async () => {
@@ -304,7 +325,7 @@ describe("requireAdmin — MFA enforcement", () => {
     await expect(
       requireAdmin(bearer({ "x-mfa-totp": "123456" }))
     ).resolves.toMatchObject({ mfaVerified: true });
-    // Once per request: the short-circuit only doubles the count on the failure path.
+    // One verification per request, so two requests are two calls.
     expect(mocks.verifyTotp).toHaveBeenCalledTimes(2);
   });
 
@@ -319,7 +340,8 @@ describe("requireAdmin — MFA enforcement", () => {
     expect(
       mocks.updates.filter(
         (update) =>
-          update.collection === "userSecrets" && "totp.lastTotpCodeHash" in update.data
+          update.collection === "userSecrets" &&
+          "totp.lastTotpCodeHash" in update.data
       )
     ).toEqual([]);
   });
@@ -455,6 +477,124 @@ describe("requireAdmin — App Check and verified email", () => {
   });
 });
 
+describe("requireAdmin — TOTP attempt budget", () => {
+  function spendBudget(attempts: number) {
+    mocks.secrets.set(UID, {
+      totp: {
+        secret: "SECRET",
+        backupCodes: ["hash-1"],
+        verifyAttempts: attempts,
+        lastVerifyAttemptAt: Date.now() - 60_000,
+      },
+    });
+  }
+
+  it("counts a failed code against the shared failure budget", async () => {
+    mocks.verifyTotp.mockReturnValue(false);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "000000" }))
+    ).rejects.toThrow("MFA_REQUIRED");
+
+    // Written through the budget transaction, so the stored record is the check.
+    expect(mocks.secrets.get(UID)).toMatchObject({
+      "totp.verifyAttempts": 1,
+      "totp.lastVerifyAttemptAt": expect.any(Number),
+    });
+  });
+
+  it("refuses to check a code once the budget is spent", async () => {
+    spendBudget(5);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }))
+    ).rejects.toThrow("MFA_LOCKED");
+
+    // No verification, so no oracle and no further state change: guessing stops
+    // for the lockout window instead of continuing at the API rate limit.
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.updates).toEqual([]);
+  });
+
+  it("checks codes again after the lockout window has passed", async () => {
+    mocks.secrets.set(UID, {
+      totp: {
+        secret: "SECRET",
+        backupCodes: ["hash-1"],
+        verifyAttempts: 5,
+        lastVerifyAttemptAt: Date.now() - 16 * 60 * 1000,
+      },
+    });
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }))
+    ).resolves.toMatchObject({ mfaVerified: true });
+
+    expect(mocks.secrets.get(UID)).toMatchObject({ "totp.verifyAttempts": 0 });
+  });
+
+  it("starts a fresh budget once the lockout window has passed", async () => {
+    mocks.secrets.set(UID, {
+      totp: {
+        secret: "SECRET",
+        backupCodes: ["hash-1"],
+        verifyAttempts: 5,
+        lastVerifyAttemptAt: Date.now() - 16 * 60 * 1000,
+      },
+    });
+    mocks.verifyTotp.mockReturnValue(false);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "000000" }))
+    ).rejects.toThrow("MFA_REQUIRED");
+
+    // One, not six: carrying the spent count forward would leave the next single
+    // failure at or above the maximum, so an expired window would mean one try
+    // per 15 minutes rather than five.
+    expect(mocks.secrets.get(UID)).toMatchObject({ "totp.verifyAttempts": 1 });
+  });
+
+  it("still accepts a backup code while TOTP is locked", async () => {
+    spendBudget(5);
+    mocks.verifyBackupCode.mockReturnValue(0);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-backup": "abcd-efgh" }))
+    ).resolves.toMatchObject({ mfaVerified: true });
+  });
+
+  it("still honours a verified session while TOTP is locked", async () => {
+    spendBudget(5);
+    mocks.getMfaSession.mockReturnValue({
+      uid: UID,
+      expiresAt: Date.now() + 60_000,
+    });
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "123456" }))
+    ).resolves.toMatchObject({ mfaVerified: true });
+  });
+
+  it("does not spend the budget when TOTP is not enrolled", async () => {
+    mocks.users.set(UID, adminUser({ mfa: {} }));
+    mocks.secrets.clear();
+    mocks.getUser.mockResolvedValue({
+      multiFactor: { enrolledFactors: [{ factorId: "phone" }] },
+    });
+    mocks.verifyTotp.mockReturnValue(false);
+
+    await expect(
+      requireAdmin(bearer({ "x-mfa-totp": "000000" }))
+    ).rejects.toThrow("MFA_REQUIRED");
+
+    // The decoy secret can never grant access, so counting against it would only
+    // let a hidden-factor probe burn an account's budget.
+    expect(mocks.updates).toEqual([]);
+    expect(mocks.secrets.get(UID)).toBeUndefined();
+  });
+});
+
 describe("getAdminAuthError", () => {
   it.each([
     ["AUTHENTICATION_REQUIRED", 401, "Authentication required."],
@@ -462,6 +602,7 @@ describe("getAdminAuthError", () => {
     ["USER_PROFILE_NOT_FOUND", 403, "User profile not found."],
     ["ADMIN_ACCESS_REQUIRED", 403, "Administrator access required."],
     ["MFA_REQUIRED", 401, "Multi-factor authentication required."],
+    ["MFA_LOCKED", 429, "Too many incorrect codes"],
     ["APP_CHECK_FAILED", 401, "App verification failed."],
     ["EMAIL_VERIFICATION_REQUIRED", 403, "verify your email"],
     ["MFA_SETUP_REQUIRED", 403, "Multi-factor authentication is required"],

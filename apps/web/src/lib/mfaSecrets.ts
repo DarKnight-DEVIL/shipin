@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
+import { verifyTotp } from "@/lib/mfa";
 
 /**
  * TOTP secrets, backup-code hashes and replay markers live here, not on
@@ -23,10 +24,54 @@ export interface TotpSecrets {
   lastTotpCodeHash?: string;
   lastTotpVerifiedAt?: number;
   lastBackupCodeUsedAt?: number;
-  /** Failed enrollment-verification attempts since the last success/reset. */
+  /**
+   * Failed TOTP verify attempts since the last success/reset. Enrollment
+   * verification and the admin API gate share this budget so an account has one
+   * guessing surface, not two.
+   */
   verifyAttempts?: number;
-  /** When the last failed attempt was seen; drives the enrollment lockout. */
+  /** When the last failed attempt was seen; drives the lockout window. */
   lastVerifyAttemptAt?: number;
+}
+
+/** Failed TOTP attempts, per account, before verification locks. */
+export const MAX_TOTP_VERIFY_ATTEMPTS = 5;
+
+/** How long TOTP verification stays locked once the budget is spent. */
+export const TOTP_VERIFY_LOCKOUT_MS = 15 * 60 * 1000;
+
+/**
+ * True while an account's TOTP failure budget is spent and the lockout window
+ * has not elapsed. Enrollment verification and the admin API gate both consult
+ * this, so a code refused by one is refused by the other.
+ */
+export function isTotpVerifyLocked(
+  secrets: TotpSecrets,
+  now = Date.now()
+): boolean {
+  return (
+    (secrets.verifyAttempts ?? 0) >= MAX_TOTP_VERIFY_ATTEMPTS &&
+    now - (secrets.lastVerifyAttemptAt ?? 0) < TOTP_VERIFY_LOCKOUT_MS
+  );
+}
+
+/**
+ * Failure count to store after this one.
+ *
+ * A lockout that has run its course starts a fresh budget. Carrying the spent
+ * count forward would leave every later single failure above the maximum, so
+ * one mistyped code would lock the account again for a full window: an expired
+ * lockout would degrade to one attempt per 15 minutes instead of five.
+ */
+export function nextFailedAttempts(
+  secrets: TotpSecrets,
+  now = Date.now()
+): number {
+  const attempts = secrets.verifyAttempts ?? 0;
+  const expired =
+    attempts >= MAX_TOTP_VERIFY_ATTEMPTS && !isTotpVerifyLocked(secrets, now);
+
+  return expired ? 1 : attempts + 1;
 }
 
 export function userSecretsRef(uid: string) {
@@ -69,6 +114,70 @@ export function parseTotpSecrets(value: unknown): TotpSecrets {
     ...(verifyAttempts !== undefined ? { verifyAttempts } : {}),
     ...(lastVerifyAttemptAt !== undefined ? { lastVerifyAttemptAt } : {}),
   };
+}
+
+export type TotpAttemptOutcome = "verified" | "invalid" | "locked";
+
+/**
+ * Verify a TOTP code under the account's failure budget.
+ *
+ * The read, the decision and the write happen in one transaction on purpose.
+ * Counting after the fact (read, verify, then increment) let a burst of
+ * concurrent requests all verify against the same pre-increment count: N
+ * parallel guesses reached the secret while the stored total stopped at five.
+ * Firestore retries a conflicting transaction, so the retry sees the attempts
+ * the other request recorded and the budget is spent in order.
+ *
+ * Codes get ±1 step (30s) of tolerance for clock drift, on top of the 6-digit
+ * space. This is the one place a code is checked against the budget: enrollment,
+ * the admin gate and backup-code handling all go through it, so a code refused
+ * by one is refused by the others.
+ */
+export async function verifyTotpAttempt(
+  uid: string,
+  code: string
+): Promise<TotpAttemptOutcome> {
+  return adminDb.runTransaction(async (transaction) => {
+    const ref = userSecretsRef(uid);
+    const snapshot = await transaction.get(ref);
+    const secrets = parseTotpSecrets(snapshot.data()?.totp);
+
+    // Nothing enrolled, so there is no code to check. Callers that need the
+    // response time to look the same compare against a decoy instead.
+    if (!secrets.secret) return "invalid";
+
+    const now = Date.now();
+
+    if (isTotpVerifyLocked(secrets, now)) return "locked";
+
+    if (verifyTotp(secrets.secret, code, 1)) {
+      if ((secrets.verifyAttempts ?? 0) > 0) {
+        // One write, only when there is something to clear.
+        transaction.set(
+          ref,
+          {
+            "totp.verifyAttempts": 0,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+
+      return "verified";
+    }
+
+    transaction.set(
+      ref,
+      {
+        "totp.verifyAttempts": nextFailedAttempts(secrets, now),
+        "totp.lastVerifyAttemptAt": now,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    return "invalid";
+  });
 }
 
 /** Extract a legacy `users/{uid}.mfa.totp` record using the same allowlist. */
@@ -156,4 +265,3 @@ export async function loadTotpSecrets(
   const migrated = await secretRef.get();
   return migrated.exists ? parseTotpSecrets(migrated.data()?.totp) : legacy;
 }
-

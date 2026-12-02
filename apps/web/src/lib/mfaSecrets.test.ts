@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   secrets: new Map<string, Record<string, unknown>>(),
   userUpdates: [] as Record<string, unknown>[],
   transaction: vi.fn(),
+  verifyTotp: vi.fn(),
 }));
+
+vi.mock("@/lib/mfa", () => ({ verifyTotp: mocks.verifyTotp }));
 
 vi.mock("firebase-admin/firestore", () => ({
   FieldValue: {
@@ -62,8 +65,10 @@ vi.mock("@/lib/firebaseAdmin", () => {
 
 import {
   loadTotpSecrets,
+  nextFailedAttempts,
   parseTotpSecrets,
   userSecretsRef,
+  verifyTotpAttempt,
 } from "./mfaSecrets";
 
 const UID = "admin-1";
@@ -76,6 +81,7 @@ beforeEach(() => {
   mocks.users.clear();
   mocks.secrets.clear();
   mocks.userUpdates.length = 0;
+  mocks.verifyTotp.mockReset();
   mocks.transaction
     .mockReset()
     .mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -196,6 +202,72 @@ describe("mfaSecrets", () => {
 
     await userSecretsRef(UID).delete();
 
+    expect(mocks.secrets.has(UID)).toBe(false);
+  });
+});
+
+describe("attempt budget", () => {
+  it("counts a failure inside an open budget", () => {
+    expect(nextFailedAttempts({})).toBe(1);
+    expect(nextFailedAttempts({ verifyAttempts: 2 })).toBe(3);
+  });
+
+  it("restarts the budget at one once a lockout has expired", () => {
+    expect(
+      nextFailedAttempts({
+        verifyAttempts: 5,
+        lastVerifyAttemptAt: Date.now() - 16 * 60 * 1000,
+      })
+    ).toBe(1);
+  });
+
+  it("verifies a code and clears a spent budget", async () => {
+    mocks.secrets.set(UID, { totp: { secret: "SECRET", verifyAttempts: 2 } });
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(verifyTotpAttempt(UID, "123456")).resolves.toBe("verified");
+    expect(mocks.verifyTotp).toHaveBeenCalledWith("SECRET", "123456", 1);
+    expect(mocks.secrets.get(UID)).toMatchObject({ "totp.verifyAttempts": 0 });
+  });
+
+  it("writes nothing when a verified code has no failures to clear", async () => {
+    mocks.secrets.set(UID, { totp: { secret: "SECRET" } });
+    mocks.verifyTotp.mockReturnValue(true);
+
+    await expect(verifyTotpAttempt(UID, "123456")).resolves.toBe("verified");
+    expect(mocks.secrets.get(UID)).toEqual({ totp: { secret: "SECRET" } });
+  });
+
+  it("refuses while locked without checking the code", async () => {
+    mocks.secrets.set(UID, {
+      totp: {
+        secret: "SECRET",
+        verifyAttempts: 5,
+        lastVerifyAttemptAt: Date.now() - 60_000,
+      },
+    });
+
+    await expect(verifyTotpAttempt(UID, "123456")).resolves.toBe("locked");
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    expect(mocks.secrets.get(UID)).toMatchObject({
+      totp: { verifyAttempts: 5 },
+    });
+  });
+
+  it("records a failed code against the budget", async () => {
+    mocks.secrets.set(UID, { totp: { secret: "SECRET", verifyAttempts: 1 } });
+    mocks.verifyTotp.mockReturnValue(false);
+
+    await expect(verifyTotpAttempt(UID, "000000")).resolves.toBe("invalid");
+    expect(mocks.secrets.get(UID)).toMatchObject({
+      "totp.verifyAttempts": 2,
+      "totp.lastVerifyAttemptAt": expect.any(Number),
+    });
+  });
+
+  it("reports an unenrolled account without checking anything", async () => {
+    await expect(verifyTotpAttempt(UID, "123456")).resolves.toBe("invalid");
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
     expect(mocks.secrets.has(UID)).toBe(false);
   });
 });

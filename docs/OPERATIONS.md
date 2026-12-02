@@ -721,6 +721,14 @@ Prevent it. It takes a minute:
 2. Keep a second admin account with its own factors, so the audited reset API
    stays available.
 
+A wrong `X-MFA-TOTP` code counts against the same per-account budget as
+enrollment verification: five failures lock TOTP for 15 minutes and the gate
+answers `429 MFA_LOCKED` until the window passes. A window that runs out starts
+a fresh five-attempt budget, so the account does not drop to one try per window
+afterwards. Backup codes and a fresh sign-in with the second factor still work
+while it is locked, so a fat-fingered code on a shared screen does not need a
+break-glass reset.
+
 Recover it, when prevention came too late. This runs with the service-account key
 rather than a session, so it is the same trust level as deploying: anyone who can
 run it can already read and rewrite every wallet in the project.
