@@ -63,6 +63,11 @@ real run; the dry-run-all afterwards reports nothing left to write):
 - `002`–`005` were already applied
 - `006` registered the refund transactions (`Processed: 26, Failed: 0`)
 - `007` backfilled `customerId` on 17 support messages
+- `008-strip-operator-email-from-customer-readable-fields` stripped the
+  operator's email from 8 `walletTransactions` rows and 1 request document
+  (2026-12-02, dry run first, fresh backup
+  `backups/2026-12-02T15-40-06Z.json.gz` taken before the run; an
+  independent read-back confirmed 0 email copies remain)
 
 ```bash
 npm run migrate:all                                        # everything pending, in order
