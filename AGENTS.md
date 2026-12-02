@@ -25,9 +25,15 @@ Before making changes, read:
 
 Before declaring a task complete:
 
+### Local (before push)
 1. Run `npm run typecheck`.
 2. Run `npm run lint`.
 3. Run `npm test`, or the targeted test file first when the change is local.
-4. Run `npm run build` when the change affects routes, environment, bundling, prerendering, or deployment.
-5. Run the matching `check:*` script when the touched surface has one.
-6. List files changed, commands run, assumptions made, and anything that still needs owner confirmation.
+
+### CI (on push/PR) — GitHub Actions handles automatically
+4. `npm run build` (production build + bundle budgets + static CSP + env inlining)
+5. `npm run test:coverage` (with coverage gates: `check:coverage-globs`, `check:compliance-tests`, `check:money-globs`, `test:contract`)
+6. Run the matching `check:*` scripts (`check:workflows`, `check:firestore-indexes`, `check:firestore-list-caps`, `check:orphan-modules`, `check:user-profile-reads`, `check:env-inlining`, `check:authorized-domains`, `check:static-csp`, `check:bundle-budget`)
+7. Secret scan (TruffleHog), E2E smoke tests
+
+Then list files changed, commands run, assumptions made, and anything that still needs owner confirmation.

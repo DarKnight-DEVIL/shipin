@@ -24,10 +24,14 @@ Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playb
 ```bash
 npm install              # Install dependencies
 npm run dev              # Start local dev server (http://localhost:3000)
-npm run build            # Build for production
+npm run build            # Build for production (also runs in CI on push)
 npm run start            # Serve the production build (standalone server.js)
 npm run lint             # Run ESLint (config in package.json)
+npm test                 # Run tests locally (CI runs full coverage suite)
 ```
+
+**Local verification (before push):** `npm run typecheck && npm run lint && npm test`
+**CI handles on push:** build + bundle budgets + test:coverage (with all coverage gates) + check:* scripts + secret scan + E2E smoke
 
 **Testing** (all commands from the repo root):
 
