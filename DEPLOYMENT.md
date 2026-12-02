@@ -38,6 +38,14 @@ The startup check also refuses to boot production with an emulator redirect
 or their `NEXT_PUBLIC_` twins) in the environment: the server would read and
 write a throwaway emulator instead of live Firestore. The local E2E suite opts
 out with `EMULATOR_GUARD_OPTIONAL=1`.
+
+`NEXT_PUBLIC_FIREBASE_PROJECT_ID` also sets the `/__/auth` rewrite target. A
+Vercel deployment must set it: `next build` fails with
+`NEXT_PUBLIC_FIREBASE_PROJECT_ID is required for a production build` when the
+variable is missing. Only an env-less check build outside Vercel (a bare
+`turbo run build` in a sandbox) falls back to `projects.default` in
+`.firebaserc`, logs a warning, and continues; Vercel never takes that fallback.
+
 ### Retention cleanup
 
 `executeRetentionCleanup()` deletes documents past their processing-register
