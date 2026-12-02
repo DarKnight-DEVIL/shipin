@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
@@ -14,23 +16,76 @@ const ANALYZE = process.env.ANALYZE === "true";
 // /__/auth through this app makes the helper same-origin, which is Firebase's
 // documented fix for apps not served by Firebase Hosting:
 // https://firebase.google.com/docs/auth/web/redirect-best-practices (Option 3).
-const FIREBASE_PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+const FIREBASE_PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim();
 
-// A production build without the project id would silently proxy the auth
+/**
+ * The repo's declared Firebase project, from `.firebaserc`.
+ *
+ * That file is the canonical default for `firebase deploy` and the emulator
+ * scripts, so it is a real project id rather than a guess. It is only consulted
+ * when the environment carries none: a bare `turbo run build` (the check task a
+ * sandbox runs after a push) has no deployment environment, and failing it on
+ * a variable that the repository itself declares made every such run red for a
+ * configuration error that did not exist.
+ *
+ * `next build` runs with cwd = apps/web, so the repo root is two levels up; the
+ * second candidate covers a build started from the repo root.
+ */
+function repoFirebaseProject(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), "../../.firebaserc"),
+    path.resolve(process.cwd(), ".firebaserc"),
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(candidate, "utf8"));
+      const projects = (parsed as { projects?: Record<string, unknown> } | null)
+        ?.projects;
+      const fallback = projects?.default;
+
+      if (typeof fallback === "string" && fallback.trim()) {
+        return fallback.trim();
+      }
+    } catch {
+      // Not at this path; try the next one.
+    }
+  }
+
+  return null;
+}
+
+// A production build without any project id would silently proxy the auth
 // helper to a hardcoded project — sign-in would fail or, worse, complete
 // against the wrong Firebase project, with nothing visibly wrong until a
-// customer tried it. Fail the build instead. Every supported path sets the
+// customer tried it. Fail the build instead when neither the environment nor
+// `.firebaserc` names one. Every supported deployment path still sets the
 // variable: Vercel's project environment, CI's build step, and .env.local
-// locally (the template ships it).
-if (!FIREBASE_PROJECT && process.env.NODE_ENV === "production") {
+// locally (the template ships it); this fallback only serves check builds,
+// where the client config is never loaded by a browser.
+const REPO_FIREBASE_PROJECT = FIREBASE_PROJECT ? null : repoFirebaseProject();
+
+if (
+  !FIREBASE_PROJECT &&
+  !REPO_FIREBASE_PROJECT &&
+  process.env.NODE_ENV === "production"
+) {
   throw new Error(
     "NEXT_PUBLIC_FIREBASE_PROJECT_ID is required for a production build: the /__/auth rewrite targets <project>.firebaseapp.com."
   );
 }
 
-// Development fallback only: `next dev` without .env.local still boots, and
-// the auth helper points at this repository's own project.
-const FIREBASE_AUTH_HELPER_ORIGIN = `https://${FIREBASE_PROJECT ?? "shipin-9576a"}.firebaseapp.com`;
+if (REPO_FIREBASE_PROJECT && process.env.NODE_ENV === "production") {
+  console.warn(
+    "[next.config] NEXT_PUBLIC_FIREBASE_PROJECT_ID is not set; using the .firebaserc default for the /__/auth rewrite. Set the variable in real deployment environments so the client config is populated too."
+  );
+}
+
+// Development fallback: `next dev` without .env.local still boots, and the auth
+// helper points at this repository's own project.
+const FIREBASE_AUTH_HELPER_ORIGIN = `https://${
+  FIREBASE_PROJECT ?? REPO_FIREBASE_PROJECT ?? "shipin-9576a"
+}.firebaseapp.com`;
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -51,9 +106,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": [...STANDALONE_OUTPUT_EXCLUDES],
   },
-  productionBrowserSourceMaps: Boolean(
-    process.env.SENTRY_AUTH_TOKEN?.trim()
-  ),
+  productionBrowserSourceMaps: Boolean(process.env.SENTRY_AUTH_TOKEN?.trim()),
   poweredByHeader: false,
   // Workspace packages ship TypeScript sources rather than a build output, so
   // Next has to compile them as part of the app graph.
