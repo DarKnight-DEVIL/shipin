@@ -44,15 +44,25 @@ tr '\0' '\n' < "$tmp/staged.z" > "$tmp/staged"
 # real path (with spaces) for config resolution and messages.
 mkdir -p "$tmp/blobs"
 : > "$tmp/map"
+: > "$tmp/pretty"
 i=0
 while IFS= read -r f; do
   i=$((i + 1))
-  # The copy needs no extension: Prettier and ESLint both get the real path,
-  # and an extension here would break a file that has none (`.githooks/pre-commit`)
-  # by putting a slash in the key, which silently skipped its secret scan.
+  # The copy only needs the extension for the batched Prettier run, which
+  # infers the parser from the filename. A file with no extension (such as
+  # `.githooks/pre-commit`) must not keep `${f##*.}` — that is the whole
+  # path, and the slash breaks the copy and skips its secret scan.
   key="f$i"
+  case "$f" in
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css) key="f$i.${f##*.}" ;;
+  esac
   git show ":$f" > "$tmp/blobs/$key" 2>/dev/null || continue
   printf '%s\t%s\n' "$key" "$f" >> "$tmp/map"
+  # The blob names carry no spaces, so xargs can split this newline list on
+  # whitespace; the real paths (which may have spaces) are only in the map.
+  case "$f" in
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css) printf '%s\n' "$tmp/blobs/$key" >> "$tmp/pretty" ;;
+  esac
 done < "$tmp/staged"
 
 # Known secret env names for this repo. A staged line that ASSIGNS a literal
@@ -85,15 +95,6 @@ while IFS='	' read -r key f; do
     fail "staged file $f assigns a literal value to a secret variable (run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
   fi
 
-  # Prettier on the blob, with the real path for config and .prettierignore
-  # resolution. Prose and YAML are excluded by .prettierignore exactly as in CI.
-  case "$f" in
-    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css)
-      npx --no-install prettier --check --stdin-filepath "$f" < "$blob" >/dev/null 2>&1 \
-        || fail "staged file $f is unformatted (checked against the staged blob)"
-      ;;
-  esac
-
   # ESLint on the blob, run from apps/web so its flat config applies and the
   # reported filename is the path its config expects.
   case "$f" in
@@ -107,5 +108,23 @@ while IFS='	' read -r key f; do
       ;;
   esac
 done < "$tmp/map"
+
+# --- 2. Prettier on the staged blobs ------------------------------------------
+# One batched run for every copy, with the repo config passed explicitly
+# because the copies live outside the repo. Its `[warn]` lines name the files
+# that need fixing, so no per-file rerun is needed to identify them.
+if [ -s "$tmp/pretty" ]; then
+  config="$(git rev-parse --show-toplevel)/prettier.config.mjs"
+  if ! NO_COLOR=1 xargs -n 100 npx --no-install prettier --config "$config" --check \
+       < "$tmp/pretty" > "$tmp/pretty.log" 2>&1; then
+    sed -n 's/^\[warn\] //p' "$tmp/pretty.log" | tr -d '\r' | while IFS= read -r p; do
+      case "$p" in *'Code style issues'*) continue ;; esac
+      key="${p##*/}"
+      real=$(awk -F '\t' -v k="$key" '$1 == k { print $2 }' "$tmp/map")
+      echo "pre-commit:   ${real:-$p}" >&2
+    done
+    fail "prettier --check failed on the staged files listed above"
+  fi
+fi
 
 exit 0
