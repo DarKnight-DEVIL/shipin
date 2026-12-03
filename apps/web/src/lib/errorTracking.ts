@@ -27,6 +27,7 @@
 
 import "server-only";
 
+import { fetchTrustedWebhook } from "./http";
 import { childLogger } from "./logger";
 import { getSharedRedisClient } from "./redisRateLimiter";
 import { stableHash } from "./stableHash";
@@ -306,14 +307,17 @@ let sendAlert: (payload: ErrorAlertPayload, url: string) => Promise<void> = asyn
   payload,
   url
 ) => {
-  await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    // A slow webhook must not hold the request open: this is fire-and-forget
-    // reporting, and the error path is already expensive.
-    signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
-  });
+  // A slow webhook must not hold the request open: this is fire-and-forget
+  // reporting, and the error path is already expensive.
+  await fetchTrustedWebhook(
+    url,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    ALERT_TIMEOUT_MS
+  );
 };
 
 export function setErrorAlertSenderForTests(

@@ -6,6 +6,8 @@ import {
   type TrackingProvider,
 } from "./types";
 
+import { assertOutboundUrl, fetchWithTimeout } from "@/lib/http";
+
 /**
  * India Post (CEPT) tracking adapter.
  *
@@ -183,6 +185,20 @@ export function createIndiaPostProvider(
         "utf8"
       ).toString("base64");
 
+      /*
+       * Refuse a blocked endpoint before spending retries: a plain-http or
+       * private address is a configuration error, not a transient carrier
+       * outage, and the request carries Basic credentials.
+       */
+      try {
+        assertOutboundUrl(endpoint);
+      } catch (error) {
+        throw new CarrierRequestError(
+          "India Post",
+          error instanceof Error ? error.message : "Endpoint refused."
+        );
+      }
+
       // A momentary carrier outage would otherwise fail every sync in the
       // cycle, so transient failures (network errors, 408/429/5xx) are retried
       // with exponential backoff, each attempt keeping its own timeout.
@@ -196,16 +212,22 @@ export function createIndiaPostProvider(
         }
 
         try {
-          const candidate = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Basic ${authorization}`,
+          // Through the outbound guard, not a bare fetch: this request carries
+          // Basic credentials, and the endpoint comes from configuration. A
+          // plain-http or private-address endpoint is refused instead of sent.
+          const candidate = await fetchWithTimeout(
+            endpoint,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Basic ${authorization}`,
+              },
+              body: JSON.stringify({ trackingNumber: carrierNumber }),
+              cache: "no-store",
             },
-            body: JSON.stringify({ trackingNumber: carrierNumber }),
-            signal: AbortSignal.timeout(timeoutMs),
-            cache: "no-store",
-          });
+            timeoutMs
+          );
 
           if (candidate.ok) {
             response = candidate;

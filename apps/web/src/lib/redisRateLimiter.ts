@@ -17,6 +17,7 @@
  *   - In development/test, falls back to in-memory limiter when Redis is not configured.
  */
 
+import { fetchTrustedWebhook } from "./http";
 import { childLogger } from "./logger";
 
 /**
@@ -231,12 +232,15 @@ export async function dispatchStoreOutageAlert(
   if (!url) return;
 
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(STORE_OUTAGE_ALERT_TIMEOUT_MS),
-    });
+    const response = await fetchTrustedWebhook(
+      url,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      STORE_OUTAGE_ALERT_TIMEOUT_MS
+    );
     if (!response.ok) {
       // Status only: the URL is a credential, so it never reaches the logs.
       console.warn("Store-outage alert webhook rejected the payload", {

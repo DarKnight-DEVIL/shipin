@@ -126,6 +126,20 @@ describe("createIndiaPostProvider", () => {
     );
   });
 
+  it("refuses a carrier endpoint the outbound guard blocks", async () => {
+    const provider = createIndiaPostProvider({
+      ...config,
+      // Plain http to a host that is not loopback: the request carries Basic
+      // credentials, so it is refused rather than sent.
+      endpoint: "http://carrier.example.test/track",
+    });
+
+    await expect(provider.fetchTracking("EE1IN")).rejects.toBeInstanceOf(
+      CarrierRequestError
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it("posts the number and maps the answer", async () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(

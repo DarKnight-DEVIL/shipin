@@ -17,6 +17,7 @@
  */
 import "server-only";
 
+import { fetchTrustedWebhook } from "./http";
 import { childLogger } from "./logger";
 import { getSharedRedisClient } from "./redisRateLimiter";
 
@@ -262,12 +263,15 @@ export async function dispatchOutboundAlert(
   if (!url) return;
 
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
-    });
+    const response = await fetchTrustedWebhook(
+      url,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      ALERT_TIMEOUT_MS
+    );
     if (!response.ok) {
       logger.warn("Outbound alert webhook rejected the payload", {
         // Status only: the URL is a credential, so it never reaches the logs.

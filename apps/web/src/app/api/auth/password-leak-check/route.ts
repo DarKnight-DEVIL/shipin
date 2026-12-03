@@ -9,6 +9,7 @@ import {
   apiRateLimiter,
   isRateLimited,
 } from "@/lib/rateLimiter";
+import { fetchWithTimeout } from "@/lib/http";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -76,15 +77,17 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const { prefix, suffix } = parsed.data;
 
   try {
-    const response = await fetch(
+    // Through the outbound guard like every other server-side call: the URL is
+    // fixed today, and the guard is the invariant a future edit cannot skip.
+    const response = await fetchWithTimeout(
       `https://api.pwnedpasswords.com/range/${prefix}`,
       {
         headers: {
           "User-Agent": "ShipIN Security Check",
           "Add-Padding": "true", // HIBP recommends adding padding to obscure request size
         },
-        signal: AbortSignal.timeout(HIBP_TIMEOUT_MS),
-      }
+      },
+      HIBP_TIMEOUT_MS
     );
 
     if (!response.ok) {

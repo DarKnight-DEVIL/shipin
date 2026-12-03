@@ -147,11 +147,45 @@ export function fetchWithTimeout(
 ): Promise<Response> {
   assertOutboundUrl(url);
 
+  return fetchWithAbortTimeout(url, options, timeoutMs);
+}
+
+/**
+ * The timeout half both helpers share, so the two cannot drift.
+ *
+ * The timeout is the only cancellation: a `signal` in `options` is replaced.
+ */
+function fetchWithAbortTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...options, signal: controller.signal }).finally(() =>
     clearTimeout(timeout)
   );
+}
+
+/**
+ * Fetch an operator-configured alert webhook.
+ *
+ * The one documented exemption from `assertOutboundUrl`. These URLs come from
+ * deployment configuration — a Discord/Slack webhook or a self-hosted relay —
+ * never from a request. A relay on a private address, or a plain-http endpoint
+ * on an operator's own network, is a legitimate choice, and refusing it here
+ * would drop the alert silently, which is the failure mode every caller of this
+ * helper exists to avoid.
+ *
+ * Anything a request can influence belongs in `fetchWithTimeout`, which applies
+ * the guard.
+ */
+export function fetchTrustedWebhook(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  return fetchWithAbortTimeout(url, options, timeoutMs);
 }
 
 /**

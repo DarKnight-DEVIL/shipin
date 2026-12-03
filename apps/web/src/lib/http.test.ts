@@ -3,7 +3,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { assertOutboundUrl, fetchWithTimeout } from "./http";
+import {
+  assertOutboundUrl,
+  fetchTrustedWebhook,
+  fetchWithTimeout,
+} from "./http";
 
 describe("fetchWithTimeout", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -167,5 +171,32 @@ describe("assertOutboundUrl", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("fetchTrustedWebhook", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("posts to an operator webhook the guard would refuse", async () => {
+    const fetchMock = vi.fn().mockResolvedValue("ok" as unknown as Response);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    /*
+     * A private address over plain http is exactly what assertOutboundUrl
+     * refuses. An operator relay may be one, so this helper is the documented
+     * exemption - and the timeout still applies.
+     */
+    expect(() => assertOutboundUrl("http://10.0.0.5/hook")).toThrow();
+
+    await fetchTrustedWebhook(
+      "http://10.0.0.5/hook",
+      { method: "POST" },
+      5000
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://10.0.0.5/hook",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
   });
 });
