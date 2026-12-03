@@ -24,11 +24,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  MISSING,
-  checkLicenses,
-  productionPackages,
-} from "./lib/licenses.mjs";
+import { MISSING, checkLicenses, productionPackages } from "./lib/licenses.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const LOCKFILE = path.resolve(ROOT, "..", "..", "package-lock.json");
@@ -100,13 +96,17 @@ console.log(
 );
 
 for (const entry of allowed) {
-  console.log(`  allowed ${entry.name} (${entry.license}) until ${entry.expires}`);
+  console.log(
+    `  allowed ${entry.name} (${entry.license}) until ${entry.expires}`
+  );
 }
 
 if (expired.length > 0) {
   console.error("::error::check-licenses: allowlist entries have expired:");
   for (const entry of expired) {
-    console.error(`  ${entry.package} (${entry.license}) expired ${entry.expires}`);
+    console.error(
+      `  ${entry.package} (${entry.license}) expired ${entry.expires}`
+    );
   }
   console.error(
     "Re-review the package: upgrade to a permissive version, replace it, or re-date the entry with a reason."

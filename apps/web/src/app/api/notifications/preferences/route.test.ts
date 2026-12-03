@@ -84,7 +84,9 @@ describe("GET /api/notifications/preferences", () => {
       new NextRequest("http://localhost/api/notifications/preferences")
     );
 
-    await expect(response.json()).resolves.toMatchObject({ notifications: null });
+    await expect(response.json()).resolves.toMatchObject({
+      notifications: null,
+    });
   });
 });
 

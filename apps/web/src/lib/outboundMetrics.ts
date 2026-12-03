@@ -125,18 +125,16 @@ export async function readOutboundRejections(
         }
       }
 
-      const rejectionsLast10Min =
-        byChannel.email + byChannel.whatsapp;
+      const rejectionsLast10Min = byChannel.email + byChannel.whatsapp;
       return {
         rejectionsLast10Min,
         byChannel,
         spike: rejectionsLast10Min >= OUTBOUND_SPIKE_THRESHOLD,
       };
     } catch (error) {
-      logger.warn(
-        "Could not read outbound rejections from the shared store",
-        { error: error instanceof Error ? error.message : String(error) }
-      );
+      logger.warn("Could not read outbound rejections from the shared store", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       // Fall through to the local counters rather than reporting a false zero.
     }
   }
@@ -185,9 +183,7 @@ const ALERT_TIMEOUT_MS = 5000;
 /** The deployment name Discord should show; Vercel sets VERCEL_ENV. */
 function deploymentEnvironment(): string {
   return (
-    process.env.VERCEL_ENV?.trim() ||
-    process.env.NODE_ENV?.trim() ||
-    "unknown"
+    process.env.VERCEL_ENV?.trim() || process.env.NODE_ENV?.trim() || "unknown"
   );
 }
 
@@ -224,7 +220,11 @@ export function buildOutboundAlertPayload(
             value: String(status.rejectionsLast10Min),
             inline: true,
           },
-          { name: "Email", value: String(status.byChannel.email), inline: true },
+          {
+            name: "Email",
+            value: String(status.byChannel.email),
+            inline: true,
+          },
           {
             name: "WhatsApp",
             value: String(status.byChannel.whatsapp),

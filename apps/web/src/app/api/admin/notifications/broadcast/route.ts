@@ -5,10 +5,7 @@ import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
-import {
-  readAndValidateBody,
-  broadcastBodySchema,
-} from "@/lib/validation";
+import { readAndValidateBody, broadcastBodySchema } from "@/lib/validation";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -130,8 +127,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       if (verifiedFilter && !verifiedUids.has(doc.id)) continue;
 
       const preferences = profile.notificationPreferences as
-        | { channels?: { inApp?: boolean } }
-        | undefined;
+        { channels?: { inApp?: boolean } } | undefined;
       if (preferences?.channels?.inApp === false) continue;
 
       eligible.push(doc);

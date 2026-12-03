@@ -64,9 +64,7 @@ export default function InspectionPhotoGallery({ photos = [] }: Props) {
             Authorization: `Bearer ${idToken}`,
             // The route runs the shared auth gate, which verifies App
             // Check when enforcement is on. Null sends none.
-            ...(appCheckToken
-              ? { "X-Firebase-AppCheck": appCheckToken }
-              : {}),
+            ...(appCheckToken ? { "X-Firebase-AppCheck": appCheckToken } : {}),
           },
 
           body: JSON.stringify({ keys: photos }),

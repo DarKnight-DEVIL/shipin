@@ -33,7 +33,9 @@ export default function Error({
       >
         <div className="flex items-center gap-3">
           <AlertTriangle size={26} className="text-orange-400" />
-          <h1 className="text-xl font-semibold">This page could not be loaded</h1>
+          <h1 className="text-xl font-semibold">
+            This page could not be loaded
+          </h1>
         </div>
 
         <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">

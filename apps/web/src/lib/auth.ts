@@ -211,7 +211,9 @@ async function loadAccount(uid: string): Promise<AccountLookup> {
  * not read `users/{uid}` a second time — and so the legacy MFA migration in
  * `loadAccount` happens before any profile field is returned.
  */
-export async function requireAuthAccount(request: Request): Promise<
+export async function requireAuthAccount(
+  request: Request
+): Promise<
   | { token: DecodedIdToken; profile: Record<string, unknown> | null }
   | NextResponse
 > {

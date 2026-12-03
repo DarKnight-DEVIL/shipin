@@ -29,9 +29,10 @@ describe("parseTrackingLookup", () => {
   });
 
   it("accepts a relative tracking link", () => {
-    expect(
-      parseTrackingLookup("/track/SHP-2026-000001?token=abc123")
-    ).toEqual({ trackingId: "SHP-2026-000001", token: "abc123" });
+    expect(parseTrackingLookup("/track/SHP-2026-000001?token=abc123")).toEqual({
+      trackingId: "SHP-2026-000001",
+      token: "abc123",
+    });
   });
 
   it("decodes an encoded id in a link", () => {

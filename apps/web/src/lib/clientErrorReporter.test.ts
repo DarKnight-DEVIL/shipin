@@ -28,7 +28,8 @@ function windowAt(pathname: string) {
       listeners.delete(name);
     },
     emit(name: string, event: unknown) {
-      for (const listener of listeners.get(name) ?? []) listener(event as Event);
+      for (const listener of listeners.get(name) ?? [])
+        listener(event as Event);
     },
   };
 }
@@ -43,9 +44,13 @@ describe("toClientError", () => {
   });
 
   it("bounds the message and the stack", () => {
-    const payload = toClientError("x".repeat(900), { pathname: "/" }, {
-      stack: "y".repeat(5000),
-    });
+    const payload = toClientError(
+      "x".repeat(900),
+      { pathname: "/" },
+      {
+        stack: "y".repeat(5000),
+      }
+    );
 
     expect(payload.message).toHaveLength(500);
     expect(payload.stack).toHaveLength(2000);
@@ -64,7 +69,10 @@ describe("installClientErrorReporter", () => {
     const win = windowAt("/dashboard");
     installClientErrorReporter(win as unknown as Window, { send });
 
-    const event = { message: "Cannot read properties of undefined", error: new Error("x") };
+    const event = {
+      message: "Cannot read properties of undefined",
+      error: new Error("x"),
+    };
     win.emit("error", event);
     win.emit("error", event);
 

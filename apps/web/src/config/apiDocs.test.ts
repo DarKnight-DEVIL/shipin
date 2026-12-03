@@ -22,10 +22,9 @@ const doc = readFileSync(
 
 /** `| \`/api/x\` | customer |` rows of the generated table. */
 const documented = new Map<string, string>(
-  [...doc.matchAll(/^\| `(\/api[^`]*)` \| (\w+) \|$/gm)].map(([, route, auth]) => [
-    route,
-    auth,
-  ])
+  [...doc.matchAll(/^\| `(\/api[^`]*)` \| (\w+) \|$/gm)].map(
+    ([, route, auth]) => [route, auth]
+  )
 );
 
 describe("docs/API.md", () => {
@@ -41,19 +40,24 @@ describe("docs/API.md", () => {
       (route) => !API_ROUTE_PATHS.includes(route)
     );
 
-    expect(extra, `rows for routes that no longer exist: ${extra.join(", ")}`).toEqual(
-      []
-    );
+    expect(
+      extra,
+      `rows for routes that no longer exist: ${extra.join(", ")}`
+    ).toEqual([]);
   });
 
   it("gives every route the class classifyRoute() gives it", () => {
     const wrong = API_ROUTE_PATHS.filter(
       (route) => documented.get(route) !== classifyRoute(route)
-    ).map((route) => `${route}: doc=${documented.get(route)} code=${classifyRoute(route)}`);
-
-    expect(wrong, `documented class disagrees with routeAuth.ts: ${wrong.join("; ")}`).toEqual(
-      []
+    ).map(
+      (route) =>
+        `${route}: doc=${documented.get(route)} code=${classifyRoute(route)}`
     );
+
+    expect(
+      wrong,
+      `documented class disagrees with routeAuth.ts: ${wrong.join("; ")}`
+    ).toEqual([]);
   });
 
   it("records the contract rules a caller depends on", () => {

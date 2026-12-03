@@ -203,7 +203,11 @@ describe("settleAdditionalItemPayment", () => {
     });
     expect(consoleError).toHaveBeenCalledWith(
       "Additional item capture amount mismatch:",
-      expect.objectContaining({ orderID: "order-1", expected: 20, captured: 15 })
+      expect.objectContaining({
+        orderID: "order-1",
+        expected: 20,
+        captured: 15,
+      })
     );
     expect(paymentOrderUpdate).not.toHaveBeenCalled();
   });

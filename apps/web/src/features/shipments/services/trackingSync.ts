@@ -156,16 +156,18 @@ function normalizeEvent(raw: unknown): PublicTrackingEvent | null {
 function normalizeEvents(raw: unknown): PublicTrackingEvent[] {
   if (!Array.isArray(raw)) return [];
 
-  return raw
-    .map(normalizeEvent)
-    .filter((event): event is PublicTrackingEvent => event !== null)
-    /*
-     * Sorted here, not only in `mergeEvents`: every projection that reads stored events
-     * claims "newest first" in the UI, and depending on the order some earlier write
-     * happened to leave in the document is how a timeline starts rendering upside down.
-     * An unparseable timestamp sorts last rather than throwing.
-     */
-    .sort((a, b) => timeOf(b.occurredAt) - timeOf(a.occurredAt));
+  return (
+    raw
+      .map(normalizeEvent)
+      .filter((event): event is PublicTrackingEvent => event !== null)
+      /*
+       * Sorted here, not only in `mergeEvents`: every projection that reads stored events
+       * claims "newest first" in the UI, and depending on the order some earlier write
+       * happened to leave in the document is how a timeline starts rendering upside down.
+       * An unparseable timestamp sorts last rather than throwing.
+       */
+      .sort((a, b) => timeOf(b.occurredAt) - timeOf(a.occurredAt))
+  );
 }
 
 /** Epoch millis, or 0 for a value that cannot be dated. */
@@ -212,7 +214,8 @@ interface FoundRequest {
  * document-id lookup is kept so links minted before the proxy existed still
  * work.
  */
-async function findRequest(trackingId: string): Promise<FoundRequest | null> {  const byInternalId = await adminDb
+async function findRequest(trackingId: string): Promise<FoundRequest | null> {
+  const byInternalId = await adminDb
     .collection("requests")
     .where("tracking.internalTrackingId", "==", trackingId)
     // firestore-list: internal — uniqueness probe, not a list.
@@ -257,9 +260,7 @@ export const TRACKING_LOOKUP_CACHE_TTL_MS = (() => {
   // A malformed or negative value falls back to the default rather than
   // disabling the cache by accident: "no cache" is a deliberate choice (0) and
   // is what the load harness sets to measure the uncached path.
-  return Number.isFinite(configured) && configured >= 0
-    ? configured
-    : 20_000;
+  return Number.isFinite(configured) && configured >= 0 ? configured : 20_000;
 })();
 
 /** Bounded so a long-lived instance cannot grow one entry per tracking id. */

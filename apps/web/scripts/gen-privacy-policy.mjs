@@ -60,7 +60,10 @@ export function buildMarkdownTable(tableHtml) {
   const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/g;
   const cellRegex = /<td[^>]*>([\s\S]*?)<\/td>/g;
   const clean = (html) =>
-    html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    html
+      .replace(/<[^>]+>/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
   const rows = [];
   let match;
 
@@ -143,7 +146,9 @@ function main() {
     }
 
     writeFileSync(markdownPath, updated);
-    console.log("Updated the Data Retention table in public/privacy-policy.md.");
+    console.log(
+      "Updated the Data Retention table in public/privacy-policy.md."
+    );
     return 0;
   } catch (error) {
     console.error(`gen-privacy-policy: ${error.message}`);
@@ -151,6 +156,9 @@ function main() {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
   process.exitCode = main();
 }

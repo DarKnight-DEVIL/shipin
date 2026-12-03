@@ -53,10 +53,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     return NextResponse.json(
       {
         success: false,
-        error:
-          gate.error ??
-          "This account cannot place requests yet.",
-        code: gate.reason === "dob_required" ? "DOB_REQUIRED" : "AGE_GATE_BLOCKED",
+        error: gate.error ?? "This account cannot place requests yet.",
+        code:
+          gate.reason === "dob_required" ? "DOB_REQUIRED" : "AGE_GATE_BLOCKED",
       },
       { status: 403, headers: NO_STORE }
     );

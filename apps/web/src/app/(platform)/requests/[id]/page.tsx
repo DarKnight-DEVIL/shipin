@@ -109,9 +109,7 @@ export default function RequestDetailsPage() {
             Authorization: `Bearer ${token}`,
             // The route runs the shared auth gate, which verifies App
             // Check when enforcement is on. Null sends none.
-            ...(appCheckToken
-              ? { "X-Firebase-AppCheck": appCheckToken }
-              : {}),
+            ...(appCheckToken ? { "X-Firebase-AppCheck": appCheckToken } : {}),
           },
           body: JSON.stringify({ keys }),
         });

@@ -78,7 +78,9 @@ export interface SweepResult {
  * Returns null for anything else, so a caller can treat "no capture" as "not
  * paid" rather than inventing an amount.
  */
-export function readCompletedCapture(payload: unknown): CompletedCapture | null {
+export function readCompletedCapture(
+  payload: unknown
+): CompletedCapture | null {
   if (!payload || typeof payload !== "object") return null;
 
   const units = (payload as { purchase_units?: unknown }).purchase_units;

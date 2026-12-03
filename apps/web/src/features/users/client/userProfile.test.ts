@@ -271,8 +271,8 @@ describe("updateUserProfile", () => {
   it("wraps API failures", async () => {
     mocks.customerApi.mockRejectedValue(new Error("boom"));
 
-    await expect(
-      updateUserProfile({ phone: "+1" })
-    ).rejects.toBeInstanceOf(Error);
+    await expect(updateUserProfile({ phone: "+1" })).rejects.toBeInstanceOf(
+      Error
+    );
   });
 });

@@ -304,7 +304,9 @@ export async function settleMainPayment({
 
     if (walletApplied > 0 && !walletAlreadyDebited) {
       if (walletAppliedMinor > currentBalanceMinor) {
-        throw new Error("Insufficient wallet balance to complete this payment.");
+        throw new Error(
+          "Insufficient wallet balance to complete this payment."
+        );
       }
 
       const newBalanceMinor = subtractMinor(
@@ -398,6 +400,8 @@ export async function settleMainPayment({
     walletApplied,
     totalRequired,
     baseAmount,
-    ...(queuedNotification ? { notificationOutboxRef: queuedNotification } : {}),
+    ...(queuedNotification
+      ? { notificationOutboxRef: queuedNotification }
+      : {}),
   };
 }

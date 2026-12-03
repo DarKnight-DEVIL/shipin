@@ -65,14 +65,7 @@ describe("getUserPreferences", () => {
 
   it("drops unknown metric ids but keeps the rest", async () => {
     mocks.customerApi.mockResolvedValue({
-      dashboardMetrics: [
-        "active",
-        "paid",
-        "shipped",
-        "refunded",
-        "bogus",
-        42,
-      ],
+      dashboardMetrics: ["active", "paid", "shipped", "refunded", "bogus", 42],
     });
 
     await expect(getUserPreferences("user-1")).resolves.toEqual({

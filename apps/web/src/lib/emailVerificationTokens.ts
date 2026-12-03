@@ -45,12 +45,7 @@ export interface VerificationTokenInput {
  * Lower-cased address, because mail is case-insensitive in practice and a token
  * issued for `A@x.com` must not fail for `a@x.com`.
  */
-function sign({
-  uid,
-  email,
-  version,
-  secret,
-}: VerificationTokenInput): Buffer {
+function sign({ uid, email, version, secret }: VerificationTokenInput): Buffer {
   return createHmac("sha256", secret)
     .update(`${uid}:${email.trim().toLowerCase()}:${version}`)
     .digest();

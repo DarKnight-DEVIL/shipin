@@ -383,10 +383,16 @@ describe("compliance breach ops", () => {
       fakeDoc({
         severity: "high",
         description: "With filing",
-        boardReportDueAt: { toDate: () => new Date("2026-01-04T00:00:00.000Z") },
-        certInReportDueAt: { toDate: () => new Date("2026-01-01T06:00:00.000Z") },
+        boardReportDueAt: {
+          toDate: () => new Date("2026-01-04T00:00:00.000Z"),
+        },
+        certInReportDueAt: {
+          toDate: () => new Date("2026-01-01T06:00:00.000Z"),
+        },
         filing: {
-          principalsNotifiedAt: { toDate: () => new Date("2026-01-01T01:00:00.000Z") },
+          principalsNotifiedAt: {
+            toDate: () => new Date("2026-01-01T01:00:00.000Z"),
+          },
           boardExtensionGranted: false,
         },
         status: "open",
@@ -396,8 +402,12 @@ describe("compliance breach ops", () => {
 
     const result = await getBreach("b-1");
 
-    expect(result?.boardReportDueAt).toEqual(new Date("2026-01-04T00:00:00.000Z"));
-    expect(result?.certInReportDueAt).toEqual(new Date("2026-01-01T06:00:00.000Z"));
+    expect(result?.boardReportDueAt).toEqual(
+      new Date("2026-01-04T00:00:00.000Z")
+    );
+    expect(result?.certInReportDueAt).toEqual(
+      new Date("2026-01-01T06:00:00.000Z")
+    );
     expect(result?.filing?.principalsNotifiedAt).toEqual(
       new Date("2026-01-01T01:00:00.000Z")
     );

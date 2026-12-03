@@ -29,11 +29,7 @@ vi.mock("@upstash/ratelimit", () => {
   class FakeRatelimit {
     prefix: string;
     limiter: unknown;
-    constructor(config: {
-      redis: unknown;
-      limiter: unknown;
-      prefix: string;
-    }) {
+    constructor(config: { redis: unknown; limiter: unknown; prefix: string }) {
       this.prefix = config.prefix;
       this.limiter = config.limiter;
       state.instances.push(this);
@@ -139,9 +135,9 @@ describe("allowOutboundEmail — in-process fallback", () => {
 
     // The same string as a phone key is a different channel, a different
     // bucket — normalization is per channel, not global.
-    await expect(allowOutboundWhatsApp("user@example.com", start)).resolves.toBe(
-      true
-    );
+    await expect(
+      allowOutboundWhatsApp("user@example.com", start)
+    ).resolves.toBe(true);
   });
 
   it("lets an empty address through: there is nothing to bound", async () => {
@@ -182,9 +178,9 @@ describe("allowOutboundWhatsApp — in-process fallback", () => {
     const start = Date.now();
 
     for (let index = 0; index < OUTBOUND_MAX_TOKENS; index += 1) {
-      await expect(allowOutboundWhatsApp("+91 98765 43210", start)).resolves.toBe(
-        true
-      );
+      await expect(
+        allowOutboundWhatsApp("+91 98765 43210", start)
+      ).resolves.toBe(true);
     }
 
     // The same number, formatted the way the Graph API call writes it.

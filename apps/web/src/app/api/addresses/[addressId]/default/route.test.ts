@@ -81,7 +81,10 @@ describe("POST /api/addresses/[addressId]/default", () => {
     );
     expect(mocks.batchUpdate).toHaveBeenCalledWith(
       "ref-2",
-      expect.objectContaining({ isDefault: false, updatedAt: expect.anything() })
+      expect.objectContaining({
+        isDefault: false,
+        updatedAt: expect.anything(),
+      })
     );
     expect(mocks.batchCommit).toHaveBeenCalled();
     expect(response.status).toBe(200);

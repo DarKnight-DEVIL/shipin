@@ -182,8 +182,12 @@ function violation(call) {
   const nested = nestedCollectionPath(call.args[0]);
   if (nested) {
     const segments = [...nested, ...call.args.slice(1)];
-    if (call.name === "doc" && segments.length === 2 && literalValue(segments[0]) === "users") {
-      return "doc(collection(db, \"users\"), …)";
+    if (
+      call.name === "doc" &&
+      segments.length === 2 &&
+      literalValue(segments[0]) === "users"
+    ) {
+      return 'doc(collection(db, "users"), …)';
     }
     return null;
   }
@@ -202,7 +206,11 @@ function violation(call) {
   }
 
   // Legacy string path: doc(db, `users/${uid}`)
-  if (first !== null && first.startsWith("users/") && !first.slice(6).includes("/")) {
+  if (
+    first !== null &&
+    first.startsWith("users/") &&
+    !first.slice(6).includes("/")
+  ) {
     return "doc(db, `users/…`)";
   }
 

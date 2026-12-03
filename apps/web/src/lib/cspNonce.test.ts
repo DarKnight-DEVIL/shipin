@@ -40,7 +40,9 @@ describe("applyNonceToCsp", () => {
     // Leaving 'unsafe-inline' in would read as if inline scripts were still
     // allowed; browsers ignore it once a nonce is present, so the policy would lie.
     expect(hardened).not.toContain("'unsafe-inline' https://www.gstatic.com");
-    expect(hardened.match(/script-src [^;]+/)?.[0]).not.toContain("'unsafe-inline'");
+    expect(hardened.match(/script-src [^;]+/)?.[0]).not.toContain(
+      "'unsafe-inline'"
+    );
   });
 
   it("keeps the third-party hosts the app actually loads", () => {
@@ -68,7 +70,9 @@ describe("applyNonceToCsp", () => {
   });
 
   it("keeps the directive that does not depend on a nonce", () => {
-    expect(applyNonceToCsp(csp, "abc123", [])).toContain("script-src-attr 'none'");
+    expect(applyNonceToCsp(csp, "abc123", [])).toContain(
+      "script-src-attr 'none'"
+    );
   });
 
   it("leaves the rest of the policy alone", () => {
@@ -123,9 +127,9 @@ describe("isDynamicallyRendered", () => {
     for (const route of DYNAMIC_APP_ROUTES) {
       // The pattern itself is not a URL; a value substituted into each bracket
       // is, and the matcher must claim it.
-      expect(isDynamicallyRendered(route.replace(/\[[^\]]+\]/g, "abc123"))).toBe(
-        true
-      );
+      expect(
+        isDynamicallyRendered(route.replace(/\[[^\]]+\]/g, "abc123"))
+      ).toBe(true);
     }
 
     if (DYNAMIC_APP_ROUTES.length === 0) {

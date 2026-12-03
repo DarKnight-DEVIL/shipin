@@ -100,17 +100,25 @@ const SECRET_KEY_PATTERN =
  * one broken code path alerts once, not once per request id.
  */
 export function normaliseMessage(message: string): string {
-  return message
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<uuid>")
-    .replace(/\b[A-Za-z0-9]{20,}\b/g, "<id>")
-    // Short ids carry a prefix and a mixed suffix (req_ABC123, user_7f3a). Pure
-    // words are left alone: two different failures must not collapse into one
-    // incident just because their messages look similar.
-    .replace(/\b[A-Za-z0-9_-]*[A-Za-z][A-Za-z0-9_-]*[0-9][A-Za-z0-9_-]*\b/g, "<id>")
-    .replace(/\d+/g, "<n>")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
+  return (
+    message
+      .replace(
+        /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+        "<uuid>"
+      )
+      .replace(/\b[A-Za-z0-9]{20,}\b/g, "<id>")
+      // Short ids carry a prefix and a mixed suffix (req_ABC123, user_7f3a). Pure
+      // words are left alone: two different failures must not collapse into one
+      // incident just because their messages look similar.
+      .replace(
+        /\b[A-Za-z0-9_-]*[A-Za-z][A-Za-z0-9_-]*[0-9][A-Za-z0-9_-]*\b/g,
+        "<id>"
+      )
+      .replace(/\d+/g, "<n>")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160)
+  );
 }
 
 /** A stable identity for "this class of failure". */
@@ -180,8 +188,9 @@ export function buildErrorEvent(
 
   const code =
     options.code ??
-    (error instanceof Error && typeof (error as { code?: unknown }).code === "string"
-      ? ((error as unknown as { code: string }).code)
+    (error instanceof Error &&
+    typeof (error as { code?: unknown }).code === "string"
+      ? (error as unknown as { code: string }).code
       : "UNKNOWN");
 
   return {
@@ -261,19 +270,26 @@ const CATEGORY_TITLE: Record<ErrorCategory, string> = {
  * third party.
  */
 export function redactMessageForAlert(message: string): string {
-  return message
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
-    // E.164 (+countrycode…) or the grouped local shape 123-456-7890 /
-    // 123 456 7890. Plain digit runs (timestamps, amounts, order numbers) are
-    // left alone: they are diagnostic, not identifying.
-    .replace(/\+\d{7,15}/g, "[phone]")
-    .replace(/\b\d{3}[-. ]\d{3}[-. ]\d{4}\b/g, "[phone]")
-    .replace(/\b(?:Bearer\s+)?[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "[token]")
-    .replace(/\bBearer\s+\S+/gi, "Bearer [token]");
+  return (
+    message
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+      // E.164 (+countrycode…) or the grouped local shape 123-456-7890 /
+      // 123 456 7890. Plain digit runs (timestamps, amounts, order numbers) are
+      // left alone: they are diagnostic, not identifying.
+      .replace(/\+\d{7,15}/g, "[phone]")
+      .replace(/\b\d{3}[-. ]\d{3}[-. ]\d{4}\b/g, "[phone]")
+      .replace(
+        /\b(?:Bearer\s+)?[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+        "[token]"
+      )
+      .replace(/\bBearer\s+\S+/gi, "Bearer [token]")
+  );
 }
 
 /** The Discord message for one event. */
-export function buildErrorAlertPayload(event: TrackedErrorEvent): ErrorAlertPayload {
+export function buildErrorAlertPayload(
+  event: TrackedErrorEvent
+): ErrorAlertPayload {
   const fields: ErrorAlertPayload["embeds"][number]["fields"] = [
     { name: "Code", value: `\`${event.code}\``, inline: true },
     { name: "Severity", value: event.severity, inline: true },
@@ -285,7 +301,10 @@ export function buildErrorAlertPayload(event: TrackedErrorEvent): ErrorAlertPayl
     .map(([key, value]) => `${key}: ${String(value)}`);
 
   if (contextLines.length > 0) {
-    fields.push({ name: "Context", value: contextLines.join("\n").slice(0, 1000) });
+    fields.push({
+      name: "Context",
+      value: contextLines.join("\n").slice(0, 1000),
+    });
   }
 
   return {
@@ -303,10 +322,10 @@ export function buildErrorAlertPayload(event: TrackedErrorEvent): ErrorAlertPayl
 }
 
 /** Test hook: replace the transport. */
-let sendAlert: (payload: ErrorAlertPayload, url: string) => Promise<void> = async (
-  payload,
-  url
-) => {
+let sendAlert: (
+  payload: ErrorAlertPayload,
+  url: string
+) => Promise<void> = async (payload, url) => {
   // A slow webhook must not hold the request open: this is fire-and-forget
   // reporting, and the error path is already expensive.
   await fetchTrustedWebhook(
@@ -375,13 +394,15 @@ export async function readAlertDeliveryStatus(
     recentFailures += Number(raw) || 0;
   };
 
-  for (const [bucket, count] of localAlertFailures) tally(String(bucket), count);
+  for (const [bucket, count] of localAlertFailures)
+    tally(String(bucket), count);
 
   const client = getSharedRedisClient();
   if (client) {
     try {
       const stored = await client.hgetall(ALERT_FAILURE_HASH);
-      if (stored) for (const [field, raw] of Object.entries(stored)) tally(field, raw);
+      if (stored)
+        for (const [field, raw] of Object.entries(stored)) tally(field, raw);
     } catch (error) {
       logger.warn("Could not read alert delivery failures", {
         error: error instanceof Error ? error.message : String(error),
@@ -389,7 +410,10 @@ export async function readAlertDeliveryStatus(
     }
   }
 
-  return { webhookConfigured: resolveErrorAlertWebhook() !== null, recentFailures };
+  return {
+    webhookConfigured: resolveErrorAlertWebhook() !== null,
+    recentFailures,
+  };
 }
 
 // --- counting --------------------------------------------------------------
@@ -404,7 +428,11 @@ function currentBucket(now = Date.now()): number {
   return Math.floor(now / BUCKET_MS);
 }
 
-function localKey(bucket: number, category: ErrorCategory, severity: ErrorSeverity) {
+function localKey(
+  bucket: number,
+  category: ErrorCategory,
+  severity: ErrorSeverity
+) {
   return `${bucket}:${category}:${severity}`;
 }
 
@@ -412,7 +440,10 @@ async function recordCount(event: TrackedErrorEvent): Promise<void> {
   const bucket = currentBucket();
   const field = `${bucket}:${event.category}:${event.severity}`;
 
-  localCounts.set(localKey(bucket, event.category, event.severity), 1 + (localCounts.get(localKey(bucket, event.category, event.severity)) ?? 0));
+  localCounts.set(
+    localKey(bucket, event.category, event.severity),
+    1 + (localCounts.get(localKey(bucket, event.category, event.severity)) ?? 0)
+  );
 
   const client = getSharedRedisClient();
   if (!client) return;
@@ -434,7 +465,9 @@ export interface ErrorCountStatus {
   bySeverity: Record<string, number>;
 }
 
-export async function readErrorCounts(now = Date.now()): Promise<ErrorCountStatus> {
+export async function readErrorCounts(
+  now = Date.now()
+): Promise<ErrorCountStatus> {
   const oldest = currentBucket(now) - (WINDOW_BUCKETS - 1);
   const byCategory: Record<string, number> = {};
   const bySeverity: Record<string, number> = {};
@@ -453,8 +486,10 @@ export async function readErrorCounts(now = Date.now()): Promise<ErrorCountStatu
   const client = getSharedRedisClient();
   if (client) {
     try {
-      const stored = await client.hgetall<Record<string, unknown>>(COUNTER_HASH);
-      for (const [field, raw] of Object.entries(stored ?? {})) tally(field, raw);
+      const stored =
+        await client.hgetall<Record<string, unknown>>(COUNTER_HASH);
+      for (const [field, raw] of Object.entries(stored ?? {}))
+        tally(field, raw);
       return { recent, byCategory, bySeverity };
     } catch (error) {
       logger.warn("Could not read error counts from the shared store", {
@@ -493,10 +528,14 @@ async function claimAlertSlot(fingerprint: string): Promise<boolean> {
   }
 
   try {
-    const result = await client.set(`shipin:errors:alerted:${fingerprint}`, "1", {
-      nx: true,
-      ex: ALERT_COOLDOWN_SECONDS,
-    });
+    const result = await client.set(
+      `shipin:errors:alerted:${fingerprint}`,
+      "1",
+      {
+        nx: true,
+        ex: ALERT_COOLDOWN_SECONDS,
+      }
+    );
     return result !== null && result !== undefined;
   } catch {
     // Without the store, an alert is better duplicated than dropped.
@@ -532,18 +571,23 @@ export async function captureServerError(
 
     if (!(await claimAlertSlot(event.fingerprint))) return;
 
-    void sendAlert(buildErrorAlertPayload(event), webhook)
-      .catch((sendError) => {
+    void sendAlert(buildErrorAlertPayload(event), webhook).catch(
+      (sendError) => {
         logger.warn("Could not deliver an error alert", {
-          error: sendError instanceof Error ? sendError.message : String(sendError),
+          error:
+            sendError instanceof Error ? sendError.message : String(sendError),
         });
         // Best effort: the counter itself must not throw out of this path.
         return recordAlertDeliveryFailure().catch(() => {});
-      });
+      }
+    );
   } catch (captureError) {
     // Reporting must never be the thing that breaks a request.
     logger.warn("Error tracking itself failed", {
-      error: captureError instanceof Error ? captureError.message : String(captureError),
+      error:
+        captureError instanceof Error
+          ? captureError.message
+          : String(captureError),
     });
   }
 }

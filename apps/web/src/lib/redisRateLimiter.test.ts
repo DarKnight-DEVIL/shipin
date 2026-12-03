@@ -457,12 +457,7 @@ describe("the E2E no-op switch", () => {
       reset: Date.now() + 60_000,
     });
     const fallback = makeFallback();
-    const limiter = createSharedRateLimiter(
-      "api-waiver",
-      30,
-      60_000,
-      fallback
-    );
+    const limiter = createSharedRateLimiter("api-waiver", 30, 60_000, fallback);
 
     await limiter.record(requestWith());
 

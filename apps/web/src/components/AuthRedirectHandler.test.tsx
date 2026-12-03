@@ -31,14 +31,12 @@ vi.unmock("@/components/AuthRedirectHandler");
 
 const h = vi.hoisted(() => ({
   getRedirectResult: vi.fn(),
-  currentUser: null as
-    | {
-        uid: string;
-        displayName: string | null;
-        email: string | null;
-        photoURL: string | null;
-      }
-    | null,
+  currentUser: null as {
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+    photoURL: string | null;
+  } | null,
   ensureUserProfile: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
@@ -50,9 +48,12 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/firebase", () => ({
-  auth: { name: "test-auth", get currentUser() {
-    return h.currentUser;
-  } },
+  auth: {
+    name: "test-auth",
+    get currentUser() {
+      return h.currentUser;
+    },
+  },
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -156,9 +157,11 @@ describe("AuthRedirectHandler", () => {
     // The popup was blocked, so the button marked the trip before leaving.
     sessionStorage.setItem("shipin:auth-redirect-pending", "1");
     let resolveResult: (value: unknown) => void = () => {};
-    h.getRedirectResult.mockReturnValue(new Promise((resolve) => {
-      resolveResult = resolve;
-    }));
+    h.getRedirectResult.mockReturnValue(
+      new Promise((resolve) => {
+        resolveResult = resolve;
+      })
+    );
 
     render(<AuthRedirectHandler />);
 
@@ -166,7 +169,9 @@ describe("AuthRedirectHandler", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/signing you in/i);
 
     resolveResult(seedUser());
-    await waitFor(() => expect(h.router.replace).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() =>
+      expect(h.router.replace).toHaveBeenCalledWith("/dashboard")
+    );
     // The flag is cleared once the result is in; the interstitial stays up
     // until the destination page replaces this one (pathname-driven).
     expect(sessionStorage.getItem("shipin:auth-redirect-pending")).toBeNull();
@@ -194,7 +199,9 @@ describe("AuthRedirectHandler", () => {
     h.ensureUserProfile.mockResolvedValue({ role: "customer" });
     const { rerender } = render(<AuthRedirectHandler />);
 
-    await waitFor(() => expect(h.router.replace).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() =>
+      expect(h.router.replace).toHaveBeenCalledWith("/dashboard")
+    );
 
     // The dashboard replaces the login route.
     h.pathname = "/dashboard";
@@ -332,7 +339,9 @@ describe("AuthRedirectHandler", () => {
 
     render(<AuthRedirectHandler />);
 
-    await waitFor(() => expect(h.router.replace).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() =>
+      expect(h.router.replace).toHaveBeenCalledWith("/dashboard")
+    );
     expect(h.success).toHaveBeenCalledWith("Welcome, Ada!");
     expect(h.ensureUserProfile).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "user-1" })

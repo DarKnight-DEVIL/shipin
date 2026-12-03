@@ -209,7 +209,8 @@ function windowStore(max: number, latencyMs = 0) {
   const seen = new Map<string, number>();
 
   state.limit.mockImplementation(async (key: string) => {
-    if (latencyMs) await new Promise((resolve) => setTimeout(resolve, latencyMs));
+    if (latencyMs)
+      await new Promise((resolve) => setTimeout(resolve, latencyMs));
     const used = (seen.get(key) ?? 0) + 1;
     seen.set(key, used);
     return {
@@ -229,7 +230,9 @@ describe("rate limiter under contention", () => {
     // Fifty callers in flight at once, one bucket: the store must admit exactly
     // ten. An off-by-one here is an attacker's free ten extra requests.
     const results = await Promise.all(
-      Array.from({ length: 50 }, () => limiter.record(requestFrom("198.51.100.7")))
+      Array.from({ length: 50 }, () =>
+        limiter.record(requestFrom("198.51.100.7"))
+      )
     );
 
     expect(results.filter((result) => result.ok)).toHaveLength(max);
@@ -256,7 +259,9 @@ describe("rate limiter under contention", () => {
     const limiter = createSharedRateLimiter("api", 10, 60_000, fallback());
 
     const results = await Promise.all(
-      Array.from({ length: 25 }, () => limiter.record(requestFrom("198.51.100.7")))
+      Array.from({ length: 25 }, () =>
+        limiter.record(requestFrom("198.51.100.7"))
+      )
     );
 
     // Every caller is served - fail open - and each one is flagged, not silently
@@ -278,7 +283,9 @@ describe("rate limiter under contention", () => {
     const limiter = createSharedRateLimiter("strict", 10, 60_000, memory);
 
     await Promise.all(
-      Array.from({ length: 5 }, () => limiter.record(requestFrom("198.51.100.7")))
+      Array.from({ length: 5 }, () =>
+        limiter.record(requestFrom("198.51.100.7"))
+      )
     );
 
     // The fallback is the per-instance bypass a distributed attacker wants; an

@@ -70,17 +70,35 @@ describe("verifyCronRequest", () => {
     // the current caller set. A signature captured for one path must never
     // authorise another, even inside the replay window.
     const timestamp = String(Date.now());
-    const signature = sign(timestamp, "", SECRET, "POST", "/api/admin/payments/reconcile");
+    const signature = sign(
+      timestamp,
+      "",
+      SECRET,
+      "POST",
+      "/api/admin/payments/reconcile"
+    );
 
     await expect(
       verifyCronRequest(
-        request(timestamp, signature, "", "POST", "/api/admin/wallet/invariants"),
+        request(
+          timestamp,
+          signature,
+          "",
+          "POST",
+          "/api/admin/wallet/invariants"
+        ),
         SECRET
       )
     ).resolves.toBe(false);
     await expect(
       verifyCronRequest(
-        request(timestamp, signature, "", "POST", "/api/admin/payments/reconcile"),
+        request(
+          timestamp,
+          signature,
+          "",
+          "POST",
+          "/api/admin/payments/reconcile"
+        ),
         SECRET
       )
     ).resolves.toBe(true);

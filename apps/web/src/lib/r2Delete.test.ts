@@ -27,7 +27,10 @@ beforeEach(() => {
 
 describe("deleteR2Objects", () => {
   it("does not call the API for an empty list", async () => {
-    await expect(deleteR2Objects([])).resolves.toEqual({ deleted: 0, failed: 0 });
+    await expect(deleteR2Objects([])).resolves.toEqual({
+      deleted: 0,
+      failed: 0,
+    });
     expect(mocks.send).not.toHaveBeenCalled();
   });
 

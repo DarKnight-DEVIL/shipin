@@ -28,7 +28,11 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
-const DEFAULT_ALLOWLIST = path.join(ROOT, "scripts", "orphan-modules-allowlist.json");
+const DEFAULT_ALLOWLIST = path.join(
+  ROOT,
+  "scripts",
+  "orphan-modules-allowlist.json"
+);
 
 const CANDIDATE_EXTENSIONS = new Set([".ts", ".tsx"]);
 const ENTRY_BASENAMES = new Set([
@@ -63,7 +67,8 @@ function isCandidate(file) {
   if (relative.startsWith("src/types/")) return false;
   if (/\.(test|spec)\.[jt]sx?$/.test(relative)) return false;
   if (/\.d\.ts$/.test(relative)) return false;
-  if (ENTRY_BASENAMES.has(path.basename(file, path.extname(file)))) return false;
+  if (ENTRY_BASENAMES.has(path.basename(file, path.extname(file))))
+    return false;
   return true;
 }
 
@@ -92,8 +97,12 @@ function importerPatterns(names) {
 function main() {
   const { allowlist: allowlistFile } = parseArgs(process.argv.slice(2));
 
-  const files = walk(SRC).filter((file) => CANDIDATE_EXTENSIONS.has(path.extname(file)));
-  const sources = new Map(files.map((file) => [file, readFileSync(file, "utf8")]));
+  const files = walk(SRC).filter((file) =>
+    CANDIDATE_EXTENSIONS.has(path.extname(file))
+  );
+  const sources = new Map(
+    files.map((file) => [file, readFileSync(file, "utf8")])
+  );
 
   const extraImporters = [path.join(ROOT, "instrumentation.ts")].filter(
     (file) => {

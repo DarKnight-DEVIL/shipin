@@ -99,7 +99,12 @@ function setStoreConfigured() {
 }
 
 beforeEach(() => {
-  for (const key of [...SERVER_ENV_KEYS, "PAYPAL_WEBHOOK_ID", OPT_OUT, ALERT_OPT_OUT])
+  for (const key of [
+    ...SERVER_ENV_KEYS,
+    "PAYPAL_WEBHOOK_ID",
+    OPT_OUT,
+    ALERT_OPT_OUT,
+  ])
     vi.stubEnv(key, "");
   // The store pair has to be cleared explicitly: a developer shell or CI job
   // that exports real Upstash credentials would otherwise make every

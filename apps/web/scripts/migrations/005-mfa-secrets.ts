@@ -169,7 +169,13 @@ export async function up(
       cursor = document.id;
 
       try {
-        await migrateDocument(db, document.id, document.data(), dryRun, counters);
+        await migrateDocument(
+          db,
+          document.id,
+          document.data(),
+          dryRun,
+          counters
+        );
       } catch (error) {
         counters.failed += 1;
         console.error(`[005] users/${document.id}: failed`, error);

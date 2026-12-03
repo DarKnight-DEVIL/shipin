@@ -82,8 +82,7 @@ export function isPermitted(expression, permitted = PERMITTED_LICENSES) {
 
   let index = 0;
 
-  const peekKeyword = (keyword) =>
-    tokens[index]?.toUpperCase() === keyword;
+  const peekKeyword = (keyword) => tokens[index]?.toUpperCase() === keyword;
 
   const parseOr = () => {
     let value = parseAnd();
@@ -198,9 +197,7 @@ export function checkLicenses(
 
   for (const pkg of packages) {
     const license = pkg.license || MISSING;
-    const satisfied = pkg.license
-      ? isPermitted(pkg.license, permitted)
-      : false;
+    const satisfied = pkg.license ? isPermitted(pkg.license, permitted) : false;
 
     if (satisfied) continue;
 
@@ -210,7 +207,9 @@ export function checkLicenses(
       (candidate) =>
         matchesPackage(pkg.name, candidate.package) &&
         (candidate.license === "*" ||
-          ids.some((id) => id.toLowerCase() === candidate.license.toLowerCase()) ||
+          ids.some(
+            (id) => id.toLowerCase() === candidate.license.toLowerCase()
+          ) ||
           (candidate.license === MISSING && !pkg.license))
     );
 

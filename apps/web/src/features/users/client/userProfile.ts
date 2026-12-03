@@ -18,15 +18,14 @@ export async function getUserProfile(): Promise<UserProfile | null> {
 }
 
 export async function createUserProfile(profile: {
-    displayName: string;
+  displayName: string;
 
-    email: string;
+  email: string;
 
-    phone?: string;
+  phone?: string;
 
-    photoURL?: string;
-  }
-) {
+  photoURL?: string;
+}) {
   try {
     await customerApi<{ success: boolean }>("/api/profile", {
       method: "POST",
@@ -133,17 +132,16 @@ async function loadOrRepairProfile(user: {
 }
 
 export async function updateUserProfile(updates: {
-    displayName?: string;
+  displayName?: string;
 
-    email?: string;
+  email?: string;
 
-    phone?: string;
+  phone?: string;
 
-    photoURL?: string;
+  photoURL?: string;
 
-    dateOfBirth?: string;
-  }
-) {
+  dateOfBirth?: string;
+}) {
   try {
     await customerApi<{ success: boolean }>("/api/profile", {
       method: "PATCH",

@@ -48,14 +48,25 @@ export function verifyBackupCode(code: string, hashedCodes: string[]): number {
   for (const [index, storedHash] of hashedCodes.entries()) {
     // A truncated or plaintext entry cannot be verified; skipping it keeps a
     // legacy document from throwing on every login attempt.
-    if (typeof storedHash !== "string" || storedHash.length !== STORED_HASH_LENGTH) {
+    if (
+      typeof storedHash !== "string" ||
+      storedHash.length !== STORED_HASH_LENGTH
+    ) {
       continue;
     }
 
     const storedSalt = Buffer.from(storedHash.slice(0, SALT_BYTES * 2), "hex");
-    const storedDerivedKey = Buffer.from(storedHash.slice(SALT_BYTES * 2), "hex");
+    const storedDerivedKey = Buffer.from(
+      storedHash.slice(SALT_BYTES * 2),
+      "hex"
+    );
 
-    const derivedKey = crypto.scryptSync(candidate, storedSalt, KEY_BYTES, SCRYPT);
+    const derivedKey = crypto.scryptSync(
+      candidate,
+      storedSalt,
+      KEY_BYTES,
+      SCRYPT
+    );
 
     if (
       derivedKey.length === storedDerivedKey.length &&

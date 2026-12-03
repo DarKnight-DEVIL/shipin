@@ -18,10 +18,7 @@ export const LOGIN_CAPTCHA_ACTION = "login_intent";
 interface EnterpriseGrecaptcha {
   enterprise: {
     ready: (cb: () => void) => void;
-    execute: (
-      siteKey: string,
-      options: { action: string }
-    ) => Promise<string>;
+    execute: (siteKey: string, options: { action: string }) => Promise<string>;
   };
 }
 
@@ -40,7 +37,8 @@ function siteKey(): string | null {
 
 /** Load the Enterprise script once; resolve whether it is ready to execute. */
 function loadEnterpriseScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  if (typeof window === "undefined")
+    return Promise.reject(new Error("no window"));
 
   if (window.grecaptcha?.enterprise) return Promise.resolve();
 

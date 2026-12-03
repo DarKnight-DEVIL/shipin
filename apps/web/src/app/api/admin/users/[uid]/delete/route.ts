@@ -42,7 +42,11 @@ const HISTORY_CHECKS = [
   {
     label: "wallet holds",
     query: async (uid: string) =>
-      adminDb.collection("walletHolds").where("userId", "==", uid).limit(1).get(),
+      adminDb
+        .collection("walletHolds")
+        .where("userId", "==", uid)
+        .limit(1)
+        .get(),
   },
 ] as const;
 
@@ -235,7 +239,10 @@ export const POST = withErrorHandler(
         {
           collection: "notifications",
           query: async (uid: string) =>
-            adminDb.collection("notifications").where("userId", "==", uid).get(),
+            adminDb
+              .collection("notifications")
+              .where("userId", "==", uid)
+              .get(),
         },
         {
           collection: "supportTickets",

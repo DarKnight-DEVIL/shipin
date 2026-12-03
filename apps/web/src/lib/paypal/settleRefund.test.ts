@@ -73,7 +73,8 @@ const writes = () => ({
     ([ref]) => (ref as { __kind?: string }).__kind === "walletTransactions"
   ),
   registry: mocks.txSet.mock.calls.find(
-    ([ref]) => (ref as { __kind?: string }).__kind === "paypalRefundTransactions"
+    ([ref]) =>
+      (ref as { __kind?: string }).__kind === "paypalRefundTransactions"
   ),
   request: mocks.txUpdate.mock.calls[0],
 });
@@ -115,7 +116,10 @@ describe("settleRefund", () => {
     });
 
     // Wallet credited, ledger written, PayPal registered — all in this commit.
-    expect(writes().wallet?.[1]).toMatchObject({ balance: 70, balanceMinor: 7000 });
+    expect(writes().wallet?.[1]).toMatchObject({
+      balance: 70,
+      balanceMinor: 7000,
+    });
     expect(writes().ledger?.[1]).toMatchObject({
       type: "refund",
       amount: 20,
@@ -191,7 +195,9 @@ describe("settleRefund", () => {
       data: () => requestDocument(),
     });
 
-    await expect(settleRefund(input({ paypal: undefined }))).resolves.toMatchObject({
+    await expect(
+      settleRefund(input({ paypal: undefined }))
+    ).resolves.toMatchObject({
       ok: false,
       status: 400,
       code: "PAYPAL_PORTION_OUTSTANDING",
@@ -287,7 +293,10 @@ describe("settleRefund", () => {
   });
 
   it("404s when the request is gone", async () => {
-    mocks.requestGet.mockResolvedValue({ exists: false, data: () => undefined });
+    mocks.requestGet.mockResolvedValue({
+      exists: false,
+      data: () => undefined,
+    });
 
     await expect(settleRefund(input())).resolves.toMatchObject({
       ok: false,

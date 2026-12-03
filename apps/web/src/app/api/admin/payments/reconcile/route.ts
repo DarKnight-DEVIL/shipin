@@ -39,7 +39,7 @@
  *     `PAYMENT.CAPTURE.REFUNDED` webhook is acknowledged and not processed), so
  *     the order still settles the request. Because of that, a refund made
  *     directly in the PayPal dashboard is invisible here: this job reports
-  * accepted charges that were never reflected, not refunds that were.
+ * accepted charges that were never reflected, not refunds that were.
  *
  * Wallet top-ups are a third path with the same failure shape: the capture
  * route writes `walletTopupOrders/{id}.capturePending` before calling PayPal,
@@ -352,12 +352,16 @@ async function inspectCompletedOrder(
       kind: "order_without_request",
       orderId,
       requestId: "",
-      detail: "completed PayPal order has no requestId, so nothing can be settled",
+      detail:
+        "completed PayPal order has no requestId, so nothing can be settled",
     });
     return;
   }
 
-  const requestSnapshot = await adminDb.collection("requests").doc(requestId).get();
+  const requestSnapshot = await adminDb
+    .collection("requests")
+    .doc(requestId)
+    .get();
 
   if (!requestSnapshot.exists) {
     drift.push({
@@ -373,9 +377,8 @@ async function inspectCompletedOrder(
   const captureId = (snapshot.get("captureId") as string | undefined) ?? "";
 
   if (paymentType === "additional_item") {
-    const additionalItemRequestId = snapshot.get(
-      "additionalItemRequestId"
-    ) as string | undefined;
+    const additionalItemRequestId = snapshot.get("additionalItemRequestId") as
+      string | undefined;
 
     const payments = requestSnapshot.get("additionalPayments");
     const settled =
@@ -461,7 +464,8 @@ async function inspectPaidRequest(
       kind: "request_paid_order_missing",
       orderId,
       requestId,
-      detail: "request records a PayPal payment for an order that was never stored",
+      detail:
+        "request records a PayPal payment for an order that was never stored",
     });
     return;
   }
@@ -561,7 +565,9 @@ function windowDays(url: URL): number {
 const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
-    console.error("[Cron] CRON_SECRET not configured; payment reconciliation refused.");
+    console.error(
+      "[Cron] CRON_SECRET not configured; payment reconciliation refused."
+    );
     return NextResponse.json(
       { success: false, error: "Cron not configured.", code: "CONFIG_ERROR" },
       { status: 500, headers: NO_STORE }
@@ -616,7 +622,8 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
     completedTopups.rows.length +
     pendingTopups.rows.length;
 
-  const statusRef = adminDb.collection("system").doc("paymentReconciliation");  const previousRun = await statusRef.get();
+  const statusRef = adminDb.collection("system").doc("paymentReconciliation");
+  const previousRun = await statusRef.get();
   // Validate before touching any field: a malformed entry used to be spread
   // and read first, so one null in the stored array made every run answer 500.
   const openCases = carriedDrift(

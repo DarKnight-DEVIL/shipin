@@ -9,7 +9,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("firebase-admin/firestore", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("firebase-admin/firestore")>();
+  const actual =
+    await importOriginal<typeof import("firebase-admin/firestore")>();
   return {
     ...actual,
     FieldValue: { ...actual.FieldValue, delete: () => "__DELETE__" },
@@ -25,7 +26,12 @@ describe("planDocument — wallets", () => {
   it("removes both decimals when the integers agree", () => {
     expect(
       planDocument(
-        { balance: 84.7, balanceMinor: 8470, reserved: 20, reservedMinor: 2000 },
+        {
+          balance: 84.7,
+          balanceMinor: 8470,
+          reserved: 20,
+          reservedMinor: 2000,
+        },
         WALLET
       )
     ).toEqual({
@@ -37,7 +43,10 @@ describe("planDocument — wallets", () => {
 
   it("removes only the field that is still decimal", () => {
     expect(
-      planDocument({ balance: 10, balanceMinor: 1000, reservedMinor: 0 }, WALLET)
+      planDocument(
+        { balance: 10, balanceMinor: 1000, reservedMinor: 0 },
+        WALLET
+      )
     ).toEqual({
       remove: { balance: "__DELETE__" },
       incompleteFields: [],
@@ -58,7 +67,8 @@ describe("planDocument — wallets", () => {
   it("refuses to delete a decimal whose integer is not an integer", () => {
     for (const bad of [84.7, "8470", Number.NaN, null]) {
       expect(
-        planDocument({ balance: 84.7, balanceMinor: bad }, WALLET).incompleteFields
+        planDocument({ balance: 84.7, balanceMinor: bad }, WALLET)
+          .incompleteFields
       ).toEqual(["balance"]);
     }
   });
@@ -75,12 +85,15 @@ describe("planDocument — wallets", () => {
 
   it("tolerates the float tail the earlier backfill tolerated", () => {
     expect(
-      planDocument({ balance: 84.69999999999999, balanceMinor: 8470 }, WALLET).remove
+      planDocument({ balance: 84.69999999999999, balanceMinor: 8470 }, WALLET)
+        .remove
     ).toEqual({ balance: "__DELETE__" });
   });
 
   it("is idempotent: a stripped document needs nothing", () => {
-    expect(planDocument({ balanceMinor: 8470, reservedMinor: 0 }, WALLET)).toEqual({
+    expect(
+      planDocument({ balanceMinor: 8470, reservedMinor: 0 }, WALLET)
+    ).toEqual({
       remove: {},
       incompleteFields: [],
       mismatches: [],
@@ -115,7 +128,10 @@ describe("planDocument — ledger rows", () => {
     // One field of a row can be migrated while the other is not; each is
     // independent money, so progress is safe and the leftover is reported.
     expect(
-      planDocument({ amount: 19.99, amountMinor: 1999, balanceAfter: 5 }, LEDGER)
+      planDocument(
+        { amount: 19.99, amountMinor: 1999, balanceAfter: 5 },
+        LEDGER
+      )
     ).toEqual({
       remove: { amount: "__DELETE__" },
       incompleteFields: ["balanceAfter"],

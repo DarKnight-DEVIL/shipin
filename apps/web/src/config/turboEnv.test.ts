@@ -69,10 +69,14 @@ function envNamesRead(): Set<string> {
   for (const file of sourceFiles(sourceRoot)) {
     const text = readFileSync(file, "utf8");
 
-    for (const match of text.matchAll(/\b(?:process\.env|serverEnv)\.([A-Z][A-Z0-9_]*)/g)) {
+    for (const match of text.matchAll(
+      /\b(?:process\.env|serverEnv)\.([A-Z][A-Z0-9_]*)/g
+    )) {
       names.add(match[1]);
     }
-    for (const match of text.matchAll(/\b(?:process\.env|serverEnv)\["([A-Z][A-Z0-9_]*)"\]/g)) {
+    for (const match of text.matchAll(
+      /\b(?:process\.env|serverEnv)\["([A-Z][A-Z0-9_]*)"\]/g
+    )) {
       names.add(match[1]);
     }
   }

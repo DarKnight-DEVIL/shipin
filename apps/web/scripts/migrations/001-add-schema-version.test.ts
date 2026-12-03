@@ -41,7 +41,9 @@ function fakeFirestore(store: Record<string, FakeDoc[]>) {
           _startAfter?: string;
         };
         if (meta._where) {
-          rows = rows.filter((d) => d.data[meta._where!.field] === meta._where!.value);
+          rows = rows.filter(
+            (d) => d.data[meta._where!.field] === meta._where!.value
+          );
         }
         if (meta._startAfter) {
           const idx = rows.findIndex((d) => d.id === meta._startAfter);
@@ -78,7 +80,11 @@ function fakeFirestore(store: Record<string, FakeDoc[]>) {
     batch() {
       const ops: Array<() => void> = [];
       return {
-        set(ref: { id: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) {
+        set(
+          ref: { id: string },
+          data: Record<string, unknown>,
+          opts?: { merge?: boolean }
+        ) {
           ops.push(() => {
             const all = Object.values(store).flat();
             const d = all.find((x) => x.id === ref.id);

@@ -74,9 +74,7 @@ function badRequest(message: string) {
 /** Firestore's ALREADY_EXISTS, as a numeric code or a string. */
 function isAlreadyExists(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  return (
-    code === 6 || code === "already-exists" || code === "ALREADY_EXISTS"
-  );
+  return code === 6 || code === "already-exists" || code === "ALREADY_EXISTS";
 }
 
 /**
@@ -153,14 +151,17 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const data = parseJsonBody(body, createProfileSchema);
 
   try {
-    await adminDb.collection("users").doc(decoded.uid).create({
-      displayName: data.displayName,
-      email: decoded.email ?? "",
-      phone: data.phone,
-      photoURL: data.photoURL,
-      updatedAt: FieldValue.serverTimestamp(),
-      createdAt: FieldValue.serverTimestamp(),
-    });
+    await adminDb
+      .collection("users")
+      .doc(decoded.uid)
+      .create({
+        displayName: data.displayName,
+        email: decoded.email ?? "",
+        phone: data.phone,
+        photoURL: data.photoURL,
+        updatedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+      });
   } catch (error) {
     if (isAlreadyExists(error)) {
       return NextResponse.json(

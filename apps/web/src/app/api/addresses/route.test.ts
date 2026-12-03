@@ -167,7 +167,9 @@ describe("idempotency on POST /api/addresses", () => {
       },
     });
 
-    const response = await POST(request(valid, { "idempotency-key": "addr-key-1" }));
+    const response = await POST(
+      request(valid, { "idempotency-key": "addr-key-1" })
+    );
 
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({
@@ -237,7 +239,10 @@ describe("idempotency on POST /api/addresses", () => {
     mocks.batchCommit.mockRejectedValue(new Error("batch failed"));
 
     const response = await POST(
-      request({ ...valid, isDefault: true }, { "idempotency-key": "addr-key-partial" })
+      request(
+        { ...valid, isDefault: true },
+        { "idempotency-key": "addr-key-partial" }
+      )
     );
 
     expect(response.status).toBe(500);
@@ -247,7 +252,9 @@ describe("idempotency on POST /api/addresses", () => {
   });
 
   it("remembers the created address under the caller's key", async () => {
-    const response = await POST(request(valid, { "idempotency-key": "addr-key-2" }));
+    const response = await POST(
+      request(valid, { "idempotency-key": "addr-key-2" })
+    );
 
     expect(response.status).toBe(201);
     expect(mocks.rememberIdempotentResponse).toHaveBeenCalledWith(

@@ -49,7 +49,6 @@ describe("getMfaConfigStatus", () => {
       backupCodes: 0,
     });
   });
-
 });
 
 describe("beginTotpEnrollment", () => {

@@ -114,9 +114,9 @@ describe("BreachRegister", () => {
       })
     );
     expect(mocks.toast.success).toHaveBeenCalledWith("Filing recorded.");
-    expect(
-      await screen.findByRole("status")
-    ).toHaveTextContent(/Filing recorded for/);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /Filing recorded for/
+    );
   });
 
   it("disables the CERT-In field when the breach is not a cyber incident", async () => {
@@ -195,7 +195,9 @@ describe("BreachRegister", () => {
       /Enter at least one filing time or a note/
     );
     expect(
-      mocks.adminApi.mock.calls.some(([, options]) => options?.method === "PATCH")
+      mocks.adminApi.mock.calls.some(
+        ([, options]) => options?.method === "PATCH"
+      )
     ).toBe(false);
   });
 
@@ -224,7 +226,9 @@ describe("BreachRegister", () => {
       "Fix the highlighted time before saving."
     );
     expect(
-      mocks.adminApi.mock.calls.some(([, options]) => options?.method === "PATCH")
+      mocks.adminApi.mock.calls.some(
+        ([, options]) => options?.method === "PATCH"
+      )
     ).toBe(false);
   });
 
@@ -264,9 +268,7 @@ describe("BreachRegister", () => {
     expect(
       screen.getByText(/Anything typed into an open filing form is kept/)
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Sign in again" })
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
       "href",
       "/login?next=%2Fadmin%2Fcompliance%2Fbreaches"
     );
@@ -285,6 +287,8 @@ describe("BreachRegister", () => {
     render(<BreachRegister />);
 
     expect(await screen.findByText("You are offline.")).toBeInTheDocument();
-    expect(screen.getByText(/cannot be read without a connection/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/cannot be read without a connection/)
+    ).toBeInTheDocument();
   });
 });

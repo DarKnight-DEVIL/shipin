@@ -1185,9 +1185,7 @@ describe("support", () => {
       createdAt: 1,
     });
 
-    await expectAllowed(
-      read(customer(), "supportMessages/message-backfilled")
-    );
+    await expectAllowed(read(customer(), "supportMessages/message-backfilled"));
     await expectDenied(
       read({ uid: OTHER_CUSTOMER }, "supportMessages/message-backfilled")
     );

@@ -105,7 +105,10 @@ describe("POST /api/admin/users/[uid]/verify-email", () => {
 
   it("refuses a non-admin before doing anything", async () => {
     mocks.requireAdmin.mockRejectedValue(new Error("NOT_AN_ADMIN"));
-    mocks.getAdminAuthError.mockReturnValue({ status: 403, error: "Forbidden." });
+    mocks.getAdminAuthError.mockReturnValue({
+      status: 403,
+      error: "Forbidden.",
+    });
 
     const response = await POST(request(), context());
 

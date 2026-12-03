@@ -26,9 +26,7 @@ export interface UserProfile {
   schemaVersion?: number;
 }
 
-export function projectUserProfile(
-  data: Record<string, unknown>
-): UserProfile {
+export function projectUserProfile(data: Record<string, unknown>): UserProfile {
   const mfa =
     data.mfa && typeof data.mfa === "object"
       ? (data.mfa as Record<string, unknown>)

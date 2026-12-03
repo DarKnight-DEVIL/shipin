@@ -140,7 +140,8 @@ export async function readCronFreshness(
     const lastSuccessAt =
       typeof value === "number" && Number.isFinite(value) ? value : null;
     const neverRun = lastSuccessAt === null;
-    const ageMs = lastSuccessAt === null ? null : Math.max(0, now - lastSuccessAt);
+    const ageMs =
+      lastSuccessAt === null ? null : Math.max(0, now - lastSuccessAt);
     const stale =
       lastSuccessAt === null ? live : (ageMs as number) > staleAfterMs;
 
@@ -149,8 +150,7 @@ export async function readCronFreshness(
       everyMinutes: everyMs / MINUTE,
       lastSuccessAt:
         lastSuccessAt === null ? null : new Date(lastSuccessAt).toISOString(),
-      ageMinutes:
-        ageMs === null ? null : Math.floor(ageMs / MINUTE),
+      ageMinutes: ageMs === null ? null : Math.floor(ageMs / MINUTE),
       stale,
       neverRun,
     };

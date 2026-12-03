@@ -367,7 +367,10 @@ describe("single-field queries", () => {
 });
 
 describe("singleFieldIndexEntries", () => {
-  const entry = (collectionGroup: string, fields: Array<[string, string?]>) => ({
+  const entry = (
+    collectionGroup: string,
+    fields: Array<[string, string?]>
+  ) => ({
     collectionGroup,
     queryScope: "COLLECTION",
     fields: fields.map(([fieldPath, order]) => ({
@@ -388,7 +391,10 @@ describe("singleFieldIndexEntries", () => {
     // __name__ is the key every composite index carries; it is not a second
     // field, so this is still a single-field index.
     const offenders = singleFieldIndexEntries([
-      entry("requests", [["deliveredAt", "ASCENDING"], ["__name__", "ASCENDING"]]),
+      entry("requests", [
+        ["deliveredAt", "ASCENDING"],
+        ["__name__", "ASCENDING"],
+      ]),
     ]);
 
     expect(offenders).toHaveLength(1);
@@ -396,7 +402,10 @@ describe("singleFieldIndexEntries", () => {
 
   it("accepts two-field and three-field entries", () => {
     const offenders = singleFieldIndexEntries([
-      entry("paypalPaymentOrders", [["status", "ASCENDING"], ["createdAt", "ASCENDING"]]),
+      entry("paypalPaymentOrders", [
+        ["status", "ASCENDING"],
+        ["createdAt", "ASCENDING"],
+      ]),
       entry("requests", [
         ["userId", "ASCENDING"],
         ["createdAt", "DESCENDING"],

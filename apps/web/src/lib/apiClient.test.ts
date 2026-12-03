@@ -676,7 +676,11 @@ describe("revoked-session recovery", () => {
   // every request and never recovers.
   const invalidAuth = () =>
     jsonResponse(
-      { success: false, error: "Invalid authentication.", code: "INVALID_AUTHENTICATION" },
+      {
+        success: false,
+        error: "Invalid authentication.",
+        code: "INVALID_AUTHENTICATION",
+      },
       401
     );
 

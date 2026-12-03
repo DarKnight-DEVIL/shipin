@@ -51,7 +51,7 @@ describe("POST /api/csp-report", () => {
       expect.stringContaining("CSP violation reported")
     );
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining("\"violatedDirective\":\"script-src-elem\"")
+      expect.stringContaining('"violatedDirective":"script-src-elem"')
     );
     await expect(response.json()).resolves.toEqual({ received: true });
   });
@@ -61,7 +61,7 @@ describe("POST /api/csp-report", () => {
       reportRequest({
         "csp-report": {
           "violated-directive": "script-src-elem",
-          "blocked-uri": "https://evil.example/x.js\n{\"level\":\"info\"}",
+          "blocked-uri": 'https://evil.example/x.js\n{"level":"info"}',
         },
       })
     );
@@ -71,7 +71,7 @@ describe("POST /api/csp-report", () => {
       .mock.calls[0][0] as string;
 
     expect(logged).toContain(
-      "https://evil.example/x.js {\\\"level\\\":\\\"info\\\"}"
+      'https://evil.example/x.js {\\"level\\":\\"info\\"}'
     );
     expect(logged).not.toContain("x.js\\n");
   });

@@ -113,9 +113,7 @@ describe("007-backfill-support-message-customer-id", () => {
   });
 
   it("writes nothing in a dry run", async () => {
-    const messages: FakeDoc[] = [
-      { id: "m-1", data: { ticketId: "t-1" } },
-    ];
+    const messages: FakeDoc[] = [{ id: "m-1", data: { ticketId: "t-1" } }];
     const db = fakeFirestore(messages, { "t-1": { customerId: "c-1" } });
 
     const result = await up(db as never, 100, true);

@@ -18,10 +18,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RUNNER = path.resolve(
-  import.meta.dirname,
-  "migration-runner.ts"
-);
+const RUNNER = path.resolve(import.meta.dirname, "migration-runner.ts");
 
 const source = readFileSync(RUNNER, "utf8");
 

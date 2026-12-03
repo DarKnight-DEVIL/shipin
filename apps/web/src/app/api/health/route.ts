@@ -343,9 +343,11 @@ export async function GET() {
           (globalThis as { __SHIPIN_SENTRY_BOOT__?: { initialized: boolean } })
             .__SHIPIN_SENTRY_BOOT__?.initialized ?? false,
         dsnFingerprint:
-          (globalThis as {
-            __SHIPIN_SENTRY_BOOT__?: { dsnFingerprint: string };
-          }).__SHIPIN_SENTRY_BOOT__?.dsnFingerprint ?? "",
+          (
+            globalThis as {
+              __SHIPIN_SENTRY_BOOT__?: { dsnFingerprint: string };
+            }
+          ).__SHIPIN_SENTRY_BOOT__?.dsnFingerprint ?? "",
       },
       ...(missingSharedStore
         ? {

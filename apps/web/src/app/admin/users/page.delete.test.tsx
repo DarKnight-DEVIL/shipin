@@ -83,12 +83,14 @@ beforeEach(() => {
   });
 
   // Mirrors Firebase: the listener fires immediately with the signed-in account.
-  h.onAuthStateChanged.mockReset().mockImplementation(
-    (_auth: unknown, callback: (user: { uid: string }) => void) => {
-      void callback({ uid: "u-self" });
-      return () => {};
-    }
-  );
+  h.onAuthStateChanged
+    .mockReset()
+    .mockImplementation(
+      (_auth: unknown, callback: (user: { uid: string }) => void) => {
+        void callback({ uid: "u-self" });
+        return () => {};
+      }
+    );
 });
 
 /** The POST body the page sent for the delete call, if any. */
@@ -158,7 +160,9 @@ describe("AdminUsersPage: delete account", () => {
     });
 
     expect(screen.getByText(/not the address on this account/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /delete account/i })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /delete account/i })
+    ).toBeDisabled();
   });
 
   it("sends the reason and the address, then drops the row", async () => {
@@ -177,15 +181,16 @@ describe("AdminUsersPage: delete account", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    const [, init] = deleteCall() as [string, { body: Record<string, unknown> }];
+    const [, init] = deleteCall() as [
+      string,
+      { body: Record<string, unknown> },
+    ];
     expect(init.body).toEqual({
       reason: "throwaway checkout test",
       confirmEmail: "test-buyer@example.com",
     });
     expect(screen.queryByText("test-buyer@example.com")).toBeNull();
-    expect(
-      await screen.findByText(/was deleted/i)
-    ).toBeTruthy();
+    expect(await screen.findByText(/was deleted/i)).toBeTruthy();
   });
 
   it("keeps the row and shows the refusal when the server says the account has history", async () => {
@@ -193,7 +198,11 @@ describe("AdminUsersPage: delete account", () => {
       const method = (init as { method?: string } | undefined)?.method;
 
       if (method === "GET" || method === undefined) {
-        return Promise.resolve({ users: list, nextCursor: null, hasMore: false });
+        return Promise.resolve({
+          users: list,
+          nextCursor: null,
+          hasMore: false,
+        });
       }
 
       return Promise.reject(

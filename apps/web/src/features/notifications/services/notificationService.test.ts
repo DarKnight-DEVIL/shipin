@@ -55,7 +55,9 @@ beforeEach(() => {
   mocks.getUser.mockReset().mockResolvedValue(user());
   mocks.addNotification.mockReset().mockResolvedValue({ id: "n-1" });
   mocks.sendWhatsAppTemplate.mockReset().mockResolvedValue(undefined);
-  mocks.getWhatsAppStatus.mockReset().mockReturnValue({ configured: true, missing: [] });
+  mocks.getWhatsAppStatus
+    .mockReset()
+    .mockReturnValue({ configured: true, missing: [] });
   mocks.sendMail.mockReset().mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -186,10 +188,14 @@ describe("sendNotification — email", () => {
     const mail = mocks.sendMail.mock.calls[0][0];
     expect(mail.html).not.toContain("<img");
     expect(mail.html).not.toContain("<b>Fast</b>");
-    expect(mail.html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(mail.html).toContain(
+      "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"
+    );
     expect(mail.html).toContain("&amp; Co");
     // The subject is a header, not HTML: it must stay readable.
-    expect(mail.subject).toBe('Delivery <img src=x onerror="alert(1)"> - ShipIN');
+    expect(mail.subject).toBe(
+      'Delivery <img src=x onerror="alert(1)"> - ShipIN'
+    );
   });
 
   it("skips email for an event that does not support it", async () => {
@@ -275,7 +281,9 @@ describe("sendNotification — WhatsApp", () => {
     const logged = (console.error as ReturnType<typeof vi.fn>).mock.calls
       .map((c) => String(c[0]))
       .join("\n");
-    expect(logged).toContain("WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID not configured");
+    expect(logged).toContain(
+      "WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID not configured"
+    );
     expect(logged).not.toContain("Meta approval");
   });
 

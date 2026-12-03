@@ -25,12 +25,10 @@ const request = (body: unknown = { phone: "919876543210" }) =>
 
 beforeEach(() => {
   mocks.requireAdmin.mockReset().mockResolvedValue({ uid: "admin-1" });
-  mocks.getAdminAuthError
-    .mockReset()
-    .mockReturnValue({
-      status: 500,
-      error: "Unable to verify administrator access.",
-    });
+  mocks.getAdminAuthError.mockReset().mockReturnValue({
+    status: 500,
+    error: "Unable to verify administrator access.",
+  });
   mocks.sendWhatsAppTemplate.mockReset().mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

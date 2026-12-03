@@ -68,26 +68,31 @@ beforeEach(() => {
   mocks.minorOnly = true;
   mocks.update.mockReset();
   mocks.set.mockReset();
-  mocks.walletGet.mockReset().mockResolvedValue(
-    snapshot({ balance: 10, balanceMinor: 1000 })
-  );
+  mocks.walletGet
+    .mockReset()
+    .mockResolvedValue(snapshot({ balance: 10, balanceMinor: 1000 }));
   mocks.ledgerGet.mockReset().mockResolvedValue(snapshot(undefined));
 
   // A transaction that answers the two reads by collection and records every write.
-  mocks.runTransaction.mockReset().mockImplementation(
-    async (handler: (tx: unknown) => Promise<unknown>) =>
+  mocks.runTransaction
+    .mockReset()
+    .mockImplementation(async (handler: (tx: unknown) => Promise<unknown>) =>
       handler({
         get: async (ref: { __collection?: string }) =>
-          ref.__collection === "wallets" ? mocks.walletGet() : mocks.ledgerGet(),
+          ref.__collection === "wallets"
+            ? mocks.walletGet()
+            : mocks.ledgerGet(),
         update: mocks.update,
         set: mocks.set,
       })
-  );
+    );
 });
 
 /** No existing ledger entry: the credit has not been written yet. */
 function newCredit() {
-  mocks.walletGet.mockResolvedValue(snapshot({ balance: 10, balanceMinor: 1000 }));
+  mocks.walletGet.mockResolvedValue(
+    snapshot({ balance: 10, balanceMinor: 1000 })
+  );
   mocks.ledgerGet.mockResolvedValue(snapshot(undefined));
 }
 
@@ -162,7 +167,11 @@ describe("settleWalletTopup", () => {
       capture: capture() as never,
     });
 
-    expect(result).toMatchObject({ ok: true, alreadyProcessed: false, balance: 60 });
+    expect(result).toMatchObject({
+      ok: true,
+      alreadyProcessed: false,
+      balance: 60,
+    });
     // The ledger document is keyed on the capture id, which is what makes a retry safe.
     expect(mocks.set).toHaveBeenCalledTimes(1);
     expect(mocks.update).toHaveBeenCalledWith(
@@ -237,7 +246,11 @@ describe("settleWalletTopup", () => {
       capture: capture() as never,
     });
 
-    expect(result).toMatchObject({ ok: true, alreadyProcessed: true, balance: 60 });
+    expect(result).toMatchObject({
+      ok: true,
+      alreadyProcessed: true,
+      balance: 60,
+    });
     expect(mocks.set).not.toHaveBeenCalled();
   });
 });

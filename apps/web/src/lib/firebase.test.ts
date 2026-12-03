@@ -67,9 +67,7 @@ describe("firebase auth handle", () => {
   it("forwards _delegate to the same instance getFirebaseAuth returns", async () => {
     const mod = await import("./firebase");
 
-    const delegate = (
-      mod.auth as unknown as { _delegate: unknown }
-    )._delegate;
+    const delegate = (mod.auth as unknown as { _delegate: unknown })._delegate;
 
     expect(delegate).toBe(mod.getFirebaseAuth());
   });

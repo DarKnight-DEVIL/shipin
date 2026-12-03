@@ -81,7 +81,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   // exists but is not yours" turns the endpoint into an id oracle.
   if (decisions.includes(null)) {
     return NextResponse.json(
-      { success: false, error: "Request not found.", code: "REQUEST_NOT_FOUND" },
+      {
+        success: false,
+        error: "Request not found.",
+        code: "REQUEST_NOT_FOUND",
+      },
       { status: 404, headers: NO_STORE }
     );
   }

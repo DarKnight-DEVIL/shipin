@@ -10,7 +10,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestVerificationResend, verifyEmailLink } from "./emailVerification";
+import {
+  requestVerificationResend,
+  verifyEmailLink,
+} from "./emailVerification";
 
 const fetchMock = vi.fn();
 

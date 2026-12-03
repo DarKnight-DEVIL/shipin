@@ -155,10 +155,7 @@ function RefundActionCard({ request }: Props) {
     walletRefund = refundAmount;
   }
 
-  if (
-    preference === "original_payment" ||
-    preference === "original_sources"
-  ) {
+  if (preference === "original_payment" || preference === "original_sources") {
     /*
      * Customer wants the refund sent back
      * to where the money came from.

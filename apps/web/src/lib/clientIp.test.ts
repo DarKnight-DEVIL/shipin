@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  getClientIp,
-  getClientIpTrust,
-  reportClientIpTrust,
-} from "./clientIp";
+import { getClientIp, getClientIpTrust, reportClientIpTrust } from "./clientIp";
 
 function requestWith(headers: Record<string, string>): Request {
   return new Request("http://localhost:3000/api/test", { headers });
@@ -114,9 +110,9 @@ describe("getClientIp", () => {
   it("trims whitespace around the address", () => {
     vi.stubEnv("VERCEL", "1");
 
-    expect(getClientIp(requestWith({ "x-vercel-forwarded-for": " 203.0.113.7 " }))).toBe(
-      "203.0.113.7"
-    );
+    expect(
+      getClientIp(requestWith({ "x-vercel-forwarded-for": " 203.0.113.7 " }))
+    ).toBe("203.0.113.7");
   });
 
   it("returns null when no address header is present", () => {

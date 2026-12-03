@@ -183,7 +183,6 @@ const REQUIRED_SERVER_ENV: ReadonlySet<string> = new Set([
  */
 /** Exported for the turbo.json gate: Turbo strips anything it does not know. */
 
-
 /*
  * The rate-limit store credentials live in `./production.ts`
  * (`RATE_LIMIT_STORE_SERVER_ENV`) and are required in production: without them
@@ -225,7 +224,6 @@ const DEFAULT_SERVER_ENV: Record<string, string> = {
 
 /** Server-only vars that are optional (no default, no throw). */
 /** Exported for the turbo.json gate (see turboEnv.test.ts). */
-
 
 // NOTE: the rate-limit store assertion lives in @/lib/redisRateLimiter so
 // that the startup check and the runtime check share one implementation

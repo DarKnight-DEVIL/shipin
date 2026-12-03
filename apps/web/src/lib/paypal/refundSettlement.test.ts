@@ -98,10 +98,12 @@ describe("splitRefundSources", () => {
 
 describe("appendPartialRefund", () => {
   it("appends the record and accumulates the rounded total", () => {
-    expect(appendPartialRefund([{ amount: 10 }], { amount: 5.55 }, 10)).toEqual({
-      partialRefunds: [{ amount: 10 }, { amount: 5.55 }],
-      totalRefundedAmount: 15.55,
-    });
+    expect(appendPartialRefund([{ amount: 10 }], { amount: 5.55 }, 10)).toEqual(
+      {
+        partialRefunds: [{ amount: 10 }, { amount: 5.55 }],
+        totalRefundedAmount: 15.55,
+      }
+    );
   });
 
   it("starts from an empty list when the field is missing", () => {
@@ -138,14 +140,18 @@ describe("refundPortions", () => {
 
   it("needs nothing for a portion of zero", () => {
     expect(
-      refundPortions({ walletAmount: 0, paypalAmount: 80, paypalRefundStatus: "completed" })
+      refundPortions({
+        walletAmount: 0,
+        paypalAmount: 80,
+        paypalRefundStatus: "completed",
+      })
     ).toMatchObject({ settled: true });
   });
 
   it("is not done when neither portion is recorded", () => {
-    expect(refundPortions({ walletAmount: 20, paypalAmount: 80 })).toMatchObject(
-      { settled: false }
-    );
+    expect(
+      refundPortions({ walletAmount: 20, paypalAmount: 80 })
+    ).toMatchObject({ settled: false });
   });
 
   it("treats a missing record as nothing returned", () => {

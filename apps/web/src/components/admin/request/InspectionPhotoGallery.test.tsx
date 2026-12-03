@@ -27,9 +27,7 @@ const fetchMock = vi.fn();
 let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  consoleError = vi
-    .spyOn(console, "error")
-    .mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({

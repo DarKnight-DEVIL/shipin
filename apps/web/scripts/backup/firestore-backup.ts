@@ -66,7 +66,10 @@ export function serializeBackupValue(value: unknown): unknown {
   }
 
   // DocumentReference: the path is the value.
-  if (typeof candidate.path === "string" && typeof candidate.firestore === "object") {
+  if (
+    typeof candidate.path === "string" &&
+    typeof candidate.firestore === "object"
+  ) {
     return { __type: "reference", path: candidate.path };
   }
 
@@ -99,16 +102,18 @@ export function serializeBackupValue(value: unknown): unknown {
 
 /** `backups/2026-11-28T14-05-00Z.json.gz` — sortable, so retention is a string compare. */
 export function backupObjectKey(stamp: Date, prefix = BACKUP_PREFIX): string {
-  const iso = stamp.toISOString().replace(/\.\d{3}Z$/, "Z").replace(/:/g, "-");
+  const iso = stamp
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z")
+    .replace(/:/g, "-");
 
   return `${prefix}/${iso}.json.gz`;
 }
 
 /** The stamp inside a backup key, or null when the key is not one of ours. */
 export function stampFromKey(key: string): string | null {
-  const match = /(?:^|\/)(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.json\.gz$/.exec(
-    key
-  );
+  const match =
+    /(?:^|\/)(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.json\.gz$/.exec(key);
 
   return match ? match[1] : null;
 }
@@ -214,8 +219,12 @@ async function main(): Promise<void> {
 
   const { initializeApp, cert } = await import("firebase-admin/app");
   const { getFirestore } = await import("firebase-admin/firestore");
-  const { S3Client, PutObjectCommand, ListObjectsV2Command, DeleteObjectCommand } =
-    await import("@aws-sdk/client-s3");
+  const {
+    S3Client,
+    PutObjectCommand,
+    ListObjectsV2Command,
+    DeleteObjectCommand,
+  } = await import("@aws-sdk/client-s3");
 
   const projectId = requiredEnv("FIREBASE_ADMIN_PROJECT_ID");
   const bucket = requiredEnv("R2_BUCKET_NAME");
@@ -227,7 +236,10 @@ async function main(): Promise<void> {
     credential: cert({
       projectId,
       clientEmail: requiredEnv("FIREBASE_ADMIN_CLIENT_EMAIL"),
-      privateKey: requiredEnv("FIREBASE_ADMIN_PRIVATE_KEY").replace(/\\n/g, "\n"),
+      privateKey: requiredEnv("FIREBASE_ADMIN_PRIVATE_KEY").replace(
+        /\\n/g,
+        "\n"
+      ),
     }),
   });
 

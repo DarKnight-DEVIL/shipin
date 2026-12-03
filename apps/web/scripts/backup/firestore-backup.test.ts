@@ -133,7 +133,9 @@ describe("backupsToPrune", () => {
   });
 
   it("never prunes something it cannot date", () => {
-    expect(backupsToPrune(["backups/manual-copy.json.gz"], now, 30)).toEqual([]);
+    expect(backupsToPrune(["backups/manual-copy.json.gz"], now, 30)).toEqual(
+      []
+    );
   });
 });
 

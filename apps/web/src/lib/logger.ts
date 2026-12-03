@@ -79,7 +79,11 @@ function scrubText(value: string): string {
   return value.replace(EMAIL_PATTERN, "[email]");
 }
 
-function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unknown {
+function redactValue(
+  value: unknown,
+  depth: number,
+  seen: WeakSet<object>
+): unknown {
   if (typeof value === "string") return scrubText(value);
 
   // Booleans and numbers cannot be PII, and redacting them would turn
@@ -114,7 +118,12 @@ function serialize(entry: LogEntry): string {
     ...entry,
     message: scrubText(entry.message),
     ...(entry.context
-      ? { context: redactValue(entry.context, 0, new WeakSet()) as Record<string, unknown> }
+      ? {
+          context: redactValue(entry.context, 0, new WeakSet()) as Record<
+            string,
+            unknown
+          >,
+        }
       : {}),
   };
 

@@ -123,7 +123,10 @@ async function run(label, durationMs) {
   let totalErrors = 0;
 
   for (const path of ENDPOINTS) {
-    const values = samples.get(path).slice().sort((a, b) => a - b);
+    const values = samples
+      .get(path)
+      .slice()
+      .sort((a, b) => a - b);
     const count = values.length;
     const failed = errors.get(path);
     totalRequests += count;
@@ -152,12 +155,16 @@ async function run(label, durationMs) {
   );
 }
 
-const target = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(5000) })
+const target = await fetch(`${BASE}/api/health`, {
+  signal: AbortSignal.timeout(5000),
+})
   .then((response) => `${BASE} reachable (health ${response.status})`)
   .catch(() => null);
 
 if (!target) {
-  console.error(`Cannot reach ${BASE}. Build and start the app first:\n  npm run build && npm start`);
+  console.error(
+    `Cannot reach ${BASE}. Build and start the app first:\n  npm run build && npm start`
+  );
   process.exit(1);
 }
 

@@ -522,9 +522,9 @@ export default function LoginClient() {
         const retryAfter = Number(
           gateResponse.headers.get("Retry-After") ?? 60
         );
-        const gateBody = await (typeof gateResponse.json === "function"
+        const gateBody = (await (typeof gateResponse.json === "function"
           ? gateResponse.json().catch(() => ({}))
-          : Promise.resolve({})) as { captchaRequired?: boolean };
+          : Promise.resolve({}))) as { captchaRequired?: boolean };
 
         /*
          * Phase 2: when the deployment runs the assessment key, a delayed
@@ -536,7 +536,9 @@ export default function LoginClient() {
          */
         if (gateBody.captchaRequired === true) {
           const waitSeconds = Math.max(1, Math.ceil(retryAfter));
-          await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+          await new Promise((resolve) =>
+            setTimeout(resolve, waitSeconds * 1000)
+          );
 
           const captchaToken = await executeLoginCaptcha();
 
@@ -680,7 +682,9 @@ export default function LoginClient() {
         } catch (fetchError) {
           console.warn(
             "login-intent post-failure report failed",
-            fetchError instanceof Error ? fetchError.message : String(fetchError)
+            fetchError instanceof Error
+              ? fetchError.message
+              : String(fetchError)
           );
         }
         fail("Incorrect email or password.");
@@ -729,9 +733,7 @@ export default function LoginClient() {
             Your global freight, simplified. Buy from any Indian store — we
             inspect, pack and forward it to your address.
           </p>
-          <p className="login__list">
-            Requests · Quotes · Worldwide shipments
-          </p>
+          <p className="login__list">Requests · Quotes · Worldwide shipments</p>
         </div>
       </aside>
 

@@ -66,7 +66,10 @@ describe("rateLimitSubject", () => {
     const verify = async (token: string) => {
       const [, payload] = token.split(".");
       const decoded = JSON.parse(
-        Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")
+        Buffer.from(
+          payload.replace(/-/g, "+").replace(/_/g, "/"),
+          "base64"
+        ).toString("utf8")
       ) as { sub?: string };
       return decoded.sub ?? null;
     };
@@ -103,13 +106,16 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
 
   it("meters each account separately behind one shared address", async () => {
     vi.stubEnv("VERCEL", "1");
-  setBearerVerifierForTests(async (token) => {
-    const [, payload] = token.split(".");
-    const decoded = JSON.parse(
-      Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")
-    ) as { sub?: string };
-    return decoded.sub ?? null;
-  });
+    setBearerVerifierForTests(async (token) => {
+      const [, payload] = token.split(".");
+      const decoded = JSON.parse(
+        Buffer.from(
+          payload.replace(/-/g, "+").replace(/_/g, "/"),
+          "base64"
+        ).toString("utf8")
+      ) as { sub?: string };
+      return decoded.sub ?? null;
+    });
     const limiter = new InMemoryRateLimiter(policy(2));
     const as = (sub: string) =>
       requestWith({

@@ -422,9 +422,8 @@ export default function ShipmentPanel({ request }: Props) {
               type="button"
               onClick={async () => {
                 // jsPDF is a large dependency that only the print action needs.
-                const { generateShippingLabel } = await import(
-                  "@/lib/pdf/shippingLabel"
-                );
+                const { generateShippingLabel } =
+                  await import("@/lib/pdf/shippingLabel");
 
                 const generated = generateShippingLabel(request);
 

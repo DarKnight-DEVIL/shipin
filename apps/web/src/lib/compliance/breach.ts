@@ -12,10 +12,7 @@ import { serverEnv } from "@/config/env";
 import { fetchWithTimeout } from "@/lib/http";
 import { logger } from "../logger";
 import { PERSONAL_DATA_CATEGORIES } from "./dpdp";
-import {
-  breachFilingDeadlines,
-  type BreachFilingRecord,
-} from "./breachFiling";
+import { breachFilingDeadlines, type BreachFilingRecord } from "./breachFiling";
 
 export interface BreachRecord {
   id: string;
@@ -273,7 +270,8 @@ function mapBreach(id: string, data: Record<string, unknown>): BreachRecord {
     id,
     severity: data.severity as BreachRecord["severity"],
     description: data.description as string,
-    affectedCategories: ((data.affectedCategories as string[]) || []) as BreachRecord["affectedCategories"],
+    affectedCategories: ((data.affectedCategories as string[]) ||
+      []) as BreachRecord["affectedCategories"],
     estimatedAffectedUsers: Number(data.estimatedAffectedUsers) || 0,
     cyberIncident: Boolean(data.cyberIncident),
     discoveredAt: asDate(data.discoveredAt) ?? new Date(),

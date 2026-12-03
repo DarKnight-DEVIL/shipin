@@ -87,7 +87,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           error: "This address is already being saved. Retry shortly.",
           code: "IDEMPOTENCY_IN_PROGRESS",
         },
-        { status: 409, headers: { "Cache-Control": "no-store", "Retry-After": "1" } }
+        {
+          status: 409,
+          headers: { "Cache-Control": "no-store", "Retry-After": "1" },
+        }
       );
     }
 
@@ -110,10 +113,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   try {
     docRef = await addressesRef.add({
-        ...validated.data,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      ...validated.data,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   } catch (error) {
     if (claimToken) {
       await releaseIdempotentClaim({ ...replayScope, token: claimToken });
@@ -142,7 +145,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const responseBody = { success: true, addressId: docRef.id };
 
   if (idempotencyKey) {
-    await rememberIdempotentResponse(replayScope, { status: 201, body: responseBody });
+    await rememberIdempotentResponse(replayScope, {
+      status: 201,
+      body: responseBody,
+    });
   }
 
   return NextResponse.json(responseBody, {

@@ -154,15 +154,26 @@ describe("app check", () => {
     let call = 0;
 
     mockFetch((_url, init) => {
-      const token = (init.headers as Record<string, string>)["X-Firebase-AppCheck"];
+      const token = (init.headers as Record<string, string>)[
+        "X-Firebase-AppCheck"
+      ];
       seen.push(token);
       call += 1;
       return call === 1
-        ? { ok: false, status: 401, json: async () => ({ code: "APP_CHECK_FAILED", error: "App verification failed." }) }
+        ? {
+            ok: false,
+            status: 401,
+            json: async () => ({
+              code: "APP_CHECK_FAILED",
+              error: "App verification failed.",
+            }),
+          }
         : { ok: true, status: 200, json: async () => ({ elevated: true }) };
     });
 
-    await expect(mfaApi("/api/auth/mfa/session", { idToken: "id" })).resolves.toEqual({ elevated: true });
+    await expect(
+      mfaApi("/api/auth/mfa/session", { idToken: "id" })
+    ).resolves.toEqual({ elevated: true });
     expect(seen).toEqual(["app-check-token", "refreshed-app-check"]);
     expect(appCheck.calls).toEqual([false, true]);
   });
@@ -172,10 +183,15 @@ describe("app check", () => {
     mockFetch(() => ({
       ok: false,
       status: 401,
-      json: async () => ({ code: "APP_CHECK_FAILED", error: "App verification failed." }),
+      json: async () => ({
+        code: "APP_CHECK_FAILED",
+        error: "App verification failed.",
+      }),
     }));
 
-    await expect(mfaApi("/api/auth/mfa/session", { idToken: "id" })).rejects.toMatchObject({
+    await expect(
+      mfaApi("/api/auth/mfa/session", { idToken: "id" })
+    ).rejects.toMatchObject({
       code: "APP_CHECK_FAILED",
       status: 401,
     });

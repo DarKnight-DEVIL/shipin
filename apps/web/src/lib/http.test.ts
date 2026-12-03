@@ -188,11 +188,7 @@ describe("fetchTrustedWebhook", () => {
      */
     expect(() => assertOutboundUrl("http://10.0.0.5/hook")).toThrow();
 
-    await fetchTrustedWebhook(
-      "http://10.0.0.5/hook",
-      { method: "POST" },
-      5000
-    );
+    await fetchTrustedWebhook("http://10.0.0.5/hook", { method: "POST" }, 5000);
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://10.0.0.5/hook",

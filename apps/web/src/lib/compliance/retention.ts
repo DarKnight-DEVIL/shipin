@@ -130,7 +130,11 @@ export function collectPhotoKeys(warehouse: unknown): string[] {
 
   const keys = new Set<string>();
 
-  for (const list of [record.inspectionPhotos, record.photos, record.packingPhotos]) {
+  for (const list of [
+    record.inspectionPhotos,
+    record.photos,
+    record.packingPhotos,
+  ]) {
     if (!Array.isArray(list)) continue;
     for (const entry of list) {
       const key = photoStorageKey(entry);

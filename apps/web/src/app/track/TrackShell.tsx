@@ -25,9 +25,7 @@ export default function TrackShell() {
       ? `?token=${encodeURIComponent(lookup.token)}`
       : "";
 
-    router.push(
-      `/track/${encodeURIComponent(lookup.trackingId)}${query}`
-    );
+    router.push(`/track/${encodeURIComponent(lookup.trackingId)}${query}`);
   }
 
   return (

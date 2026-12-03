@@ -23,7 +23,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -172,7 +178,9 @@ export const SHARED_INLINE_SCRIPT_HASHES: readonly string[] = ${JSON.stringify(s
 /** Reads one `export const NAME` array back out of the previously written file. */
 function readArray(source, name) {
   const match = source?.match(
-    new RegExp(`export const ${name}: readonly string\\[\\] = (\\[[\\s\\S]*?\\]);`)
+    new RegExp(
+      `export const ${name}: readonly string\\[\\] = (\\[[\\s\\S]*?\\]);`
+    )
   );
   if (!match) return null;
 

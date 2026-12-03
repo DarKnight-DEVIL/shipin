@@ -42,7 +42,9 @@ export interface ClientErrorInput {
   stack?: string;
 }
 
-export async function recordClientError(input: ClientErrorInput): Promise<void> {
+export async function recordClientError(
+  input: ClientErrorInput
+): Promise<void> {
   const fingerprint = stableHash(`${input.message}|${input.path}`).slice(0, 16);
   const now = Date.now();
   const counter = counters.get(fingerprint) ?? { windowStart: now, count: 0 };
@@ -73,20 +75,17 @@ export async function recordClientError(input: ClientErrorInput): Promise<void> 
 
   counter.alertedAt = now;
 
-  await captureServerError(
-    new Error(input.message.slice(0, 200)),
-    {
-      category: "client-error",
-      severity: "warning",
-      code: "CLIENT_ERROR",
-      // The stack is for the log, not the fingerprint: two users on the same
-      // broken screen should raise one alert, not one each.
-      fingerprint: `client-error:${fingerprint}`,
-      context: {
-        path: input.path,
-        reports: counter.count,
-        digest: input.digest,
-      },
-    }
-  );
+  await captureServerError(new Error(input.message.slice(0, 200)), {
+    category: "client-error",
+    severity: "warning",
+    code: "CLIENT_ERROR",
+    // The stack is for the log, not the fingerprint: two users on the same
+    // broken screen should raise one alert, not one each.
+    fingerprint: `client-error:${fingerprint}`,
+    context: {
+      path: input.path,
+      reports: counter.count,
+      digest: input.digest,
+    },
+  });
 }

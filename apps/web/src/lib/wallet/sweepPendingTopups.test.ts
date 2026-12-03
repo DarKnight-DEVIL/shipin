@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sweepPendingTopups, type StuckTopup, type TopupSweepDeps } from "./sweepPendingTopups";
+import {
+  sweepPendingTopups,
+  type StuckTopup,
+  type TopupSweepDeps,
+} from "./sweepPendingTopups";
 
 function topup(id: string, data: Record<string, unknown> = {}): StuckTopup {
   return {
@@ -17,7 +21,11 @@ function completed(value = "40.00") {
       {
         payments: {
           captures: [
-            { id: "CAP-1", status: "COMPLETED", amount: { value, currency_code: "USD" } },
+            {
+              id: "CAP-1",
+              status: "COMPLETED",
+              amount: { value, currency_code: "USD" },
+            },
           ],
         },
       },
@@ -46,12 +54,19 @@ describe("sweepPendingTopups", () => {
 
     const result = await sweepPendingTopups(d);
 
-    expect(result).toMatchObject({ scanned: 1, credited: 1, alreadyCredited: 0 });
-    expect(d.credit).toHaveBeenCalledWith(expect.objectContaining({ id: "T1" }), {
-      captureId: "CAP-1",
-      amount: 40,
-      currency: "USD",
+    expect(result).toMatchObject({
+      scanned: 1,
+      credited: 1,
+      alreadyCredited: 0,
     });
+    expect(d.credit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "T1" }),
+      {
+        captureId: "CAP-1",
+        amount: 40,
+        currency: "USD",
+      }
+    );
   });
 
   it("reports an already-credited capture separately from a new credit", async () => {
@@ -60,7 +75,10 @@ describe("sweepPendingTopups", () => {
     const d = deps({
       listPendingTopups: async () => [topup("T2")],
       fetchOrder: async () => completed(),
-      credit: vi.fn(async () => ({ ok: true as const, alreadyProcessed: true })),
+      credit: vi.fn(async () => ({
+        ok: true as const,
+        alreadyProcessed: true,
+      })),
     });
 
     const result = await sweepPendingTopups(d);

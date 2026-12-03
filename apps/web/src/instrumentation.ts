@@ -57,7 +57,11 @@ function failBoot(error: unknown): never {
   throw error;
 }
 
-let appCheckClient: ((app?: import("firebase-admin/app").App) => import("firebase-admin/app-check").AppCheck) | null = null;
+let appCheckClient:
+  | ((
+      app?: import("firebase-admin/app").App
+    ) => import("firebase-admin/app-check").AppCheck)
+  | null = null;
 export { appCheckClient };
 
 export async function register() {
@@ -117,9 +121,8 @@ export async function register() {
   // tracking page serves the disclosed placeholder feed in production. That is
   // a degraded deployment monitoring must see, not an outage worth causing.
   if (process.env.NEXT_RUNTIME !== "edge") {
-    const { reportIndiaPostStatus } = await import(
-      "@/features/shipments/carriers"
-    );
+    const { reportIndiaPostStatus } =
+      await import("@/features/shipments/carriers");
     reportIndiaPostStatus();
   }
 
@@ -141,7 +144,9 @@ export async function register() {
         // Expected for a deployed bundle that ships compiled output without src/.
         // routeClassification.test.ts enforces the same invariant in CI, so this
         // is a notice rather than a degraded state.
-        const instrumentationLogger = childLogger({ service: "instrumentation" });
+        const instrumentationLogger = childLogger({
+          service: "instrumentation",
+        });
         instrumentationLogger.warn(
           `[instrumentation] route classification check skipped: ${report.skipped}`
         );
@@ -214,7 +219,9 @@ export async function register() {
   } catch {
     // If boot-time initialization fails (e.g., ERR_REQUIRE_ESM on edge),
     // fall back to per-request dynamic imports in verifyAppCheckRequest.
-    appCheckLogger.warn("[AppCheck] Boot-time client initialization failed, using per-request imports");
+    appCheckLogger.warn(
+      "[AppCheck] Boot-time client initialization failed, using per-request imports"
+    );
   }
 
   // Warn (never throw) when App Check is enforced without a site key: every

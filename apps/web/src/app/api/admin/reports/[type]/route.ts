@@ -35,10 +35,11 @@ function csvField(value: unknown): string {
    * refund column in the operator's spreadsheet silently breaks; a leading
    * minus attached to anything non-numeric is still prefixed.
    */
-  const guarded = /^[=+@]/.test(raw) || /^-\D/.test(raw) || raw === "-"
-    ? `'${raw}`
-    : raw;
-  return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
+  const guarded =
+    /^[=+@]/.test(raw) || /^-\D/.test(raw) || raw === "-" ? `'${raw}` : raw;
+  return /[",\n\r]/.test(guarded)
+    ? `"${guarded.replace(/"/g, '""')}"`
+    : guarded;
 }
 
 function csvRow(fields: unknown[]): string {
@@ -212,7 +213,9 @@ export const GET = withErrorHandler(
         "status",
       ];
       rows = docs
-        .filter((d) => d.payment && (d.payment as Record<string, unknown>).amountPaid)
+        .filter(
+          (d) => d.payment && (d.payment as Record<string, unknown>).amountPaid
+        )
         .map((d) => {
           const p = d.payment as Record<string, unknown>;
           return [

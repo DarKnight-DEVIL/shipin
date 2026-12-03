@@ -40,9 +40,9 @@ describe("page session token", () => {
     expect(expiresAt).toBe(
       Math.floor(now / 1000) + Math.floor(PAGE_SESSION_TTL_MS / 1000)
     );
-    expect(verifyPageSessionToken(token, now + PAGE_SESSION_TTL_MS - 1)).not.toBe(
-      null
-    );
+    expect(
+      verifyPageSessionToken(token, now + PAGE_SESSION_TTL_MS - 1)
+    ).not.toBe(null);
     expect(verifyPageSessionToken(token, now + PAGE_SESSION_TTL_MS)).toBeNull();
   });
 
@@ -50,7 +50,9 @@ describe("page session token", () => {
     const { token } = createPageSessionToken("customer-1");
     const [encoded, signature] = token.split(".");
     const forged = Buffer.from(
-      Buffer.from(encoded!, "base64url").toString("utf8").replace("customer-1", "admin-1"),
+      Buffer.from(encoded!, "base64url")
+        .toString("utf8")
+        .replace("customer-1", "admin-1"),
       "utf8"
     ).toString("base64url");
 
@@ -76,7 +78,9 @@ describe("page session token", () => {
   it("refuses to mint without a usable secret", () => {
     delete process.env.MFA_SESSION_SECRET;
 
-    expect(() => createPageSessionToken("admin-1")).toThrow(/MFA_SESSION_SECRET/);
+    expect(() => createPageSessionToken("admin-1")).toThrow(
+      /MFA_SESSION_SECRET/
+    );
   });
 
   it("rejects empty and malformed values", () => {

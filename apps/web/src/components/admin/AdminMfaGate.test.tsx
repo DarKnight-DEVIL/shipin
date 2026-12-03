@@ -77,10 +77,16 @@ describe("AdminMfaGate", () => {
     renderGate();
 
     expect(
-      await screen.findByText(/could not prove it is running the real ShipIN app/i)
+      await screen.findByText(
+        /could not prove it is running the real ShipIN app/i
+      )
     ).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("6-digit code")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("6-digit code")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Verify" })
+    ).not.toBeInTheDocument();
   });
 
   it("names the reason App Check gave, so the cause is readable without the console", async () => {
@@ -110,11 +116,15 @@ describe("AdminMfaGate", () => {
 
     renderGate();
 
-    expect(await screen.findByText(/no second factor yet/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/no second factor yet/i)
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /set up a second factor/i })
     ).toHaveAttribute("href", "/admin/security");
-    expect(screen.queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Verify" })
+    ).not.toBeInTheDocument();
   });
 
   it("offers code entry when the account uses an authenticator app", async () => {
@@ -161,7 +171,11 @@ describe("AdminMfaGate", () => {
       method: "totp",
     });
 
-    render(<AdminMfaGate><Page /></AdminMfaGate>);
+    render(
+      <AdminMfaGate>
+        <Page />
+      </AdminMfaGate>
+    );
 
     expect(mounts).toBe(1);
 
@@ -173,5 +187,4 @@ describe("AdminMfaGate", () => {
 
     await waitFor(() => expect(mounts).toBe(2));
   });
-
 });

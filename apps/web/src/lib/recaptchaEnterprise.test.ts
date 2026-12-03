@@ -19,7 +19,10 @@ vi.mock("@/config/env", () => ({
   },
 }));
 
-import { executeLoginCaptcha, LOGIN_CAPTCHA_ACTION } from "./recaptchaEnterprise";
+import {
+  executeLoginCaptcha,
+  LOGIN_CAPTCHA_ACTION,
+} from "./recaptchaEnterprise";
 
 /**
  * Minimal DOM stand-in: one script element whose listeners we control. When
@@ -56,7 +59,10 @@ function useFakeDom(
         queueMicrotask(() => {
           if (!opts.failLoad && grecaptcha) {
             (window as { grecaptcha?: unknown }).grecaptcha = {
-              enterprise: { ready: (cb: () => void) => cb(), execute: grecaptcha.execute },
+              enterprise: {
+                ready: (cb: () => void) => cb(),
+                execute: grecaptcha.execute,
+              },
             };
           }
           listeners[opts.failLoad ? "error" : "load"]?.forEach((cb) => cb());

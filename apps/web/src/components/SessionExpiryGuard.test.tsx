@@ -33,12 +33,11 @@ describe("SessionExpiryGuard", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Your session expired");
     expect(dialog).toHaveTextContent("We kept the 1 field you had typed");
-    expect(
-      screen.getByRole("link", { name: "Sign in again" })
-    ).toHaveAttribute("href", "/login?next=%2Frequests%2Fnew");
-    expect(
-      screen.getByRole("button", { name: "Not now" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Frequests%2Fnew"
+    );
+    expect(screen.getByRole("button", { name: "Not now" })).toBeInTheDocument();
   });
 
   it("says nothing was lost when there were no typed fields", () => {

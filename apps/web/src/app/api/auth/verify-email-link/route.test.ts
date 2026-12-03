@@ -50,8 +50,11 @@ const snapshot = (fields: Record<string, unknown> = {}, exists = true) => ({
   get: (key: string) => fields[key],
 });
 
-const tokenFor = (version = 0, email = "customer@example.com", uid = "user-1") =>
-  issueVerificationToken({ uid, email, version, secret: SECRET });
+const tokenFor = (
+  version = 0,
+  email = "customer@example.com",
+  uid = "user-1"
+) => issueVerificationToken({ uid, email, version, secret: SECRET });
 
 beforeEach(() => {
   vi.stubEnv("EMAIL_VERIFICATION_SECRET", SECRET);
@@ -96,7 +99,9 @@ describe("POST /api/auth/verify-email-link", () => {
   });
 
   it("refuses a token that has already been used, because the version moved on", async () => {
-    mocks.profileGet.mockResolvedValue(snapshot({ [VERIFICATION_VERSION_FIELD]: 1 }));
+    mocks.profileGet.mockResolvedValue(
+      snapshot({ [VERIFICATION_VERSION_FIELD]: 1 })
+    );
 
     const response = await POST(request({ token: tokenFor(0) }));
 

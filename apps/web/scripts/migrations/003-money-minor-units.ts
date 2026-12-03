@@ -113,7 +113,8 @@ export function planDocument(
 /** Whether a raw value is genuinely zero money, rather than merely unreadable. */
 function readsAsZero(raw: unknown): boolean {
   if (raw === 0) return true;
-  if (typeof raw === "string") return raw.trim() === "0" || raw.trim() === "0.00";
+  if (typeof raw === "string")
+    return raw.trim() === "0" || raw.trim() === "0.00";
 
   return false;
 }
@@ -149,10 +150,7 @@ async function backfillCollection(
   let processed = 0;
 
   for (;;) {
-    let query = db
-      .collection(collection)
-      .orderBy("__name__")
-      .limit(batchSize);
+    let query = db.collection(collection).orderBy("__name__").limit(batchSize);
 
     if (cursor) {
       query = query.startAfter(db.collection(collection).doc(cursor));

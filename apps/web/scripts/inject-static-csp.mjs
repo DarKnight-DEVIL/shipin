@@ -25,7 +25,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -118,7 +124,9 @@ function inlineScriptBodies(html) {
 
 /** A page's policy: the app's allowlist, minus `'unsafe-inline'`, plus its hashes. */
 export function strictScriptSrc(hashes) {
-  const sources = SCRIPT_SOURCES.filter((source) => source !== "'unsafe-inline'");
+  const sources = SCRIPT_SOURCES.filter(
+    (source) => source !== "'unsafe-inline'"
+  );
   const hashSources = hashes.map((hash) => `'sha256-${hash}'`);
 
   return `script-src ${[...sources, ...hashSources].join(" ")}`;
@@ -181,10 +189,7 @@ function instrument(file) {
   let html = readFileSync(file, "utf8");
 
   // Idempotent: a second run replaces the tag it wrote rather than stacking one.
-  html = html.replace(
-    new RegExp(`<meta ${MARKER} content="[^"]*">`, "g"),
-    ""
-  );
+  html = html.replace(new RegExp(`<meta ${MARKER} content="[^"]*">`, "g"), "");
 
   const hashIndex = html.indexOf("<head>");
   if (hashIndex === -1) return null;
@@ -287,7 +292,9 @@ function main() {
   // build`: same walk, same exclusions, no writes. It exists because the
   // injection pass cannot catch its own absence.
   if (process.argv.includes("--verify")) {
-    const { problems, checked, paypal, skipped } = verifyBuild(pages(BUILD_DIR));
+    const { problems, checked, paypal, skipped } = verifyBuild(
+      pages(BUILD_DIR)
+    );
 
     for (const problem of problems) console.error(`static CSP: ${problem}`);
 
@@ -310,13 +317,13 @@ function main() {
     const dir = path.dirname(path.relative(BUILD_DIR, file)).split(path.sep)[0];
     byDirectory.set(dir, (byDirectory.get(dir) ?? 0) + 1);
   }
-  
+
   let instrumented = 0;
   let skipped = 0;
   let scriptCount = 0;
   let hashCount = 0;
   let paypalSkipped = 0;
-  
+
   {
     for (const file of files) {
       // The SDK's inline bootstrap cannot be hashed, so this page keeps the floor.
@@ -331,29 +338,29 @@ function main() {
         );
         continue;
       }
-  
+
       const hashes = instrument(file);
       if (hashes === null) {
         skipped += 1;
         continue;
       }
-  
+
       const problem = verify(file);
       if (problem) {
         console.error(`static CSP: ${file} - ${problem}`);
         process.exit(1);
       }
-  
+
       instrumented += 1;
       hashCount += hashes;
       scriptCount += inlineScriptBodies(readFileSync(file, "utf8")).length;
     }
   }
-  
+
   for (const [dir, count] of byDirectory) {
     console.log(`static CSP: ${count} HTML file(s) under .next/${dir}`);
   }
-  
+
   /*
    * No HTML in the build output means this step has nothing to harden: the deployment
    * serves pages the build did not materialize, and the header policy applies. That is
@@ -368,14 +375,14 @@ function main() {
     );
     process.exit(0);
   }
-  
+
   if (instrumented === 0) {
     console.error(
       "static CSP: HTML exists but none was instrumented - the meta tag is not being written"
     );
     process.exit(1);
   }
-  
+
   if (skipped > 0) {
     /*
      * Not a failure: not every .html in the tree is a page. The build copies
@@ -386,11 +393,11 @@ function main() {
       `static CSP: ${skipped} HTML file(s) are not documents (no <head>) and were left alone`
     );
   }
-  
+
   console.log(
     `static CSP: ${instrumented} prerendered page(s) strict (${scriptCount} inline scripts, ${hashCount} hashes)`
   );
-  
+
   if (paypalSkipped > 0) {
     // Stated, not silent: these pages keep 'unsafe-inline' for scripts.
     console.log(

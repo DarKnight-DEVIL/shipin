@@ -94,7 +94,9 @@ function startAppCheck(firebaseApp: FirebaseApp): void {
         // backend on every attempt, throttles, and blocks every enforced call.
         // With a debug token the SDK never calls the provider, so a
         // deployment without a site key only needs a placeholder here.
-        provider: new ReCaptchaEnterpriseProvider(siteKey || "debug-token-only"),
+        provider: new ReCaptchaEnterpriseProvider(
+          siteKey || "debug-token-only"
+        ),
         // Refresh in the background so a long-lived tab never sends a stale token.
         isTokenAutoRefreshEnabled: true,
       });
@@ -242,7 +244,6 @@ export function ensureFirebaseApp(): { app: FirebaseApp; auth: Auth } {
         disableWarnings: true,
       });
     }
-
   }
 
   // Both are assigned together above; this narrows them for callers.

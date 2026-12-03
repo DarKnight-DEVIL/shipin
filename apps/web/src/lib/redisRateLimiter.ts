@@ -284,12 +284,11 @@ function maybeEscalateStoreOutage(limiterName: string, now = Date.now()): void {
   if (!isProduction) return;
   if (!resolveStoreOutageAlertUrl()) return;
 
-  const entry =
-    outageTracker.get(limiterName) ?? {
-      errors: 0,
-      windowStart: now,
-      lastAlertAt: 0,
-    };
+  const entry = outageTracker.get(limiterName) ?? {
+    errors: 0,
+    windowStart: now,
+    lastAlertAt: 0,
+  };
 
   if (now - entry.windowStart > RATE_LIMIT_ERROR_WINDOW_MS) {
     entry.errors = 0;
@@ -313,7 +312,9 @@ function maybeEscalateStoreOutage(limiterName: string, now = Date.now()): void {
   entry.windowStart = now;
   outageTracker.set(limiterName, entry);
 
-  sendOutageAlert(buildStoreOutageAlertPayload(limiterName, STORE_OUTAGE_ALERT_THRESHOLD, now));
+  sendOutageAlert(
+    buildStoreOutageAlertPayload(limiterName, STORE_OUTAGE_ALERT_THRESHOLD, now)
+  );
 }
 
 function isValidRedisUrl(url: string | undefined): url is string {
@@ -369,7 +370,7 @@ export function reportRateLimitStoreStatus(): RateLimitStoreStatus {
 
   if (status.degraded) {
     const rateLimiterLogger = childLogger({ service: "rate-limiter" });
-rateLimiterLogger.warn(
+    rateLimiterLogger.warn(
       "[RateLimiter] UPSTASH_REDIS_REST_URL and/or UPSTASH_REDIS_REST_TOKEN are not set in production. " +
         "Rate limits are per-instance only; /api/health reports this as degraded. " +
         "Set both variables to enforce limits across serverless regions."

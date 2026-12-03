@@ -23,7 +23,8 @@ vi.mock("@/lib/errorTracking", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/errorTracking")>();
   return {
     ...actual,
-    captureServerError: (...args: unknown[]) => mocks.captureServerError(...args),
+    captureServerError: (...args: unknown[]) =>
+      mocks.captureServerError(...args),
   };
 });
 vi.mock("@/lib/paypal", () => ({
@@ -83,37 +84,37 @@ vi.mock("@/lib/firebaseAdmin", () => ({
     runTransaction: (handler: (tx: unknown) => Promise<unknown>) => {
       const run = transactionQueue.then(() =>
         handler({
-        get: async (ref: { path: string }) => {
-          mocks.ops.push(`read:${ref.path}`);
-          mocks.txGet(ref);
+          get: async (ref: { path: string }) => {
+            mocks.ops.push(`read:${ref.path}`);
+            mocks.txGet(ref);
 
-          const override = mocks.txOverrides[ref.path];
-          if (override) return override;
+            const override = mocks.txOverrides[ref.path];
+            if (override) return override;
 
-          const data = mocks.docs[ref.path];
-          return { exists: data !== undefined, data: () => data };
-        },
-        /*
-         * Transaction writes land in `mocks.docs` as a real transaction would. Without
-         * this the claim written by one delivery is invisible to the next, and the
-         * duplicate-detection tests would be asserting on a state that cannot exist.
-         */
-        update: (ref: { path: string }, data: Record<string, unknown>) => {
-          mocks.ops.push(`write:${ref.path}`);
-          mocks.txUpdate(ref, data);
-          mocks.docs[ref.path] = { ...(mocks.docs[ref.path] ?? {}), ...data };
-        },
-        set: (ref: { path: string }, data: Record<string, unknown>) => {
-          mocks.ops.push(`write:${ref.path}`);
-          mocks.txSet(ref, data);
-          mocks.docs[ref.path] = { ...(mocks.docs[ref.path] ?? {}), ...data };
-        },
-        delete: (ref: { path: string }) => {
-          mocks.ops.push(`write:${ref.path}`);
-          mocks.txDelete(ref);
-          delete mocks.docs[ref.path];
-        },
-      })
+            const data = mocks.docs[ref.path];
+            return { exists: data !== undefined, data: () => data };
+          },
+          /*
+           * Transaction writes land in `mocks.docs` as a real transaction would. Without
+           * this the claim written by one delivery is invisible to the next, and the
+           * duplicate-detection tests would be asserting on a state that cannot exist.
+           */
+          update: (ref: { path: string }, data: Record<string, unknown>) => {
+            mocks.ops.push(`write:${ref.path}`);
+            mocks.txUpdate(ref, data);
+            mocks.docs[ref.path] = { ...(mocks.docs[ref.path] ?? {}), ...data };
+          },
+          set: (ref: { path: string }, data: Record<string, unknown>) => {
+            mocks.ops.push(`write:${ref.path}`);
+            mocks.txSet(ref, data);
+            mocks.docs[ref.path] = { ...(mocks.docs[ref.path] ?? {}), ...data };
+          },
+          delete: (ref: { path: string }) => {
+            mocks.ops.push(`write:${ref.path}`);
+            mocks.txDelete(ref);
+            delete mocks.docs[ref.path];
+          },
+        })
       );
 
       transactionQueue = run.then(
@@ -155,7 +156,10 @@ const captureEvent = (overrides: Record<string, unknown> = {}) => ({
  */
 const settlementWrites = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.filter(
-    ([ref]) => !String((ref as { path?: string }).path).startsWith("paypalWebhookEvents/")
+    ([ref]) =>
+      !String((ref as { path?: string }).path).startsWith(
+        "paypalWebhookEvents/"
+      )
   );
 
 const PAYPAL_HEADERS = {
@@ -212,9 +216,7 @@ beforeEach(() => {
   });
   mocks.sendNotification.mockReset().mockResolvedValue(undefined);
   mocks.captureServerError.mockReset();
-  mocks.settleAdditionalItemPayment
-    .mockReset()
-    .mockResolvedValue({ ok: true });
+  mocks.settleAdditionalItemPayment.mockReset().mockResolvedValue({ ok: true });
   mocks.txGet.mockReset();
   mocks.txUpdate.mockReset();
   mocks.txSet.mockReset();
@@ -250,7 +252,10 @@ describe("POST /api/webhook", () => {
     const response = await POST(
       new NextRequest("http://localhost/api/webhook", {
         method: "POST",
-        headers: { ...PAYPAL_HEADERS, "content-length": String(1024 * 1024 + 1) },
+        headers: {
+          ...PAYPAL_HEADERS,
+          "content-length": String(1024 * 1024 + 1),
+        },
       })
     );
 
@@ -444,7 +449,8 @@ describe("POST /api/webhook", () => {
     // One settlement, not two: the order was marked completed exactly once.
     const orderMarks = mocks.txUpdate.mock.calls.filter(
       ([ref]) =>
-        String((ref as { path?: string }).path) === "paypalPaymentOrders/ORDER-1"
+        String((ref as { path?: string }).path) ===
+        "paypalPaymentOrders/ORDER-1"
     );
     expect(orderMarks).toHaveLength(1);
   });
@@ -463,7 +469,9 @@ describe("POST /api/webhook", () => {
 
     expect(response.status).toBe(200);
     // Not a duplicate: the claim was stale, so this delivery did the work.
-    await expect(response.json()).resolves.not.toMatchObject({ duplicate: true });
+    await expect(response.json()).resolves.not.toMatchObject({
+      duplicate: true,
+    });
     expect(mocks.docs["paypalWebhookEvents/EV-STALE"]).toMatchObject({
       status: "processed",
     });
@@ -496,7 +504,9 @@ describe("POST /api/webhook", () => {
       processedAt: "__SERVER_TS__",
     };
 
-    const response = await POST(request({ ...captureEvent(), id: "EV-LEGACY" }));
+    const response = await POST(
+      request({ ...captureEvent(), id: "EV-LEGACY" })
+    );
 
     await expect(response.json()).resolves.toMatchObject({ duplicate: true });
   });
@@ -506,7 +516,9 @@ describe("POST /api/webhook", () => {
     // refuses to settle.
     seedOrder();
     seedRequest();
-    const mismatched = captureEvent({ amount: { value: "99.00", currency_code: "USD" } });
+    const mismatched = captureEvent({
+      amount: { value: "99.00", currency_code: "USD" },
+    });
 
     const failed = await POST(request({ ...mismatched, id: "EV-RETRY" }));
 
@@ -645,9 +657,17 @@ describe("POST /api/webhook", () => {
     try {
       // paypalAmount is the share after the wallet part, so a wallet of 20 on a
       // 104.92 total is a PayPal capture of 84.92.
-      seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
+      seedOrder({
+        walletApplied: 20,
+        walletHoldId: "hold-1",
+        paypalAmount: 84.92,
+      });
       seedRequest();
-      mocks.docs["wallets/user-1"] = { balance: 50, reserved: 20, balanceMinor: 5000 };
+      mocks.docs["wallets/user-1"] = {
+        balance: 50,
+        reserved: 20,
+        balanceMinor: 5000,
+      };
       mocks.docs["walletHolds/hold-1"] = {
         userId: "user-1",
         amount: 20,
@@ -655,7 +675,9 @@ describe("POST /api/webhook", () => {
       };
 
       await POST(
-        request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+        request(
+          captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+        )
       );
 
       const walletWrite = mocks.txSet.mock.calls.find(
@@ -690,7 +712,11 @@ describe("POST /api/webhook", () => {
   });
 
   it("debits the wallet once into a deterministic ledger document and releases the hold", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
+    seedOrder({
+      walletApplied: 20,
+      walletHoldId: "hold-1",
+      paypalAmount: 84.92,
+    });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 50, reserved: 20 };
     mocks.docs["walletHolds/hold-1"] = {
@@ -700,7 +726,9 @@ describe("POST /api/webhook", () => {
     };
 
     await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     // Wallet starts at 50, applies 20, so new balance is 30 and nothing is
@@ -728,7 +756,11 @@ describe("POST /api/webhook", () => {
   it("debits a wallet written in integer minor units", async () => {
     // ADR-0008: after the wallet migration the document holds `balanceMinor`.
     // Phase 2 is the read side, so the same debit has to work off either form.
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
+    seedOrder({
+      walletApplied: 20,
+      walletHoldId: "hold-1",
+      paypalAmount: 84.92,
+    });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balanceMinor: 5000, reserved: 20 };
     mocks.docs["walletHolds/hold-1"] = {
@@ -738,7 +770,9 @@ describe("POST /api/webhook", () => {
     };
 
     await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     expect(mocks.txSet).toHaveBeenCalledWith(
@@ -752,13 +786,19 @@ describe("POST /api/webhook", () => {
   });
 
   it("does not debit the wallet twice when the ledger entry already exists", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
+    seedOrder({
+      walletApplied: 20,
+      walletHoldId: "hold-1",
+      paypalAmount: 84.92,
+    });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 30, reserved: 0 };
     mocks.docs["walletTransactions/paypal_CAPTURE-1"] = { amount: -20 };
 
     await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     expect(mocks.txSet).not.toHaveBeenCalledWith(
@@ -772,7 +812,9 @@ describe("POST /api/webhook", () => {
     seedRequest();
 
     const response = await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     // The order says wallet credit was used; silently skipping the debit
@@ -786,12 +828,18 @@ describe("POST /api/webhook", () => {
   });
 
   it("returns 500 when the wallet cannot cover the reserved amount", async () => {
-    seedOrder({ walletApplied: 20, walletHoldId: "hold-1", paypalAmount: 84.92 });
+    seedOrder({
+      walletApplied: 20,
+      walletHoldId: "hold-1",
+      paypalAmount: 84.92,
+    });
     seedRequest();
     mocks.docs["wallets/user-1"] = { balance: 5, reserved: 20 };
 
     const response = await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     expect(response.status).toBe(500);
@@ -824,7 +872,9 @@ describe("POST /api/webhook", () => {
     });
 
     const response = await POST(
-      request(captureEvent({ amount: { value: "52.50", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "52.50", currency_code: "USD" } })
+      )
     );
 
     expect(response.status).toBe(200);
@@ -842,8 +892,9 @@ describe("POST /api/webhook", () => {
     // completed order — that is the settlement service's job.
     const requestData = mocks.docs["requests/req-1"];
     expect(requestData?.status).toBe("paid");
-    expect((requestData as { payment?: { orderId?: string } }).payment?.orderId)
-      .toBe("MAIN-ORDER");
+    expect(
+      (requestData as { payment?: { orderId?: string } }).payment?.orderId
+    ).toBe("MAIN-ORDER");
     expect(mocks.docs["paypalPaymentOrders/ORDER-1"]?.status).toBe("created");
   });
 
@@ -877,7 +928,9 @@ describe("POST /api/webhook", () => {
     });
 
     const response = await POST(
-      request(captureEvent({ amount: { value: "52.50", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "52.50", currency_code: "USD" } })
+      )
     );
 
     expect(response.status).toBe(500);
@@ -890,7 +943,9 @@ describe("POST /api/webhook", () => {
     seedRequest({ status: "paid" });
 
     const response = await POST(
-      request(captureEvent({ amount: { value: "52.50", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "52.50", currency_code: "USD" } })
+      )
     );
 
     expect(response.status).toBe(500);
@@ -902,7 +957,9 @@ describe("POST /api/webhook", () => {
     seedRequest({ status: "paid" });
 
     await POST(
-      request(captureEvent({ amount: { value: "84.92", currency_code: "USD" } }))
+      request(
+        captureEvent({ amount: { value: "84.92", currency_code: "USD" } })
+      )
     );
 
     expect(settlementWrites(mocks.txUpdate)).toHaveLength(1);

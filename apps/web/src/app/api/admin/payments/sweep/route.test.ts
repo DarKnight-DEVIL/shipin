@@ -104,15 +104,18 @@ vi.mock("@/lib/paypal/paymentReceivedNotification", () => ({
 }));
 
 vi.mock("@/lib/paypal", () => ({
-  verifyPayPalOrder: async (id: string) => mocks.state.paypal[id] ?? { status: "CREATED" },
+  verifyPayPalOrder: async (id: string) =>
+    mocks.state.paypal[id] ?? { status: "CREATED" },
 }));
 
 vi.mock("@/lib/wallet/settleWalletTopup", () => ({
-  settleWalletTopup: (...args: unknown[]) => mocks.state.creditWallet(...(args as [])),
+  settleWalletTopup: (...args: unknown[]) =>
+    mocks.state.creditWallet(...(args as [])),
 }));
 
 vi.mock("@/lib/paypal/settleMainPayment", () => ({
-  settleMainPayment: (...args: unknown[]) => mocks.state.settleMain(...(args as [])),
+  settleMainPayment: (...args: unknown[]) =>
+    mocks.state.settleMain(...(args as [])),
 }));
 
 vi.mock("@/lib/paypal/settleAdditionalItemPayment", () => ({
@@ -161,7 +164,11 @@ function completedOrder(captureId = "CAP-1", value = "42.00") {
       {
         payments: {
           captures: [
-            { id: captureId, status: "COMPLETED", amount: { value, currency_code: "USD" } },
+            {
+              id: captureId,
+              status: "COMPLETED",
+              amount: { value, currency_code: "USD" },
+            },
           ],
         },
       },
@@ -188,7 +195,9 @@ afterEach(() => {
 describe("POST /api/admin/payments/sweep — auth", () => {
   it("refuses an unsigned caller", async () => {
     const response = await POST(
-      new NextRequest("http://localhost/api/admin/payments/sweep", { method: "POST" })
+      new NextRequest("http://localhost/api/admin/payments/sweep", {
+        method: "POST",
+      })
     );
 
     expect(response.status).toBe(401);
@@ -201,7 +210,9 @@ describe("POST /api/admin/payments/sweep — auth", () => {
     const response = await POST(signedRequest());
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toMatchObject({ code: "CONFIG_ERROR" });
+    await expect(response.json()).resolves.toMatchObject({
+      code: "CONFIG_ERROR",
+    });
   });
 });
 
@@ -216,7 +227,10 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
 
   it("settles an order PayPal already captured", async () => {
     mocks.state.orders = [
-      { id: "ORDER-1", data: { orderId: "ORDER-1", requestId: "req-1", paymentType: "main" } },
+      {
+        id: "ORDER-1",
+        data: { orderId: "ORDER-1", requestId: "req-1", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-1"] = completedOrder("CAP-1", "42.00");
 
@@ -226,7 +240,11 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     expect(response.status).toBe(200);
     expect(body.settled).toBe(1);
     expect(mocks.state.settleMain).toHaveBeenCalledWith(
-      expect.objectContaining({ captureId: "CAP-1", capturedAmount: 42, requestId: "req-1" })
+      expect.objectContaining({
+        captureId: "CAP-1",
+        capturedAmount: 42,
+        requestId: "req-1",
+      })
     );
   });
 
@@ -235,9 +253,8 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     // capture: charged, and until the receipt lands, silent. The settlement now
     // queues the row; the sweep delivers it so the customer is not waiting for
     // the hourly drain.
-    const { sendNotification } = await import(
-      "@/features/notifications/services/notificationService"
-    );
+    const { sendNotification } =
+      await import("@/features/notifications/services/notificationService");
     mocks.state.settleMain.mockResolvedValueOnce({
       ok: true,
       notificationOutboxRef: queuedReceipt({
@@ -246,7 +263,10 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
       }),
     });
     mocks.state.orders = [
-      { id: "ORDER-4", data: { orderId: "ORDER-4", requestId: "req-4", paymentType: "main" } },
+      {
+        id: "ORDER-4",
+        data: { orderId: "ORDER-4", requestId: "req-4", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-4"] = completedOrder();
 
@@ -318,16 +338,18 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
   });
 
   it("does not undo a settlement when the receipt send fails", async () => {
-    const { sendNotification } = await import(
-      "@/features/notifications/services/notificationService"
-    );
+    const { sendNotification } =
+      await import("@/features/notifications/services/notificationService");
     vi.mocked(sendNotification).mockRejectedValueOnce(new Error("resend down"));
     mocks.state.settleMain.mockResolvedValueOnce({
       ok: true,
       notificationOutboxRef: queuedReceipt({ userId: "u1" }),
     });
     mocks.state.orders = [
-      { id: "ORDER-7", data: { orderId: "ORDER-7", requestId: "req-7", paymentType: "main" } },
+      {
+        id: "ORDER-7",
+        data: { orderId: "ORDER-7", requestId: "req-7", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-7"] = completedOrder();
 
@@ -342,10 +364,16 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
 
   it("names a settlement failure the handler did not describe", async () => {
     mocks.state.orders = [
-      { id: "ORDER-8", data: { orderId: "ORDER-8", requestId: "req-8", paymentType: "main" } },
+      {
+        id: "ORDER-8",
+        data: { orderId: "ORDER-8", requestId: "req-8", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-8"] = completedOrder();
-    mocks.state.settleMain.mockResolvedValueOnce({ ok: false, error: undefined });
+    mocks.state.settleMain.mockResolvedValueOnce({
+      ok: false,
+      error: undefined,
+    });
 
     const response = await POST(signedRequest());
     const body = await response.json();
@@ -358,7 +386,9 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
   });
 
   it("clears the pending flag on a top-up PayPal voided", async () => {
-    mocks.state.topups = [{ id: "TOPUP-VOID", data: { orderId: "TOPUP-VOID" } }];
+    mocks.state.topups = [
+      { id: "TOPUP-VOID", data: { orderId: "TOPUP-VOID" } },
+    ];
     mocks.state.paypal["TOPUP-VOID"] = { status: "VOIDED" };
 
     const response = await POST(signedRequest());
@@ -413,7 +443,11 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     mocks.state.orders = [
       {
         id: "ORDER-10",
-        data: { orderId: "ORDER-10", requestId: "req-10", paymentType: "additional_item" },
+        data: {
+          orderId: "ORDER-10",
+          requestId: "req-10",
+          paymentType: "additional_item",
+        },
       },
       {
         id: "ORDER-11",
@@ -457,7 +491,9 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     const body = await (await POST(signedRequest())).json();
 
     expect(body.failures).toEqual(
-      expect.arrayContaining([expect.objectContaining({ error: "Settlement failed." })])
+      expect.arrayContaining([
+        expect.objectContaining({ error: "Settlement failed." }),
+      ])
     );
   });
 
@@ -479,17 +515,25 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
     // A 500 is the point: a charged customer must turn the scheduled run red,
     // not become a green run carrying a detail nobody opens.
     mocks.state.orders = [
-      { id: "ORDER-2", data: { orderId: "ORDER-2", requestId: "req-2", paymentType: "main" } },
+      {
+        id: "ORDER-2",
+        data: { orderId: "ORDER-2", requestId: "req-2", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-2"] = completedOrder();
-    mocks.state.settleMain.mockResolvedValueOnce({ ok: false, error: "Amount mismatch." });
+    mocks.state.settleMain.mockResolvedValueOnce({
+      ok: false,
+      error: "Amount mismatch.",
+    });
 
     const response = await POST(signedRequest());
     const body = await response.json();
 
     expect(response.status).toBe(500);
     expect(body.success).toBe(false);
-    expect(body.failures).toEqual([{ orderId: "ORDER-2", error: "Amount mismatch." }]);
+    expect(body.failures).toEqual([
+      { orderId: "ORDER-2", error: "Amount mismatch." },
+    ]);
   });
 
   it("credits a top-up PayPal captured but nobody credited", async () => {
@@ -535,7 +579,10 @@ describe("POST /api/admin/payments/sweep — verdict", () => {
 
   it("marks a voided order so it stops being polled", async () => {
     mocks.state.orders = [
-      { id: "ORDER-3", data: { orderId: "ORDER-3", requestId: "req-3", paymentType: "main" } },
+      {
+        id: "ORDER-3",
+        data: { orderId: "ORDER-3", requestId: "req-3", paymentType: "main" },
+      },
     ];
     mocks.state.paypal["ORDER-3"] = { status: "VOIDED" };
 

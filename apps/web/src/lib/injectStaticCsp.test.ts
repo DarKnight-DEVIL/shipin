@@ -32,7 +32,10 @@ import { PAYPAL_SCRIPT_ROUTES } from "@/config/paypalScriptRoutes";
 
 import { getProductionCSP } from "./securityHeaders";
 
-import { strictScriptSrc, verifyBuild } from "../../scripts/inject-static-csp.mjs";
+import {
+  strictScriptSrc,
+  verifyBuild,
+} from "../../scripts/inject-static-csp.mjs";
 
 const injectorSource = readFileSync(
   path.resolve(__dirname, "../../scripts/inject-static-csp.mjs"),
@@ -46,9 +49,7 @@ function injectorList(name: string): string[] {
   );
   if (!match) throw new Error(`${name} not found in the injector`);
 
-  return JSON.parse(
-    match[1].replace(/'/g, '"').replace(/,\s*\]/g, "]")
-  );
+  return JSON.parse(match[1].replace(/'/g, '"').replace(/,\s*\]/g, "]"));
 }
 
 describe("strictScriptSrc", () => {
@@ -102,12 +103,13 @@ describe("PayPal script-src exemptions", () => {
           readFileSync(file, "utf8")
         )
       )
-      .map((file) =>
-        `/${path
-          .relative(appDir, file)
-          .replace(/\\/g, "/")
-          .replace(/^\([^)]+\)\//, "")
-          .replace(/\/page\.tsx$/, "")}`
+      .map(
+        (file) =>
+          `/${path
+            .relative(appDir, file)
+            .replace(/\\/g, "/")
+            .replace(/^\([^)]+\)\//, "")
+            .replace(/\/page\.tsx$/, "")}`
       )
       .sort();
 
@@ -165,7 +167,8 @@ describe("verifyBuild — the post-build audit", () => {
   };
 
   afterEach(() => {
-    for (const dir of fixtureDirs) rmSync(dir, { recursive: true, force: true });
+    for (const dir of fixtureDirs)
+      rmSync(dir, { recursive: true, force: true });
     fixtureDirs = [];
   });
 

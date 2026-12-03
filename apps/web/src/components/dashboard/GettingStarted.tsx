@@ -26,7 +26,14 @@
 import { useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { onAuthStateChanged } from "firebase/auth";
-import { Check, ChevronRight, Mail, MapPin, PackagePlus, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Mail,
+  MapPin,
+  PackagePlus,
+  X,
+} from "lucide-react";
 
 import { auth } from "@/lib/firebase";
 

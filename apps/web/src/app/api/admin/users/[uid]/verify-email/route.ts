@@ -4,7 +4,10 @@ import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler } from "@/utils/errors";
 import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
-import { readAndValidateBody, adminEmailVerifyBodySchema } from "@/lib/validation";
+import {
+  readAndValidateBody,
+  adminEmailVerifyBodySchema,
+} from "@/lib/validation";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -43,10 +46,7 @@ export const POST = withErrorHandler(
         );
       }
 
-      const parsed = await readAndValidateBody(
-        req,
-        adminEmailVerifyBodySchema
-      );
+      const parsed = await readAndValidateBody(req, adminEmailVerifyBodySchema);
 
       if (!parsed.success) {
         return NextResponse.json(
@@ -69,7 +69,11 @@ export const POST = withErrorHandler(
 
         if (code === "auth/user-not-found") {
           return NextResponse.json(
-            { success: false, error: "User not found.", code: "USER_NOT_FOUND" },
+            {
+              success: false,
+              error: "User not found.",
+              code: "USER_NOT_FOUND",
+            },
             { status: 404, headers: NO_STORE }
           );
         }

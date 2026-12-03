@@ -98,9 +98,14 @@ if (singleFieldEntries.length > 0) {
   console.error("");
   for (const index of singleFieldEntries) {
     const fields = (index.fields ?? [])
-      .map((field) => `${field.fieldPath} ${(field.order ?? "ASCENDING").toLowerCase()}`)
+      .map(
+        (field) =>
+          `${field.fieldPath} ${(field.order ?? "ASCENDING").toLowerCase()}`
+      )
       .join(", ");
-    console.error(`  - ${index.collectionGroup ?? "(no collection)"}: ${fields}`);
+    console.error(
+      `  - ${index.collectionGroup ?? "(no collection)"}: ${fields}`
+    );
   }
   console.error("");
   console.error(

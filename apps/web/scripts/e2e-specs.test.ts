@@ -34,7 +34,9 @@ const EXCLUDED: Record<string, string> = {
 
 describe("Playwright suite wiring", () => {
   const runner = readFileSync(RUNNER, "utf8");
-  const specs = readdirSync(SPEC_DIR).filter((file) => file.endsWith(".spec.ts"));
+  const specs = readdirSync(SPEC_DIR).filter((file) =>
+    file.endsWith(".spec.ts")
+  );
 
   it("finds the spec files", () => {
     expect(specs.length).toBeGreaterThan(5);

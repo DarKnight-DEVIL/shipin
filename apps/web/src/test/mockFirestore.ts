@@ -253,40 +253,40 @@ export function createMockFirestore(): MockFirestoreDb {
     let hasWritten = false;
 
     return {
-    async get(ref: MockDocRef) {
-      if (hasWritten) {
-        throw new Error(
-          `read after write: ${ref.path} (Firestore requires all transaction reads before the first write)`
-        );
-      }
+      async get(ref: MockDocRef) {
+        if (hasWritten) {
+          throw new Error(
+            `read after write: ${ref.path} (Firestore requires all transaction reads before the first write)`
+          );
+        }
 
-      const [colName, docId] = ref.path.split("/");
-      const doc = store.get(colName)?.get(docId);
-      return {
-        exists: doc !== undefined,
-        data: () => (doc ? { ...doc } : undefined),
-      };
-    },
-    set(
-      ref: MockDocRef,
-      data: Record<string, unknown>,
-      options?: MockSetOptions
-    ) {
-      hasWritten = true;
-      const [colName, docId] = ref.path.split("/");
-      applySet(store, colName, docId, data, options);
-    },
-    update(ref: MockDocRef, data: Record<string, unknown>) {
-      hasWritten = true;
-      const [colName, docId] = ref.path.split("/");
-      requireDoc(store, colName, docId);
-      applyUpdate(store, colName, docId, data);
-    },
-    delete(ref: MockDocRef) {
-      hasWritten = true;
-      const [colName, docId] = ref.path.split("/");
-      store.get(colName)?.delete(docId);
-    },
+        const [colName, docId] = ref.path.split("/");
+        const doc = store.get(colName)?.get(docId);
+        return {
+          exists: doc !== undefined,
+          data: () => (doc ? { ...doc } : undefined),
+        };
+      },
+      set(
+        ref: MockDocRef,
+        data: Record<string, unknown>,
+        options?: MockSetOptions
+      ) {
+        hasWritten = true;
+        const [colName, docId] = ref.path.split("/");
+        applySet(store, colName, docId, data, options);
+      },
+      update(ref: MockDocRef, data: Record<string, unknown>) {
+        hasWritten = true;
+        const [colName, docId] = ref.path.split("/");
+        requireDoc(store, colName, docId);
+        applyUpdate(store, colName, docId, data);
+      },
+      delete(ref: MockDocRef) {
+        hasWritten = true;
+        const [colName, docId] = ref.path.split("/");
+        store.get(colName)?.delete(docId);
+      },
     };
   };
 

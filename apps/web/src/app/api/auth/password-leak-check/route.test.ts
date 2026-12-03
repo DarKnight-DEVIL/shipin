@@ -79,9 +79,7 @@ describe("POST /api/auth/password-leak-check", () => {
       reset: Date.now() + 60_000,
     });
 
-    const response = await POST(
-      request({ prefix: "ABCDE", suffix: SUFFIX })
-    );
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
 
     expect(response.status).toBe(429);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -136,9 +134,7 @@ describe("POST /api/auth/password-leak-check", () => {
       text: async () => `FFFF:1\r\n${SUFFIX.toLowerCase()}:3\r\n\r\n`,
     });
 
-    const response = await POST(
-      request({ prefix: "ABCDE", suffix: SUFFIX })
-    );
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
 
     await expect(response.json()).resolves.toEqual({
       success: true,
@@ -152,9 +148,7 @@ describe("POST /api/auth/password-leak-check", () => {
       text: async () => "AAAA:1\r\nBBBB:2\r\n",
     });
 
-    const response = await POST(
-      request({ prefix: "ABCDE", suffix: SUFFIX })
-    );
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
 
     const body = await response.json();
 
@@ -165,9 +159,7 @@ describe("POST /api/auth/password-leak-check", () => {
   it("reports an unavailable service without failing the check", async () => {
     fetchMock.mockResolvedValue({ ok: false });
 
-    const response = await POST(
-      request({ prefix: "ABCDE", suffix: SUFFIX })
-    );
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
@@ -180,9 +172,7 @@ describe("POST /api/auth/password-leak-check", () => {
   it("returns 502 when the upstream call throws", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
 
-    const response = await POST(
-      request({ prefix: "ABCDE", suffix: SUFFIX })
-    );
+    const response = await POST(request({ prefix: "ABCDE", suffix: SUFFIX }));
 
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toMatchObject({

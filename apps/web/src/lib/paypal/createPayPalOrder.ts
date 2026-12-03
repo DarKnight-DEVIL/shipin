@@ -91,7 +91,8 @@ export async function createPayPalOrder({
 
   // Generate deterministic idempotency key if not provided
   const requestIdempotencyKey =
-    idempotencyKey ?? makeIdempotencyKey(requestId, paymentType, additionalItemRequestId);
+    idempotencyKey ??
+    makeIdempotencyKey(requestId, paymentType, additionalItemRequestId);
 
   const paypalResponse = await transport(`${baseUrl}/v2/checkout/orders`, {
     method: "POST",

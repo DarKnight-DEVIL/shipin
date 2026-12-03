@@ -146,7 +146,7 @@ export default function NewRequestPage() {
 
     setSubmitting(true);
     try {
-      await customerApi<{ requestId: string }>('/api/requests', {
+      await customerApi<{ requestId: string }>("/api/requests", {
         method: "POST",
         // One key per submit call: the client's retry path reuses the same
         // options, so a dropped-connection retry replays instead of queueing

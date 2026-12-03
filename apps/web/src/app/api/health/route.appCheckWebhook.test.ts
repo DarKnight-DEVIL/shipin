@@ -80,7 +80,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const key of ["APP_CHECK_ALERT_WEBHOOK_URL", "BREACH_ALERT_WEBHOOK_URL"]) {
+  for (const key of [
+    "APP_CHECK_ALERT_WEBHOOK_URL",
+    "BREACH_ALERT_WEBHOOK_URL",
+  ]) {
     if (originalEnv[key] === undefined) delete process.env[key];
     else process.env[key] = originalEnv[key];
   }
@@ -130,8 +133,9 @@ describe("GET /api/health with a real App Check spike", () => {
       inline: true,
     });
     expect(
-      embed.fields.find((field: { name: string }) => field.name === "Remediation")
-        .value
+      embed.fields.find(
+        (field: { name: string }) => field.name === "Remediation"
+      ).value
     ).toContain("APP_CHECK_ENFORCEMENT=false");
 
     // A second poll inside the same window must not page anyone again.
@@ -159,7 +163,10 @@ describe("GET /api/health with a real App Check spike", () => {
   });
 
   it("answers the probe when the webhook itself fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("discord down")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("discord down"))
+    );
 
     for (let i = 0; i < APP_CHECK_SPIKE_THRESHOLD; i += 1) {
       recordAppCheckRejection("invalid");

@@ -32,7 +32,9 @@ afterEach(() => {
 });
 
 /** The single line the logger wrote to the given spy, parsed. */
-function recordOf(spy: { mock: { calls: unknown[][] } }): Record<string, unknown> {
+function recordOf(spy: {
+  mock: { calls: unknown[][] };
+}): Record<string, unknown> {
   expect(spy.mock.calls).toHaveLength(1);
 
   return JSON.parse(spy.mock.calls[0][0] as string) as Record<string, unknown>;

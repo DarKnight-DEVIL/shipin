@@ -78,17 +78,20 @@ function post(path: string, body: unknown): NextRequest {
 }
 
 async function seedPurchasedRequest(requestId = REQUEST_ID): Promise<void> {
-  await adminDb.collection("requests").doc(requestId).set({
-    userId: USER_ID,
-    status: "purchased",
-    payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
-    partialRefundOffer: {
-      id: "partial-offer-1",
-      status: "offered",
-      amount: 20,
-      reason: "Late delivery",
-    },
-  });
+  await adminDb
+    .collection("requests")
+    .doc(requestId)
+    .set({
+      userId: USER_ID,
+      status: "purchased",
+      payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
+      partialRefundOffer: {
+        id: "partial-offer-1",
+        status: "offered",
+        amount: 20,
+        reason: "Late delivery",
+      },
+    });
 }
 
 async function requestData(
@@ -98,10 +101,11 @@ async function requestData(
   return snapshot.data();
 }
 
-async function offerAmount(requestId = REQUEST_ID): Promise<number | undefined> {
+async function offerAmount(
+  requestId = REQUEST_ID
+): Promise<number | undefined> {
   const offer = (await requestData(requestId))?.refundOffer as
-    | { amount?: number }
-    | undefined;
+    { amount?: number } | undefined;
   return offer?.amount;
 }
 
@@ -206,8 +210,7 @@ describe("full-refund offer racing a partial refund completion", () => {
       const totalRefunded = Number(data.totalRefundedAmount ?? 0);
       const remaining = PAID - totalRefunded;
       const offerDoc = data.refundOffer as
-        | { offered?: boolean; amount?: number }
-        | undefined;
+        { offered?: boolean; amount?: number } | undefined;
 
       expect(totalRefunded).toBe(PARTIAL);
       expect(data.partialRefundOffer).toMatchObject({
@@ -255,27 +258,30 @@ describe("full-refund offer racing a partial refund completion", () => {
 
 describe("concurrent acceptance of one full-refund offer", () => {
   it("records one refund request when both acceptances race", async () => {
-    await adminDb.collection("requests").doc(REQUEST_ID).set({
-      userId: USER_ID,
-      status: "refund_offered",
-      payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
-      totalRefundedAmount: 20,
-      partialRefunds: [
-        {
-          id: "partial-1",
-          amount: 20,
-          method: "wallet",
-          walletRefundAmount: 20,
-          paypalRefundAmount: 0,
+    await adminDb
+      .collection("requests")
+      .doc(REQUEST_ID)
+      .set({
+        userId: USER_ID,
+        status: "refund_offered",
+        payment: { amountPaid: 120, walletAmount: 20, paypalAmount: 100 },
+        totalRefundedAmount: 20,
+        partialRefunds: [
+          {
+            id: "partial-1",
+            amount: 20,
+            method: "wallet",
+            walletRefundAmount: 20,
+            paypalRefundAmount: 0,
+          },
+        ],
+        partialRefundOffer: { status: "completed", amount: 20 },
+        refundOffer: {
+          offered: true,
+          amount: 100,
+          reason: "Remaining balance",
         },
-      ],
-      partialRefundOffer: { status: "completed", amount: 20 },
-      refundOffer: {
-        offered: true,
-        amount: 100,
-        reason: "Remaining balance",
-      },
-    });
+      });
 
     const accept = () =>
       acceptFullRefund(

@@ -32,7 +32,10 @@ vi.mock("@/lib/loginRiskCaptcha", () => ({
   assessLoginCaptcha: vi.fn(),
 }));
 
-import { isLoginCaptchaConfigured, assessLoginCaptcha } from "@/lib/loginRiskCaptcha";
+import {
+  isLoginCaptchaConfigured,
+  assessLoginCaptcha,
+} from "@/lib/loginRiskCaptcha";
 
 const mockIsCaptchaConfigured = vi.mocked(isLoginCaptchaConfigured);
 const mockAssessLoginCaptcha = vi.mocked(assessLoginCaptcha);
@@ -226,18 +229,24 @@ describe("POST /api/auth/login-intent", () => {
 
   // ---- Phase 2: the captcha waiver on the LOGIN_DELAYED path ----
 
-  const delayedRequest = (body: unknown) => ({
-    headers: { get: (_k: string) => null },
-    json: async () => body,
-  } as unknown as Request);
+  const delayedRequest = (body: unknown) =>
+    ({
+      headers: { get: (_k: string) => null },
+      json: async () => body,
+    }) as unknown as Request;
 
   const delayState = () => {
     mockLoginRateLimiter.record.mockResolvedValue({
-      ok: true, limit: 5, remaining: 4, reset: Date.now() + 60000,
+      ok: true,
+      limit: 5,
+      remaining: 4,
+      reset: Date.now() + 60000,
     });
     mockIsRateLimited.mockReturnValue(false);
     mockEvaluateLoginRisk.mockResolvedValue({
-      allowed: false, retryAfterMs: 8_000, degraded: false,
+      allowed: false,
+      retryAfterMs: 8_000,
+      degraded: false,
     });
   };
 
@@ -275,7 +284,7 @@ describe("POST /api/auth/login-intent", () => {
       delayedRequest({ email: "u@x.com", captchaToken: "tok-1" })
     );
 
-   expect(response.status).toBe(200);
+    expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.allowed).toBe(true);
     expect(mockAssessLoginCaptcha).toHaveBeenCalledWith("tok-1");
@@ -287,7 +296,9 @@ describe("POST /api/auth/login-intent", () => {
     delayState();
     mockIsCaptchaConfigured.mockReturnValue(true);
     mockAssessLoginCaptcha.mockResolvedValue({
-      passed: false, score: 0.1, reason: "low-score",
+      passed: false,
+      score: 0.1,
+      reason: "low-score",
     });
 
     const response = await POST(

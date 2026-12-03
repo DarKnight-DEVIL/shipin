@@ -12,8 +12,16 @@
 // Aliases expire after 90 days by default. The --limit flag caps how many request
 // documents are touched in a single run, making this safe to repeat.
 
-import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { getFirestore, DocumentReference, DocumentSnapshot } from "firebase-admin/firestore";
+import {
+  S3Client,
+  ListObjectsV2Command,
+  DeleteObjectCommand,
+} from "@aws-sdk/client-s3";
+import {
+  getFirestore,
+  DocumentReference,
+  DocumentSnapshot,
+} from "firebase-admin/firestore";
 import {
   ALIAS_EXPIRY_DAYS,
   buildAlias,
@@ -60,7 +68,9 @@ async function listAllRequestIds() {
  */
 async function upsertTrackingAliases(requestId, existingAliases = []) {
   const alias = buildAlias(requestId); // we'll use the request's own tracking ID as base
-  const expiresAt = new Date(Date.now() + ALIAS_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(
+    Date.now() + ALIAS_EXPIRY_DAYS * 24 * 60 * 60 * 1000
+  );
 
   // Build the new alias entry
   const newAlias = {
@@ -92,9 +102,7 @@ async function upsertTrackingAliases(requestId, existingAliases = []) {
  * Removes any alias where hasExpired(alias.expiresAt) is true.
  */
 async function cleanupExpiredAliases(requestId, existingAliases = []) {
-  const validAliases = existingAliases.filter(
-    (a) => !hasExpired(a.expiresAt)
-  );
+  const validAliases = existingAliases.filter((a) => !hasExpired(a.expiresAt));
 
   if (validAliases.length === existingAliases.length) {
     return false; // nothing changed
@@ -115,7 +123,9 @@ async function cleanupExpiredAliases(requestId, existingAliases = []) {
 async function main() {
   const dryRun = !process.argv.includes("--write");
   const limitStr = process.argv.find((arg) => arg.startsWith("--limit"));
-  const limit = limitStr ? parseInt(limitStr.split("=")[1] || "0", 10) : undefined;
+  const limit = limitStr
+    ? parseInt(limitStr.split("=")[1] || "0", 10)
+    : undefined;
 
   const requests = await listAllRequestIds();
 
@@ -136,13 +146,14 @@ async function main() {
 
     // 1. If the document already has trackingAliases with expiry dates, skip alias addition
     //    but still run cleanup on expired ones
-    const hasAliasesWithExpiry = existingAliases.some(
-      (a) => a && a.expiresAt
-    );
+    const hasAliasesWithExpiry = existingAliases.some((a) => a && a.expiresAt);
 
     if (hasAliasesWithExpiry && !dryRun) {
       // Already has aliases - just clean up expired ones
-      const cleanedNow = await cleanupExpiredAliases(requestId, existingAliases);
+      const cleanedNow = await cleanupExpiredAliases(
+        requestId,
+        existingAliases
+      );
       if (cleanedNow) {
         cleaned++;
       }
@@ -151,25 +162,36 @@ async function main() {
       const result = await upsertTrackingAliases(requestId, existingAliases);
       added++;
       if (dryRun) {
-        console.log(`   [dry-run] Would add alias "${result.alias}" to request ${requestId} (expires ${result.expiresAt.toISOString().split("T")[0]})`);
+        console.log(
+          `   [dry-run] Would add alias "${result.alias}" to request ${requestId} (expires ${result.expiresAt.toISOString().split("T")[0]})`
+        );
       } else {
-        console.log(`   ✓ Added alias "${result.alias}" to request ${requestId} (expires ${result.expiresAt.toISOString().split("T")[0]})`);
+        console.log(
+          `   ✓ Added alias "${result.alias}" to request ${requestId} (expires ${result.expiresAt.toISOString().split("T")[0]})`
+        );
       }
     }
 
     // 2. Always cleanup any expired aliases
     // (This runs on every iteration regardless of whether we added a new one)
     if (!dryRun) {
-      const hadCleanup = await cleanupExpiredAliases(requestId, existingAliases);
+      const hadCleanup = await cleanupExpiredAliases(
+        requestId,
+        existingAliases
+      );
       if (hadCleanup) {
         cleaned++;
         console.log(`   ✓ Cleaned expired aliases from request ${requestId}`);
       }
     } else {
       // In dry-run, check how many would be cleaned
-      const wouldClean = existingAliases.filter((a) => hasExpired(a.expiresAt)).length;
+      const wouldClean = existingAliases.filter((a) =>
+        hasExpired(a.expiresAt)
+      ).length;
       if (wouldClean > 0) {
-        console.log(`   [dry-run] Would clean ${wouldClean} expired alias(es) from request ${requestId}`);
+        console.log(
+          `   [dry-run] Would clean ${wouldClean} expired alias(es) from request ${requestId}`
+        );
       }
     }
   }
@@ -179,7 +201,12 @@ async function main() {
   console.log(`   Processed: ${processed} request(s)`);
   console.log(`   Aliases added: ${added}`);
   console.log(`   Aliases cleaned (expired removed): ${cleaned}`);
-  console.log("\n" + (dryRun ? "🔍  Dry-run complete. Re-run without --write to apply." : "✅  Changes applied successfully."));
+  console.log(
+    "\n" +
+      (dryRun
+        ? "🔍  Dry-run complete. Re-run without --write to apply."
+        : "✅  Changes applied successfully.")
+  );
 }
 
 main().catch((err) => {

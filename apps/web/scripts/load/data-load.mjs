@@ -53,28 +53,31 @@ const db = getFirestore();
 
 const now = Date.now();
 
-await db.collection("requests").doc(REQUEST_ID).set({
-  trackingId: TRACKING_ID,
-  status: "shipped",
-  createdAt: new Date(now - 5 * 86_400_000),
-  statusHistory: { shipped: new Date(now - 4 * 86_400_000) },
-  tracking: {
-    internalTrackingId: TRACKING_ID,
-    carrier: "India Post",
-    trackingNumber: "EE123456789IN",
-    // No recent sync: the resolver then answers from the stored document,
-    // which is what a real poll does between carrier syncs.
-    lastSyncedAt: Timestamp.fromMillis(now),
-    events: [
-      {
-        code: "SHIPPED",
-        description: "Shipment handed to the carrier",
-        occurredAt: new Date(now - 20 * 3_600_000).toISOString(),
-        location: "Mumbai",
-      },
-    ],
-  },
-});
+await db
+  .collection("requests")
+  .doc(REQUEST_ID)
+  .set({
+    trackingId: TRACKING_ID,
+    status: "shipped",
+    createdAt: new Date(now - 5 * 86_400_000),
+    statusHistory: { shipped: new Date(now - 4 * 86_400_000) },
+    tracking: {
+      internalTrackingId: TRACKING_ID,
+      carrier: "India Post",
+      trackingNumber: "EE123456789IN",
+      // No recent sync: the resolver then answers from the stored document,
+      // which is what a real poll does between carrier syncs.
+      lastSyncedAt: Timestamp.fromMillis(now),
+      events: [
+        {
+          code: "SHIPPED",
+          description: "Shipment handed to the carrier",
+          occurredAt: new Date(now - 20 * 3_600_000).toISOString(),
+          location: "Mumbai",
+        },
+      ],
+    },
+  });
 
 console.log(`seeded ${REQUEST_ID} with tracking id ${TRACKING_ID}`);
 

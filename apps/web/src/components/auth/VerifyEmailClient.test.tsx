@@ -138,7 +138,9 @@ beforeEach(() => {
   h.requestVerificationResend
     .mockReset()
     .mockResolvedValue({ status: "sent" as const });
-  h.verifyEmailLink.mockReset().mockResolvedValue({ status: "verified" as const });
+  h.verifyEmailLink
+    .mockReset()
+    .mockResolvedValue({ status: "verified" as const });
   h.reload.mockReset().mockResolvedValue(undefined);
   h.replace.mockReset();
   h.refresh.mockReset();
@@ -520,7 +522,9 @@ describe("VerifyEmailClient: permanent link", () => {
 
     render(<VerifyEmailClient />);
 
-    await waitFor(() => expect(screen.getByText(/ada@example.com/)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/ada@example.com/)).toBeTruthy()
+    );
     expect(h.verifyEmailLink).not.toHaveBeenCalled();
   });
 

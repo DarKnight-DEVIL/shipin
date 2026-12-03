@@ -40,20 +40,30 @@ if (!FIREBASE_PROJECT && adminProjectId) {
 
 if (!FIREBASE_PROJECT) {
   console.error("❌ FIREBASE_PROJECT not configured");
-  console.error("   Set NEXT_PUBLIC_FIREBASE_PROJECT_ID or FIREBASE_ADMIN_PROJECT_ID in .env.local");
+  console.error(
+    "   Set NEXT_PUBLIC_FIREBASE_PROJECT_ID or FIREBASE_ADMIN_PROJECT_ID in .env.local"
+  );
   process.exit(1);
 }
 
 // Build credential object
-const adminCreds = adminPrivateKey && adminClientEmail
-  ? { projectId: FIREBASE_PROJECT, clientEmail: adminClientEmail, privateKey: adminPrivateKey }
-  : undefined;
+const adminCreds =
+  adminPrivateKey && adminClientEmail
+    ? {
+        projectId: FIREBASE_PROJECT,
+        clientEmail: adminClientEmail,
+        privateKey: adminPrivateKey,
+      }
+    : undefined;
 
 // Initialize Admin SDK
 let app;
 if (adminCreds) {
   const { initializeApp, cert } = await import("firebase-admin/app");
-  app = initializeApp({ projectId: FIREBASE_PROJECT, credential: cert(adminCreds) });
+  app = initializeApp({
+    projectId: FIREBASE_PROJECT,
+    credential: cert(adminCreds),
+  });
 } else {
   const { initializeApp } = await import("firebase-admin/app");
   app = initializeApp({ projectId: FIREBASE_PROJECT });
@@ -116,7 +126,9 @@ async function determineStatus(statusHistory) {
 }
 
 async function main() {
-  console.log(`🔍 Fetching request documents from project: ${FIREBASE_PROJECT}\n`);
+  console.log(
+    `🔍 Fetching request documents from project: ${FIREBASE_PROJECT}\n`
+  );
 
   // Fetch all request documents
   const snapshot = await requestsCollection.get();
@@ -178,7 +190,9 @@ async function main() {
   for (const key of sortedKeys) {
     const [status, year] = key.split(" ");
     const count = statusYearCounts[key];
-    console.log(`  ${status.padEnd(20)}  ${year.padEnd(4)}  ${String(count).padEnd(5)}`);
+    console.log(
+      `  ${status.padEnd(20)}  ${year.padEnd(4)}  ${String(count).padEnd(5)}`
+    );
   }
 
   // Show detailed per-request info
@@ -189,15 +203,21 @@ async function main() {
     console.log(`\n${key} (${requests.length} requests):`);
 
     for (const req of requests) {
-      const aliasPattern = /^SHP-\d{4}-\d{6}$/.test(req.tracking.internalTrackingId)
+      const aliasPattern = /^SHP-\d{4}-\d{6}$/.test(
+        req.tracking.internalTrackingId
+      )
         ? `→ alias: ${req.tracking.internalTrackingId}`
         : "→ already modern id";
 
-      console.log(`  - ${req.id}: status=${req.status}, year=${req.year}, ${aliasPattern}`);
+      console.log(
+        `  - ${req.id}: status=${req.status}, year=${req.year}, ${aliasPattern}`
+      );
 
       // Show what aliases exist on this request
       if (req.data.tracking && req.data.tracking.trackingAliases) {
-        console.log(`    trackingAliases: ${JSON.stringify(req.data.tracking.trackingAliases)}`);
+        console.log(
+          `    trackingAliases: ${JSON.stringify(req.data.tracking.trackingAliases)}`
+        );
       } else {
         console.log(`    trackingAliases: (none set)`);
       }
@@ -208,26 +228,40 @@ async function main() {
   console.log("\n=== Summary ===\n");
   console.log(`Total with old sequential IDs: ${totalWithTracking}`);
   console.log(`Total requests: ${totalFetched}`);
-  console.log(`Coverage: ${((totalWithTracking / totalFetched) * 100).toFixed(1)}%`);
+  console.log(
+    `Coverage: ${((totalWithTracking / totalFetched) * 100).toFixed(1)}%`
+  );
 
   if (!writeMode) {
     console.log("\n⚠️  DRY-RUN MODE: No changes will be made.");
     console.log("   Run with --write to actually apply alias mappings.\n");
     console.log("Proposed actions (dry-run):");
-    console.log("  1. Add trackingAliases field to each request with old sequential ID");
-    console.log("  2. Keep internalTrackingId as the source of truth for new requests");
-    console.log("  3. Update findRequest to consult trackingAliases after internalTrackingId");
-    console.log("  4. Gradually phase out old IDs as new requests use modern format\n");
+    console.log(
+      "  1. Add trackingAliases field to each request with old sequential ID"
+    );
+    console.log(
+      "  2. Keep internalTrackingId as the source of truth for new requests"
+    );
+    console.log(
+      "  3. Update findRequest to consult trackingAliases after internalTrackingId"
+    );
+    console.log(
+      "  4. Gradually phase out old IDs as new requests use modern format\n"
+    );
 
     // Show what would happen
-    const aliasCandidates = trackedRequests.filter(r =>
+    const aliasCandidates = trackedRequests.filter((r) =>
       /^SHP-\d{4}-\d{6}$/.test(r.tracking.internalTrackingId)
     );
 
-    console.log(`Would add trackingAliases to ${aliasCandidates.length} requests:`);
-    const uniqueIds = [...new Set(aliasCandidates.map(r => r.tracking.internalTrackingId))];
+    console.log(
+      `Would add trackingAliases to ${aliasCandidates.length} requests:`
+    );
+    const uniqueIds = [
+      ...new Set(aliasCandidates.map((r) => r.tracking.internalTrackingId)),
+    ];
     console.log(`   Unique old IDs: ${uniqueIds.length}`);
-    uniqueIds.forEach(id => console.log(`   - ${id}`));
+    uniqueIds.forEach((id) => console.log(`   - ${id}`));
   } else {
     console.log("\n✏️  WRITE MODE: Applying changes...\n");
 
@@ -252,10 +286,14 @@ async function main() {
 
     console.log(`Would update ${updated.length} requests`);
     if (skipped.length > 0) {
-      console.log(`Skipped ${skipped.length} requests (already have trackingAliases)`);
+      console.log(
+        `Skipped ${skipped.length} requests (already have trackingAliases)`
+      );
     }
 
-    console.log("\n✅ Write complete. (Review changes before confirming in production.)");
+    console.log(
+      "\n✅ Write complete. (Review changes before confirming in production.)"
+    );
   }
 }
 

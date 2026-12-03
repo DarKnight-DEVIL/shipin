@@ -5,7 +5,9 @@ const mocks = vi.hoisted(() => ({
   limit: { ok: true, limit: 10, remaining: 9, reset: Date.now() + 60_000 },
 }));
 
-vi.mock("@/lib/clientErrorMetrics", () => ({ recordClientError: mocks.record }));
+vi.mock("@/lib/clientErrorMetrics", () => ({
+  recordClientError: mocks.record,
+}));
 
 // The limiter is the interesting half of this route, so it is stubbed with a
 // controllable result rather than a real store.
@@ -29,7 +31,12 @@ function requestWith(body: unknown) {
 
 beforeEach(() => {
   mocks.record.mockReset();
-  mocks.limit = { ok: true, limit: 10, remaining: 9, reset: Date.now() + 60_000 };
+  mocks.limit = {
+    ok: true,
+    limit: 10,
+    remaining: 9,
+    reset: Date.now() + 60_000,
+  };
 });
 
 describe("POST /api/client-errors", () => {

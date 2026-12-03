@@ -29,7 +29,5 @@ export function stableHash(input: string): string {
     high = Math.imul(high, FNV_PRIME) >>> 0;
   }
 
-  return (
-    low.toString(16).padStart(8, "0") + high.toString(16).padStart(8, "0")
-  );
+  return low.toString(16).padStart(8, "0") + high.toString(16).padStart(8, "0");
 }

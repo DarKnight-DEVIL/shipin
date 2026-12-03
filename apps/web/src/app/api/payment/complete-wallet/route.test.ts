@@ -235,9 +235,7 @@ describe("POST /api/payment/complete-wallet", () => {
     });
     mockProcess.mockRejectedValue(new Error("INSUFFICIENT_BALANCE"));
 
-    const first = (await POST(
-      makeRequest({ requestId: "r1" })
-    )) as Response;
+    const first = (await POST(makeRequest({ requestId: "r1" }))) as Response;
 
     expect(first.status).toBe(400);
     await expect(first.json()).resolves.toMatchObject({
@@ -250,9 +248,7 @@ describe("POST /api/payment/complete-wallet", () => {
       token: "claim-1",
     });
 
-    const retry = (await POST(
-      makeRequest({ requestId: "r1" })
-    )) as Response;
+    const retry = (await POST(makeRequest({ requestId: "r1" }))) as Response;
 
     // Reaching the service at all is the point: a 409 here would be the bug.
     expect(retry.status).toBe(400);

@@ -204,7 +204,11 @@ describe("claimIdempotentRequest", () => {
   });
 
   it("replays a completed response without taking the claim", async () => {
-    const response = { status: 201, body: { success: true }, expiresAt: Date.now() + 60_000 };
+    const response = {
+      status: 201,
+      body: { success: true },
+      expiresAt: Date.now() + 60_000,
+    };
     mocks.redisGet.mockResolvedValue(response);
 
     const { claimIdempotentRequest } = await importWithRedis();
@@ -227,13 +231,11 @@ describe("claimIdempotentRequest", () => {
   });
 
   it("replays if the winner finished between the claim and the re-read", async () => {
-    mocks.redisGet
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        status: 201,
-        body: { success: true },
-        expiresAt: Date.now() + 60_000,
-      });
+    mocks.redisGet.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      status: 201,
+      body: { success: true },
+      expiresAt: Date.now() + 60_000,
+    });
     mocks.redisSet.mockResolvedValue(null);
 
     const { claimIdempotentRequest } = await importWithRedis();

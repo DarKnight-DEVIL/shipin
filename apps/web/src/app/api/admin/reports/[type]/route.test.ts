@@ -34,10 +34,7 @@ const REQUEST_URL = (type: string, query = "") =>
   });
 
 /** One Firestore doc shaped like a request with a captured payment. */
-const requestDoc = (
-  overrides: Record<string, unknown> = {},
-  id = "req-1"
-) => ({
+const requestDoc = (overrides: Record<string, unknown> = {}, id = "req-1") => ({
   id,
   data: () => ({
     createdAt: { toDate: () => new Date("2026-11-01T10:00:00Z") },
@@ -152,7 +149,10 @@ describe("GET /api/admin/reports/[type]", () => {
     expect(lines[1]).toContain("40");
     expect(lines[1]).toContain("60");
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "report.exported", targetId: "payments" })
+      expect.objectContaining({
+        action: "report.exported",
+        targetId: "payments",
+      })
     );
   });
 
@@ -177,7 +177,7 @@ describe("GET /api/admin/reports/[type]", () => {
 
   it("neutralises spreadsheet formula prefixes in exported fields", async () => {
     mockRequestsCollection([
-      requestDoc({ email: "=HYPERLINK(\"http://evil.example\")" }),
+      requestDoc({ email: '=HYPERLINK("http://evil.example")' }),
     ]);
 
     const res = await GET(REQUEST_URL("requests"), context("requests"));
@@ -277,7 +277,7 @@ describe("GET /api/admin/reports/[type]", () => {
     mockRequestsCollection([
       requestDoc({
         email: "a,b@shipin.test",
-        trackingId: "SHP-\"quoted\"",
+        trackingId: 'SHP-"quoted"',
         status: "+SUM(A1)@x",
       }),
     ]);
@@ -463,5 +463,4 @@ describe("GET /api/admin/reports/[type]", () => {
     expect(cursors).toHaveLength(1);
     expect(cursors[0]).toBe(first[299]);
   });
-
 });

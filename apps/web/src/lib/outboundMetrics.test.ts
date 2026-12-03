@@ -215,7 +215,10 @@ describe("outbound spike alert", () => {
   });
 
   it("addresses the App Check alert channel, falling back to the breach channel", () => {
-    vi.stubEnv("APP_CHECK_ALERT_WEBHOOK_URL", "https://discord.example/appcheck");
+    vi.stubEnv(
+      "APP_CHECK_ALERT_WEBHOOK_URL",
+      "https://discord.example/appcheck"
+    );
     expect(resolveOutboundAlertWebhookUrl()).toBe(
       "https://discord.example/appcheck"
     );

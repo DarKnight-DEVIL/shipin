@@ -52,9 +52,12 @@ describe("AgeVerificationSection", () => {
     render(<AgeVerificationSection />);
 
     await waitFor(() => {
-      expect(customerApiMock).toHaveBeenCalledWith("/api/user/age-verification", {
-        method: "GET",
-      });
+      expect(customerApiMock).toHaveBeenCalledWith(
+        "/api/user/age-verification",
+        {
+          method: "GET",
+        }
+      );
     });
 
     expect(getUserProfileMock).toHaveBeenCalledWith();
@@ -72,7 +75,8 @@ describe("AgeVerificationSection", () => {
         statusResponse({
           ageGate: {
             allowed: false,
-            error: "Users under 18 require verified parental consent per DPDP Act 2023",
+            error:
+              "Users under 18 require verified parental consent per DPDP Act 2023",
           },
         })
       );
@@ -89,7 +93,7 @@ describe("AgeVerificationSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
     await waitFor(() => {
-      expect(updateUserProfileMock).toHaveBeenCalledWith( {
+      expect(updateUserProfileMock).toHaveBeenCalledWith({
         dateOfBirth: "2012-01-01",
       });
     });
@@ -109,7 +113,8 @@ describe("AgeVerificationSection", () => {
         statusResponse({
           ageGate: {
             allowed: false,
-            error: "Users under 18 require verified parental consent per DPDP Act 2023",
+            error:
+              "Users under 18 require verified parental consent per DPDP Act 2023",
           },
         })
       )
@@ -132,14 +137,17 @@ describe("AgeVerificationSection", () => {
     );
 
     await waitFor(() => {
-      expect(customerApiMock).toHaveBeenCalledWith("/api/user/age-verification", {
-        method: "POST",
-        body: {
-          action: "request",
-          parentEmail: "parent@example.com",
-          method: "otp",
-        },
-      });
+      expect(customerApiMock).toHaveBeenCalledWith(
+        "/api/user/age-verification",
+        {
+          method: "POST",
+          body: {
+            action: "request",
+            parentEmail: "parent@example.com",
+            method: "otp",
+          },
+        }
+      );
     });
 
     expect(
@@ -153,15 +161,18 @@ describe("AgeVerificationSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /verify/i }));
 
     await waitFor(() => {
-      expect(customerApiMock).toHaveBeenCalledWith("/api/user/age-verification", {
-        method: "POST",
-        body: { action: "verify-otp", consentId: "consent-1", otp: "123456" },
-      });
+      expect(customerApiMock).toHaveBeenCalledWith(
+        "/api/user/age-verification",
+        {
+          method: "POST",
+          body: { action: "verify-otp", consentId: "consent-1", otp: "123456" },
+        }
+      );
     });
 
-    expect((await screen.findAllByText(/parental consent verified\./i)).length).toBeGreaterThan(
-      0
-    );
+    expect(
+      (await screen.findAllByText(/parental consent verified\./i)).length
+    ).toBeGreaterThan(0);
   });
 
   it("rejects a malformed code locally without calling the API", async () => {
@@ -170,7 +181,8 @@ describe("AgeVerificationSection", () => {
         statusResponse({
           ageGate: {
             allowed: false,
-            error: "Users under 18 require verified parental consent per DPDP Act 2023",
+            error:
+              "Users under 18 require verified parental consent per DPDP Act 2023",
           },
         })
       )
@@ -196,9 +208,7 @@ describe("AgeVerificationSection", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /verify/i }));
 
-    expect(
-      await screen.findByText(/enter the 6-digit code/i)
-    ).toBeTruthy();
+    expect(await screen.findByText(/enter the 6-digit code/i)).toBeTruthy();
     expect(customerApiMock).toHaveBeenCalledTimes(2);
   });
 });

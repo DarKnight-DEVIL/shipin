@@ -719,9 +719,13 @@ export const reportQuerySchema = z
   .refine((window) => window.from <= window.to, {
     message: "Give a from/to range of at most 92 days, with from not after to.",
   })
-  .refine((window) => window.to.getTime() - window.from.getTime() <= REPORT_WINDOW_MS, {
-    message: "Give a from/to range of at most 92 days, with from not after to.",
-  });
+  .refine(
+    (window) => window.to.getTime() - window.from.getTime() <= REPORT_WINDOW_MS,
+    {
+      message:
+        "Give a from/to range of at most 92 days, with from not after to.",
+    }
+  );
 
 /**
  * POST /api/admin/users/[uid]/delete - removing a throwaway account.

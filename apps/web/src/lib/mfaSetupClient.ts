@@ -19,7 +19,6 @@ type StatusResponse = {
   backupCodes?: unknown;
 };
 
-
 type TotpSetupResponse = {
   secret?: unknown;
   qrUrl?: unknown;

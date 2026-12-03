@@ -150,8 +150,7 @@ export function serializeError(error: unknown): {
    * see. `withErrorHandler` logs the same line, so errors that pass through it
    * are not logged twice.
    */
-  const isInternal =
-    err.code === "INTERNAL_ERROR" || err.status >= 500;
+  const isInternal = err.code === "INTERNAL_ERROR" || err.status >= 500;
   if (isInternal) {
     console.error("[API Error detail]", err.code, error);
   }
@@ -239,8 +238,9 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 function requestIdOf(candidate: unknown): string | undefined {
   if (!candidate || typeof candidate !== "object") return undefined;
 
-  const headers = (candidate as { headers?: { get?: (name: string) => string | null } })
-    .headers;
+  const headers = (
+    candidate as { headers?: { get?: (name: string) => string | null } }
+  ).headers;
 
   if (!headers || typeof headers.get !== "function") return undefined;
 

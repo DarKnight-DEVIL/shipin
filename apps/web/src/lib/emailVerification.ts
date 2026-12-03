@@ -77,15 +77,18 @@ export async function requestVerificationResend(
   } catch {
     return {
       status: "failed",
-      message: "Could not reach the server. Check your connection and try again.",
+      message:
+        "Could not reach the server. Check your connection and try again.",
     };
   }
 
   if (response.ok) return { status: "sent" };
 
-  const body = (await response.json().catch(() => null)) as
-    | { code?: string; error?: string; retryAfter?: number }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    code?: string;
+    error?: string;
+    retryAfter?: number;
+  } | null;
 
   if (body?.code === "ALREADY_VERIFIED") return { status: "already-verified" };
 
@@ -115,7 +118,9 @@ export type VerifyLinkResult =
  * moment it arrives, and a single-use link would then be spent before the customer
  * saw it. The page sends the token from its query string once a real browser runs.
  */
-export async function verifyEmailLink(token: string): Promise<VerifyLinkResult> {
+export async function verifyEmailLink(
+  token: string
+): Promise<VerifyLinkResult> {
   let response: Response;
 
   try {
@@ -127,13 +132,17 @@ export async function verifyEmailLink(token: string): Promise<VerifyLinkResult> 
   } catch {
     return {
       status: "failed",
-      message: "Could not reach the server. Check your connection and try again.",
+      message:
+        "Could not reach the server. Check your connection and try again.",
     };
   }
 
-  const body = (await response.json().catch(() => null)) as
-    | { success?: boolean; alreadyVerified?: boolean; error?: string; code?: string }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    alreadyVerified?: boolean;
+    error?: string;
+    code?: string;
+  } | null;
 
   if (response.ok && body?.success) {
     return {

@@ -35,12 +35,10 @@ vi.mock("firebase/auth", () => {
 });
 
 import {
-
   confirmSecondFactorChallenge,
   enrolledPhoneFactor,
   isMultiFactorRequired,
   startSecondFactorChallenge,
-
 } from "./firebaseMfa";
 
 const auth = {} as never;
@@ -104,7 +102,9 @@ describe("startSecondFactorChallenge", () => {
       hints: [{ factorId: "phone", phoneNumber: "+1******4567" }],
       session: "session-1",
     });
-    mocks.verifyPhoneNumber.mockRejectedValue({ code: "auth/too-many-requests" });
+    mocks.verifyPhoneNumber.mockRejectedValue({
+      code: "auth/too-many-requests",
+    });
 
     await expect(
       startSecondFactorChallenge(auth, {
@@ -141,8 +141,14 @@ describe("confirmSecondFactorChallenge", () => {
   it("turns a known Firebase code into its own sentence", async () => {
     // The mapping is what a person reads; an unmapped failure here used to surface as
     // a bare "FirebaseError: auth/..." page.
-    const resolver = { resolveSignIn: mocks.resolveSignIn, hints: [], session: "s" };
-    mocks.resolveSignIn.mockRejectedValue({ code: "auth/invalid-verification-code" });
+    const resolver = {
+      resolveSignIn: mocks.resolveSignIn,
+      hints: [],
+      session: "s",
+    };
+    mocks.resolveSignIn.mockRejectedValue({
+      code: "auth/invalid-verification-code",
+    });
 
     await expect(
       confirmSecondFactorChallenge(
@@ -156,7 +162,11 @@ describe("confirmSecondFactorChallenge", () => {
   });
 
   it("falls back to a generic message for an unknown or missing code", async () => {
-    const resolver = { resolveSignIn: mocks.resolveSignIn, hints: [], session: "s" };
+    const resolver = {
+      resolveSignIn: mocks.resolveSignIn,
+      hints: [],
+      session: "s",
+    };
 
     mocks.resolveSignIn.mockRejectedValueOnce(new Error("network down"));
     await expect(

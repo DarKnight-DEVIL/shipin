@@ -38,7 +38,8 @@ describe("provider-contract-daily workflow", () => {
   it("fails when the credentials are missing instead of skipping", () => {
     // Both jobs assert their secrets before installing dependencies, so a
     // renamed secret is an error rather than an empty green run.
-    const credentialGuards = workflow.match(/Missing repository secret\(s\)/g) ?? [];
+    const credentialGuards =
+      workflow.match(/Missing repository secret\(s\)/g) ?? [];
 
     expect(credentialGuards).toHaveLength(2);
   });
@@ -62,7 +63,10 @@ describe("provider-contract-daily workflow", () => {
 
 describe("firestore-backup workflow", () => {
   const backup = readFileSync(
-    path.resolve(import.meta.dirname, "../../../.github/workflows/firestore-backup.yml"),
+    path.resolve(
+      import.meta.dirname,
+      "../../../.github/workflows/firestore-backup.yml"
+    ),
     "utf8"
   );
 

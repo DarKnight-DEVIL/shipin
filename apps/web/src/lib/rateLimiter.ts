@@ -29,7 +29,6 @@ export interface RateLimitPolicy {
   message: string;
 }
 
-
 export interface SharedRateLimiter {
   record(request: Request): Promise<RateLimitResult>;
   getErrorCounts(

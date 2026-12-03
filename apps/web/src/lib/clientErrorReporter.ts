@@ -53,7 +53,10 @@ export interface InstallOptions {
  * touching the network.
  */
 export function installClientErrorReporter(
-  win: Pick<Window, "addEventListener" | "removeEventListener" | "location"> = window,
+  win: Pick<
+    Window,
+    "addEventListener" | "removeEventListener" | "location"
+  > = window,
   options: InstallOptions = {}
 ): () => void {
   const endpoint = options.endpoint ?? "/api/client-errors";

@@ -170,7 +170,7 @@ describe("useAdminWallet — crediting", () => {
       await result.current.handleAddCredits();
     });
 
-   expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(mocks.customerApi).toHaveBeenLastCalledWith(
       "/api/admin/wallet/credit",
       expect.objectContaining({
@@ -202,7 +202,7 @@ describe("useAdminWallet — crediting", () => {
       await result.current.handleAddCredits();
     });
 
-   // Exactly one POST: declining must not retry, and nothing was credited.
+    // Exactly one POST: declining must not retry, and nothing was credited.
     expect(mocks.customerApi).toHaveBeenCalledTimes(1);
     expect(result.current.successMessage).toBe("");
     expect(result.current.errorMessage).toBe("Credit not issued.");
@@ -285,4 +285,3 @@ describe("useAdminWallet — crediting", () => {
     expect(result.current.successMessage).toBe("");
   });
 });
-

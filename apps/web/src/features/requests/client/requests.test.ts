@@ -47,7 +47,6 @@ const docSnapshot = (data?: Record<string, unknown>, id = "req-1") => ({
   data: () => data,
 });
 
-
 beforeEach(() => {
   mocks.addDoc.mockReset().mockResolvedValue({ id: "req-new" });
   mocks.getDoc.mockReset().mockResolvedValue(docSnapshot({ userId: "user-1" }));
@@ -208,4 +207,3 @@ describe("subscriptions", () => {
     expect(emitError()).toBe(onError);
   });
 });
-

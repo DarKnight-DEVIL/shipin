@@ -37,15 +37,16 @@ export default function SmsEnrollmentCard({
     >
       <div className="space-y-3">
         <p className="text-sm text-slate-400">
-          An authenticator app is the second factor to use today: it works offline, it
-          is not tied to a phone number that can be ported, and it is the one this
-          account is checked against at sign-in.
+          An authenticator app is the second factor to use today: it works
+          offline, it is not tied to a phone number that can be ported, and it
+          is the one this account is checked against at sign-in.
         </p>
 
         {legacyNumber ? (
           <p className="text-sm text-amber-300">
-            This account was enrolled for SMS on {legacyNumber} before the feature was
-            withdrawn. That factor still applies at sign-in; it cannot be changed here.
+            This account was enrolled for SMS on {legacyNumber} before the
+            feature was withdrawn. That factor still applies at sign-in; it
+            cannot be changed here.
           </p>
         ) : null}
       </div>

@@ -55,7 +55,9 @@ const mocks = vi.hoisted(() => {
   const timeOf = (value: unknown): number => {
     if (value instanceof Date) return value.getTime();
     if (typeof value === "object" && value !== null && "toDate" in value) {
-      return ((value as { toDate: () => Date }).toDate() ?? new Date(0)).getTime();
+      return (
+        (value as { toDate: () => Date }).toDate() ?? new Date(0)
+      ).getTime();
     }
     return new Date(String(value)).getTime();
   };
@@ -145,7 +147,10 @@ function daysAgo(days: number): Date {
   return new Date(Date.now() - days * DAY);
 }
 
-function completedOrder(overrides: Partial<FakeDoc["fields"]> = {}, id = "ORDER-1") {
+function completedOrder(
+  overrides: Partial<FakeDoc["fields"]> = {},
+  id = "ORDER-1"
+) {
   mocks.state.orders.push({
     id,
     fields: {
@@ -162,10 +167,7 @@ function completedOrder(overrides: Partial<FakeDoc["fields"]> = {}, id = "ORDER-
   });
 }
 
-function paidRequest(
-  overrides: Partial<FakeDoc["fields"]> = {},
-  id = "req-1"
-) {
+function paidRequest(overrides: Partial<FakeDoc["fields"]> = {}, id = "req-1") {
   mocks.state.requests.push({
     id,
     fields: {

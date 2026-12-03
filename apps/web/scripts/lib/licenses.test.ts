@@ -24,7 +24,13 @@ import {
 
 describe("isPermitted", () => {
   it("accepts the permissive licences the app already ships on", () => {
-    for (const license of ["MIT", "ISC", "Apache-2.0", "BSD-3-Clause", "MPL-2.0"]) {
+    for (const license of [
+      "MIT",
+      "ISC",
+      "Apache-2.0",
+      "BSD-3-Clause",
+      "MPL-2.0",
+    ]) {
       expect(isPermitted(license), license).toBe(true);
     }
   });
@@ -77,12 +83,16 @@ describe("licenseIds", () => {
 
 describe("matchesPackage", () => {
   it("matches an exact name or a scope prefix", () => {
-    expect(matchesPackage("@splinetool/react-spline", "@splinetool/*")).toBe(true);
-    expect(matchesPackage("@splinetool/runtime", "@splinetool/*")).toBe(true);
-    expect(matchesPackage("country-state-city", "country-state-city")).toBe(true);
-    expect(matchesPackage("country-state-city-extra", "country-state-city")).toBe(
-      false
+    expect(matchesPackage("@splinetool/react-spline", "@splinetool/*")).toBe(
+      true
     );
+    expect(matchesPackage("@splinetool/runtime", "@splinetool/*")).toBe(true);
+    expect(matchesPackage("country-state-city", "country-state-city")).toBe(
+      true
+    );
+    expect(
+      matchesPackage("country-state-city-extra", "country-state-city")
+    ).toBe(false);
     expect(matchesPackage("anything", "*")).toBe(true);
   });
 });
@@ -103,7 +113,11 @@ describe("productionPackages", () => {
         "": { name: "root" },
         "apps/web": { name: "@shipin/web" },
         "node_modules/@shipin/web": { link: true, resolved: "apps/web" },
-        "node_modules/dev-tool": { version: "1.0.0", dev: true, license: "GPL-3.0" },
+        "node_modules/dev-tool": {
+          version: "1.0.0",
+          dev: true,
+          license: "GPL-3.0",
+        },
         "node_modules/mit-pkg": { version: "1.0.0", license: "MIT" },
         "node_modules/shared-pkg": { version: "1.0.0" },
       },
@@ -140,8 +154,14 @@ describe("checkLicenses", () => {
   });
 
   it("accepts a dated allowlist entry for the exact licence", () => {
-    const { violations, allowed }: { violations: unknown; allowed: Array<{ name: string; license: string; expires: string }> } = checkLicenses(packages, {
-            allowlist: [
+    const {
+      violations,
+      allowed,
+    }: {
+      violations: unknown;
+      allowed: Array<{ name: string; license: string; expires: string }>;
+    } = checkLicenses(packages, {
+      allowlist: [
         { package: "gpl-pkg", license: "GPL-3.0", expires: "2999-01-01" },
         { package: "unknown-pkg", license: MISSING, expires: "2999-01-01" },
       ],
@@ -155,15 +175,17 @@ describe("checkLicenses", () => {
 
   it("does not let an entry for another licence cover the package", () => {
     // @ts-nocheck
-    const { violations} = checkLicenses([packages[1]], {
-      allowlist: [{ package: "gpl-pkg", license: "MIT", expires: "2999-01-01" }],
+    const { violations } = checkLicenses([packages[1]], {
+      allowlist: [
+        { package: "gpl-pkg", license: "MIT", expires: "2999-01-01" },
+      ],
     });
 
     expect(violations.map((pkg) => pkg.name)).toEqual(["gpl-pkg"]);
   });
 
   it("fails on an expired entry even when nothing needs it", () => {
-        const { expired, violations } = checkLicenses([packages[0]], {
+    const { expired, violations } = checkLicenses([packages[0]], {
       allowlist: [
         { package: "gone-pkg", license: "GPL-3.0", expires: "2020-01-01" },
       ],

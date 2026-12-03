@@ -55,9 +55,8 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   vi.resetModules();
-  ({ createPayPalOrder, makeIdempotencyKey } = await import(
-    "./createPayPalOrder"
-  ));
+  ({ createPayPalOrder, makeIdempotencyKey } =
+    await import("./createPayPalOrder"));
 
   mocks.env.PAYPAL_API_URL = "https://paypal.test";
   mocks.env.PAYPAL_ENV = undefined;

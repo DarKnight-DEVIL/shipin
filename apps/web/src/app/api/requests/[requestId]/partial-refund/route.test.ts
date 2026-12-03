@@ -58,11 +58,13 @@ beforeEach(() => {
     profile: { uid: "user-1", role: "customer" },
   });
   mocks.request = { exists: true, data: () => offeredRequest() };
-  tx.get.mockReset().mockImplementation((ref: { kind: string }) =>
-    ref.kind === "wallets"
-      ? { exists: false, data: () => undefined }
-      : mocks.request
-  );
+  tx.get
+    .mockReset()
+    .mockImplementation((ref: { kind: string }) =>
+      ref.kind === "wallets"
+        ? { exists: false, data: () => undefined }
+        : mocks.request
+    );
   tx.set.mockReset();
   tx.update.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -95,7 +97,10 @@ describe("POST /api/requests/[requestId]/partial-refund", () => {
   });
 
   it("marks the offer accepted without moving money for the original method", async () => {
-    const response = await POST(post({ preference: "original_payment" }), context);
+    const response = await POST(
+      post({ preference: "original_payment" }),
+      context
+    );
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({

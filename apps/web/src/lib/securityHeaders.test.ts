@@ -207,8 +207,14 @@ describe("getProductionCSP", () => {
     // 'unsafe-inline' cannot be dropped for <script> blocks while routes are
     // prerendered, but the attribute form is a separate directive and stays
     // closed: an injected onclick="…" must not run. React never emits one.
-    const prod = await importWithEnv({ isDevelopment: false, isProduction: true });
-    const dev = await importWithEnv({ isDevelopment: true, isProduction: false });
+    const prod = await importWithEnv({
+      isDevelopment: false,
+      isProduction: true,
+    });
+    const dev = await importWithEnv({
+      isDevelopment: true,
+      isProduction: false,
+    });
 
     expect(cspDirective(prod.getProductionCSP(), "script-src-attr")).toBe(
       "script-src-attr 'none'"
@@ -419,7 +425,7 @@ describe("emulator connect sources", () => {
     const sources = cspSources(getDevCSP(), "connect-src");
 
     expect(
-      sources.filter((source) => source.startsWith("http://127.0.0.1")),
+      sources.filter((source) => source.startsWith("http://127.0.0.1"))
     ).toEqual([]);
   });
 });

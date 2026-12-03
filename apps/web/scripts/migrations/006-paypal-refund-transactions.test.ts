@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { stableHash } from "../../src/lib/stableHash.ts";
-import { collectRefundTransactions, up } from "./006-paypal-refund-transactions";
+import {
+  collectRefundTransactions,
+  up,
+} from "./006-paypal-refund-transactions";
 
 function fakeDb(requests: Record<string, Record<string, unknown>>) {
   const registry = new Map<string, Record<string, unknown>>();

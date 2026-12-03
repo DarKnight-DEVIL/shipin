@@ -270,7 +270,9 @@ describe("POST /api/admin/requests/[requestId]/refund-offer", () => {
       amount: 105,
     });
     expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: { amount: 105, reason: "Damaged in transit" } })
+      expect.objectContaining({
+        detail: { amount: 105, reason: "Damaged in transit" },
+      })
     );
   });
 

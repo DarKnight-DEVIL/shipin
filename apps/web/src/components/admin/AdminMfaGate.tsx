@@ -79,59 +79,62 @@ export default function AdminMfaGate({
   }, []);
 
   /** Load MFA session status from the server. */
-  const loadStatus = useCallback(async (current: MfaUser | null) => {
-    if (!current) {
-      setStatus("signed-out");
-      return;
-    }
-
-    try {
-      const idToken = await current.getIdToken();
-      const result = await getMfaSessionStatus(idToken);
-
-      setMethods(result.methods);
-
-      if (result.elevated) {
-        markElevated();
-        return;
-      }
-
-      if (result.methods.length === 0) {
-        setStatus("not-configured");
-        return;
-      }
-
-      setStatus("needs-code");
-
-      setMethod(result.methods[0]!);
-    } catch (requestError) {
-      if (
-        requestError instanceof MfaApiError &&
-        (requestError.code === "ADMIN_ACCESS_REQUIRED" ||
-          requestError.code === "USER_PROFILE_NOT_FOUND")
-      ) {
-        // Not an admin: AdminGuard owns that decision.
+  const loadStatus = useCallback(
+    async (current: MfaUser | null) => {
+      if (!current) {
         setStatus("signed-out");
         return;
       }
 
-      // A rejected App Check token is a browser or deployment problem. Showing
-      // the code form for it is what turned "reCAPTCHA could not run here" into
-      // "you forgot your authenticator": the user typed codes at an endpoint
-      // that never evaluated them.
-      if (
-        requestError instanceof MfaApiError &&
-        requestError.code === "APP_CHECK_FAILED"
-      ) {
-        setStatus("blocked");
-        setError(null);
-        return;
-      }
+      try {
+        const idToken = await current.getIdToken();
+        const result = await getMfaSessionStatus(idToken);
 
-      setStatus("needs-code");
-      setError("Could not check verification status. Try again.");
-    }
-  }, [markElevated]);
+        setMethods(result.methods);
+
+        if (result.elevated) {
+          markElevated();
+          return;
+        }
+
+        if (result.methods.length === 0) {
+          setStatus("not-configured");
+          return;
+        }
+
+        setStatus("needs-code");
+
+        setMethod(result.methods[0]!);
+      } catch (requestError) {
+        if (
+          requestError instanceof MfaApiError &&
+          (requestError.code === "ADMIN_ACCESS_REQUIRED" ||
+            requestError.code === "USER_PROFILE_NOT_FOUND")
+        ) {
+          // Not an admin: AdminGuard owns that decision.
+          setStatus("signed-out");
+          return;
+        }
+
+        // A rejected App Check token is a browser or deployment problem. Showing
+        // the code form for it is what turned "reCAPTCHA could not run here" into
+        // "you forgot your authenticator": the user typed codes at an endpoint
+        // that never evaluated them.
+        if (
+          requestError instanceof MfaApiError &&
+          requestError.code === "APP_CHECK_FAILED"
+        ) {
+          setStatus("blocked");
+          setError(null);
+          return;
+        }
+
+        setStatus("needs-code");
+        setError("Could not check verification status. Try again.");
+      }
+    },
+    [markElevated]
+  );
 
   /** Bootstrap status on auth state change. */
   useEffect(() => {
@@ -212,8 +215,8 @@ export default function AdminMfaGate({
                 : status === "not-configured"
                   ? "No MFA method configured"
                   : status === "signed-out"
-                      ? "Not signed in as admin"
-                      : "Checking verification status…"}
+                    ? "Not signed in as admin"
+                    : "Checking verification status…"}
           </span>
 
           {canElevate && !formOpen ? (

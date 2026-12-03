@@ -73,7 +73,8 @@ export interface BreachNoticeDraft {
 }
 
 function formatWhen(value: Date | null | undefined): string {
-  if (!value || Number.isNaN(value.getTime())) return "time not yet established";
+  if (!value || Number.isNaN(value.getTime()))
+    return "time not yet established";
   return `${value.toISOString()} (UTC)`;
 }
 
@@ -156,7 +157,8 @@ export function buildBoardInitialIntimation(
 ): BreachNoticeDraft {
   const missing: string[] = [];
   if (!input.description.trim()) missing.push("description");
-  if (!input.locationOfOccurrence?.trim()) missing.push("location of occurrence");
+  if (!input.locationOfOccurrence?.trim())
+    missing.push("location of occurrence");
   if (!input.likelyImpact?.length) missing.push("likely impact");
 
   const body = [
@@ -203,13 +205,17 @@ export function buildBoardDetailedReport(
 ): BreachNoticeDraft {
   const missing: string[] = [];
   if (!input.description.trim()) missing.push("description");
-  if (!input.locationOfOccurrence?.trim()) missing.push("location of occurrence");
+  if (!input.locationOfOccurrence?.trim())
+    missing.push("location of occurrence");
   if (!input.likelyImpact?.length) missing.push("likely impact");
   if (!input.rootCause?.trim()) missing.push("root cause");
   if (!input.causeFindings?.trim()) missing.push("cause findings");
   if (!input.mitigationMeasures?.length) missing.push("mitigation measures");
   if (!input.remedialMeasures?.length) missing.push("remedial measures");
-  if (input.principalNoticesSent === null || input.principalNoticesSent === undefined) {
+  if (
+    input.principalNoticesSent === null ||
+    input.principalNoticesSent === undefined
+  ) {
     missing.push("principal notice count");
   }
 
@@ -246,7 +252,8 @@ export function buildBoardDetailedReport(
     lines(input.remedialMeasures),
     "",
     "(vi) Report on intimations given to affected Data Principals",
-    input.principalNoticesSent === null || input.principalNoticesSent === undefined
+    input.principalNoticesSent === null ||
+    input.principalNoticesSent === undefined
       ? "Not yet established."
       : `Each affected Data Principal was intimated without delay through their account or registered contact; ${input.principalNoticesSent} notices were sent.`,
     "",
@@ -285,7 +292,10 @@ export function breachFilingDeadlines(
   discoveredAt: Date
 ): BreachFilingDeadlines {
   return {
-    boardDetailedReportDueAt: addHours(discoveredAt, BOARD_DETAILED_REPORT_HOURS),
+    boardDetailedReportDueAt: addHours(
+      discoveredAt,
+      BOARD_DETAILED_REPORT_HOURS
+    ),
     certInReportDueAt: addHours(discoveredAt, CERT_IN_REPORT_HOURS),
   };
 }
@@ -311,17 +321,15 @@ export interface BreachFilingStatus {
  * created with even if this module's constants change later. An extension
  * granted in writing stops the overdue flag but not the countdown figure.
  */
-export function breachFilingStatus(
-  params: {
-    discoveredAt: Date;
-    boardReportDueAt?: Date | null;
-    certInReportDueAt?: Date | null;
-    filing?: BreachFilingRecord | null;
-    /** CERT-In reporting only applies when the breach is a cyber incident. */
-    cyberIncident?: boolean;
-    now?: Date;
-  }
-): BreachFilingStatus {
+export function breachFilingStatus(params: {
+  discoveredAt: Date;
+  boardReportDueAt?: Date | null;
+  certInReportDueAt?: Date | null;
+  filing?: BreachFilingRecord | null;
+  /** CERT-In reporting only applies when the breach is a cyber incident. */
+  cyberIncident?: boolean;
+  now?: Date;
+}): BreachFilingStatus {
   const now = params.now ?? new Date();
   const filing = params.filing ?? {};
   const due =
@@ -344,7 +352,9 @@ export function breachFilingStatus(
     certInReported: Boolean(filing.certInReportedAt),
     hoursUntilBoardReport,
     boardReportOverdue:
-      !boardDetailedReportFiled && !boardExtensionGranted && hoursUntilBoardReport < 0,
+      !boardDetailedReportFiled &&
+      !boardExtensionGranted &&
+      hoursUntilBoardReport < 0,
     certInOverdue:
       params.cyberIncident === true &&
       !filing.certInReportedAt &&

@@ -270,8 +270,9 @@ describe("readAndValidateBody", () => {
       reason: "schema",
       error: "Invalid request body.",
       // The first issue, verbatim, for routes that talk to a human.
-      message: expectedIssue.success ? undefined : expectedIssue.error.issues[0]
-        .message,
+      message: expectedIssue.success
+        ? undefined
+        : expectedIssue.error.issues[0].message,
     });
   });
 });

@@ -42,7 +42,12 @@ vi.mock("@/lib/pageSession", () => ({
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: () => ({
-      doc: () => ({ get: async () => ({ exists: h.profile !== null, data: () => h.profile }) }),
+      doc: () => ({
+        get: async () => ({
+          exists: h.profile !== null,
+          data: () => h.profile,
+        }),
+      }),
     }),
   },
 }));
@@ -62,9 +67,9 @@ beforeEach(() => {
 
 describe("admin layout gate", () => {
   it("redirects to sign-in when there is no page session", async () => {
-    await expect(
-      AdminLayout({ children: <p>admin</p> })
-    ).rejects.toThrow("NEXT_REDIRECT:/login?next=%2Fadmin%2Fdashboard");
+    await expect(AdminLayout({ children: <p>admin</p> })).rejects.toThrow(
+      "NEXT_REDIRECT:/login?next=%2Fadmin%2Fdashboard"
+    );
 
     expect(h.redirects).toHaveLength(1);
   });
@@ -73,9 +78,9 @@ describe("admin layout gate", () => {
     h.cookieValue = "forged";
     h.session = null;
 
-    await expect(
-      AdminLayout({ children: <p>admin</p> })
-    ).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(AdminLayout({ children: <p>admin</p> })).rejects.toThrow(
+      "NEXT_REDIRECT:/login"
+    );
   });
 
   it("redirects a signed-in customer to the customer app", async () => {
@@ -83,9 +88,9 @@ describe("admin layout gate", () => {
     h.session = { uid: "customer-1", expiresAt: 0 };
     h.profile = { role: "customer" };
 
-    await expect(
-      AdminLayout({ children: <p>admin</p> })
-    ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(AdminLayout({ children: <p>admin</p> })).rejects.toThrow(
+      "NEXT_REDIRECT:/dashboard"
+    );
   });
 
   it("redirects an admin whose account is banned", async () => {
@@ -93,9 +98,9 @@ describe("admin layout gate", () => {
     h.session = { uid: "admin-1", expiresAt: 0 };
     h.profile = { role: "admin", banned: true };
 
-    await expect(
-      AdminLayout({ children: <p>admin</p> })
-    ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(AdminLayout({ children: <p>admin</p> })).rejects.toThrow(
+      "NEXT_REDIRECT:/dashboard"
+    );
   });
 
   it("redirects when the profile document is missing", async () => {
@@ -103,9 +108,9 @@ describe("admin layout gate", () => {
     h.session = { uid: "ghost", expiresAt: 0 };
     h.profile = null;
 
-    await expect(
-      AdminLayout({ children: <p>admin</p> })
-    ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+    await expect(AdminLayout({ children: <p>admin</p> })).rejects.toThrow(
+      "NEXT_REDIRECT:/dashboard"
+    );
   });
 
   it("renders the admin shell for a verified administrator", async () => {

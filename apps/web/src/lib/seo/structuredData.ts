@@ -136,7 +136,9 @@ export function breadcrumbSchema(
  * an address) would otherwise close the element and drop the rest of the
  * markup into the page. JSON parsers read the escape back as plain text.
  */
-export function serializeJsonLd(data: JsonLdNode | readonly JsonLdNode[]): string {
+export function serializeJsonLd(
+  data: JsonLdNode | readonly JsonLdNode[]
+): string {
   const payload: JsonLdNode = Array.isArray(data)
     ? { "@context": "https://schema.org", "@graph": data }
     : { "@context": "https://schema.org", ...data };

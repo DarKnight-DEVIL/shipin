@@ -293,7 +293,7 @@ describe("compliance rights escalation", () => {
       expect.stringContaining("Rights request escalated")
     );
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("\"requestId\":\"rights-1\"")
+      expect.stringContaining('"requestId":"rights-1"')
     );
 
     warn.mockRestore();

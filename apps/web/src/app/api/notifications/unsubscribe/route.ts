@@ -43,7 +43,10 @@ function confirmationPage(status: number, heading: string, body: string) {
 </main>
 </body>
 </html>`,
-    { status, headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" } }
+    {
+      status,
+      headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" },
+    }
   );
 }
 
@@ -86,7 +89,11 @@ export async function POST(request: NextRequest) {
   const ok = await applyUnsubscribe(uid, token);
   if (!ok) {
     return NextResponse.json(
-      { success: false, error: "Invalid unsubscribe link.", code: "INVALID_TOKEN" },
+      {
+        success: false,
+        error: "Invalid unsubscribe link.",
+        code: "INVALID_TOKEN",
+      },
       { status: 400, headers: NO_STORE }
     );
   }

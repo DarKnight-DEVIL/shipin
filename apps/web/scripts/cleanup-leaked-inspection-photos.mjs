@@ -9,7 +9,11 @@
 // It is a manually-run cleanup tool for objects leaked before the
 // two-phase upload fix was deployed.
 
-import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  ListObjectsV2Command,
+  DeleteObjectCommand,
+} from "@aws-sdk/client-s3";
 import { getFirestore } from "firebase-admin/firestore";
 
 // ---- Configuration ----
@@ -45,7 +49,9 @@ function extractRequestIdFromKey(key) {
 
 // ---- List all objects under inspection/ ----
 async function listInspectionObjects() {
-  console.log(`🔎  Listing objects with prefix "${PREFIX}" in bucket "${R2_BUCKET}"...`);
+  console.log(
+    `🔎  Listing objects with prefix "${PREFIX}" in bucket "${R2_BUCKET}"...`
+  );
 
   const command = new ListObjectsV2Command({
     Bucket: R2_BUCKET,
@@ -105,21 +111,27 @@ async function main() {
   }
 
   if (orphanKeys.length === 0) {
-    console.log("✅  All inspection objects have corresponding request documents.");
+    console.log(
+      "✅  All inspection objects have corresponding request documents."
+    );
     process.exit(0);
   }
 
-  console.log(`⚠️  Found ${orphanKeys.length} orphaned inspection photo key(s)`);
-  console.log("   (objects whose request document no longer exists in Firestore)\n");
+  console.log(
+    `⚠️  Found ${orphanKeys.length} orphaned inspection photo key(s)`
+  );
+  console.log(
+    "   (objects whose request document no longer exists in Firestore)\n"
+  );
 
   // Report each orphan
   for (let i = 0; i < orphanKeys.length; i++) {
     const key = orphanKeys[i];
     const lastModified = objects.get(key);
-    const dateStr = lastModified ? lastModified.toISOString().split("T")[0] : "unknown date";
-    console.log(
-      `   ${i + 1}. ${key} (last modified: ${dateStr})`
-    );
+    const dateStr = lastModified
+      ? lastModified.toISOString().split("T")[0]
+      : "unknown date";
+    console.log(`   ${i + 1}. ${key} (last modified: ${dateStr})`);
   }
 
   if (DRY_RUN) {
@@ -129,14 +141,18 @@ async function main() {
   }
 
   // Execute deletion
-  console.log(`\n🗑  Preparing to delete ${orphanKeys.length} orphaned key(s)...`);
+  console.log(
+    `\n🗑  Preparing to delete ${orphanKeys.length} orphaned key(s)...`
+  );
   let deleted = 0;
   for (const key of orphanKeys) {
     try {
-      await s3Client.send(new DeleteObjectCommand({
-        Bucket: R2_BUCKET,
-        Key: key,
-      }));
+      await s3Client.send(
+        new DeleteObjectCommand({
+          Bucket: R2_BUCKET,
+          Key: key,
+        })
+      );
       deleted++;
       console.log(`   ✓ Deleted: ${key}`);
     } catch (err) {
@@ -144,7 +160,9 @@ async function main() {
     }
   }
 
-  console.log(`\n✅  Complete: deleted ${deleted}/${orphanKeys.length} key(s).`);
+  console.log(
+    `\n✅  Complete: deleted ${deleted}/${orphanKeys.length} key(s).`
+  );
   process.exit(0);
 }
 

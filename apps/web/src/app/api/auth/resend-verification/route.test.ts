@@ -112,7 +112,9 @@ describe("POST /api/auth/resend-verification", () => {
       expect.objectContaining({
         to: "customer@example.com",
         subject: expect.stringContaining("Verify"),
-        text: expect.stringMatching(/\/verify-email\?token=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/),
+        text: expect.stringMatching(
+          /\/verify-email\?token=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/
+        ),
       })
     );
     expect(mocks.profileSet).toHaveBeenCalledWith(
@@ -172,7 +174,9 @@ describe("POST /api/auth/resend-verification", () => {
 
   it("enforces the cooldown and says how long to wait", async () => {
     mocks.profileGet.mockResolvedValue(
-      profile({ verificationEmailSentAt: Timestamp.fromMillis(Date.now() - 5000) })
+      profile({
+        verificationEmailSentAt: Timestamp.fromMillis(Date.now() - 5000),
+      })
     );
 
     const response = await POST(request("token"));

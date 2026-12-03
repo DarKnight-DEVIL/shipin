@@ -27,7 +27,8 @@ import { serverEnv, clientEnv } from "@/config/env";
 
 import { fetchWithTimeout } from "./http";
 
-const ASSESSMENTS_URL = "https://recaptchaenterprise.googleapis.com/v1/projects";
+const ASSESSMENTS_URL =
+  "https://recaptchaenterprise.googleapis.com/v1/projects";
 
 /** The action every token this gate accepts must be bound to. */
 export const LOGIN_CAPTCHA_ACTION = "login_intent";
@@ -79,7 +80,12 @@ export interface CaptchaVerdict {
   passed: boolean;
   score: number | null;
   /** Why it failed, for the log; never sent to the client. */
-  reason?: "not-configured" | "invalid-token" | "action-mismatch" | "low-score" | "assessment-unavailable";
+  reason?:
+    | "not-configured"
+    | "invalid-token"
+    | "action-mismatch"
+    | "low-score"
+    | "assessment-unavailable";
 }
 
 interface AssessmentResponse {

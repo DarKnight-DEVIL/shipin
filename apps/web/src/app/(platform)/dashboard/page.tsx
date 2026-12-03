@@ -199,9 +199,7 @@ export default function DashboardPage() {
 
       {/* Shown only while something is left to do; hides itself when the
           account is verified and has a request. */}
-      {!loading && (
-        <GettingStarted hasRequests={requests.length > 0} />
-      )}
+      {!loading && <GettingStarted hasRequests={requests.length > 0} />}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section

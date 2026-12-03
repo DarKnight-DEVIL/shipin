@@ -29,7 +29,7 @@ export const DYNAMIC_APP_ROUTES: readonly string[] = [
   "/requests/[id]",
   "/requests/[id]/invoice",
   "/shipment/[id]",
-  "/track/[trackingId]"
+  "/track/[trackingId]",
 ];
 
 /**
@@ -59,7 +59,7 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/thank-you",
   "/track",
   "/verify-email",
-  "/wallet"
+  "/wallet",
 ];
 
 /**
@@ -72,5 +72,5 @@ export const SHARED_INLINE_SCRIPT_HASHES: readonly string[] = [
   "OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=",
   "QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=",
   "p7GE78bbMHDrE4IWzpiMSttAsTpUu7wwi5/wvnH54Os=",
-  "zjP2BXYgSCCnXNMXI2IL1yRydoQdsGR/uCCr6kyKsD0="
+  "zjP2BXYgSCCnXNMXI2IL1yRydoQdsGR/uCCr6kyKsD0=",
 ];

@@ -1,6 +1,12 @@
 import "server-only";
 
-import { cert, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
+import {
+  cert,
+  getApps,
+  initializeApp,
+  type App,
+  type ServiceAccount,
+} from "firebase-admin/app";
 
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
@@ -81,4 +87,3 @@ export const adminAuth = new Proxy({} as ReturnType<typeof getAuth>, {
     return typeof value === "function" ? value.bind(auth) : value;
   },
 });
-

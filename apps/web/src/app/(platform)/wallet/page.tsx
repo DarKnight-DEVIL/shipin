@@ -119,10 +119,10 @@ export default function WalletPage() {
   return (
     <div className="app-page">
       {/*
-        * No "top up" action. Customers no longer load their own wallet: credit is
-        * issued by an administrator for a specific case (a goodwill amount, a refund
-        * settled as credit), so the page is a statement rather than a checkout.
-        */}
+       * No "top up" action. Customers no longer load their own wallet: credit is
+       * issued by an administrator for a specific case (a goodwill amount, a refund
+       * settled as credit), so the page is a statement rather than a checkout.
+       */}
       <PageHeader
         title="Wallet"
         subtitle="Balance and activity for ShipIN payments"

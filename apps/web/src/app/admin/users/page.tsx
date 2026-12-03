@@ -147,7 +147,11 @@ export default function AdminUsersPage() {
    * request already checks, so the block bites on the customer's next call.
    * Like the verification override, the reason is mandatory and audited.
    */
-  async function setBlocked(user: AdminUserRow, action: "suspend" | "unsuspend", reason: string) {
+  async function setBlocked(
+    user: AdminUserRow,
+    action: "suspend" | "unsuspend",
+    reason: string
+  ) {
     setBusyUid(user.uid);
     setError(null);
     setMessage(null);
@@ -443,11 +447,12 @@ export default function AdminUsersPage() {
                       )}
 
                       {/*
-                        * Admins are refused by the server (it protects the console from
-                        * deleting its own owner) and so is your own account, so neither
-                        * offers a button that would only fail.
-                        */}
-                      {user.role === "admin" || user.uid === signedInUid ? null : (
+                       * Admins are refused by the server (it protects the console from
+                       * deleting its own owner) and so is your own account, so neither
+                       * offers a button that would only fail.
+                       */}
+                      {user.role === "admin" ||
+                      user.uid === signedInUid ? null : (
                         <button
                           type="button"
                           onClick={() => {
@@ -484,22 +489,32 @@ export default function AdminUsersPage() {
                           htmlFor={`block-reason-${user.uid}`}
                           className="sr-only"
                         >
-                          Reason for {user.blocked ? "unsuspending" : "suspending"} {user.email || user.uid}
+                          Reason for{" "}
+                          {user.blocked ? "unsuspending" : "suspending"}{" "}
+                          {user.email || user.uid}
                         </label>
                         <input
                           id={`block-reason-${user.uid}`}
                           value={blockReason}
-                          onChange={(event) => setBlockReason(event.target.value)}
+                          onChange={(event) =>
+                            setBlockReason(event.target.value)
+                          }
                           autoFocus
                           required
                           minLength={3}
                           maxLength={200}
-                          placeholder={user.blocked ? "Why re-enable, e.g. customer appealed" : "Why, e.g. chargeback under review"}
+                          placeholder={
+                            user.blocked
+                              ? "Why re-enable, e.g. customer appealed"
+                              : "Why, e.g. chargeback under review"
+                          }
                           className="w-full max-w-xs rounded-lg border border-orange-500/40 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-orange-400"
                         />
                         <button
                           type="submit"
-                          disabled={busyUid !== null || blockReason.trim().length < 3}
+                          disabled={
+                            busyUid !== null || blockReason.trim().length < 3
+                          }
                           className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-orange-400 disabled:opacity-50"
                         >
                           {busyUid === user.uid
@@ -538,7 +553,9 @@ export default function AdminUsersPage() {
                         <input
                           id={`verify-reason-${user.uid}`}
                           value={verifyReason}
-                          onChange={(event) => setVerifyReason(event.target.value)}
+                          onChange={(event) =>
+                            setVerifyReason(event.target.value)
+                          }
                           autoFocus
                           required
                           minLength={3}
@@ -548,7 +565,9 @@ export default function AdminUsersPage() {
                         />
                         <button
                           type="submit"
-                          disabled={busyUid !== null || verifyReason.trim().length < 3}
+                          disabled={
+                            busyUid !== null || verifyReason.trim().length < 3
+                          }
                           className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
                         >
                           {busyUid === user.uid ? "Verifying…" : "Confirm"}
@@ -678,10 +697,10 @@ function DeleteAccountPanel({
           id="delete-account-warning"
           className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
         >
-          The sign-in account and its profile are removed permanently. This cannot be
-          undone. Accounts with orders or wallet history are refused here - those go
-          through the customer&apos;s erasure flow, which anonymises and keeps the
-          financial records.
+          The sign-in account and its profile are removed permanently. This
+          cannot be undone. Accounts with orders or wallet history are refused
+          here - those go through the customer&apos;s erasure flow, which
+          anonymises and keeps the financial records.
         </p>
 
         <div className="space-y-2">
@@ -708,7 +727,8 @@ function DeleteAccountPanel({
             htmlFor="delete-account-email"
             className="block text-xs font-medium text-slate-300"
           >
-            Type <span className="font-mono text-slate-200">{accountEmail}</span> to
+            Type{" "}
+            <span className="font-mono text-slate-200">{accountEmail}</span> to
             confirm
           </label>
           <input

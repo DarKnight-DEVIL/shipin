@@ -13,10 +13,9 @@
 
 import dynamic from "next/dynamic";
 
-const OfflineBanner = dynamic(
-  () => import("@/components/ui/OfflineBanner"),
-  { ssr: false }
-);
+const OfflineBanner = dynamic(() => import("@/components/ui/OfflineBanner"), {
+  ssr: false,
+});
 
 const SessionExpiryGuard = dynamic(
   () => import("@/components/SessionExpiryGuard"),

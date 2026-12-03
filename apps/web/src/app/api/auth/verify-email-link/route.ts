@@ -9,7 +9,10 @@ import {
   verificationTokenMatches,
   verificationVersion,
 } from "@/lib/emailVerificationTokens";
-import { emailVerificationTokenBodySchema, readAndValidateBody } from "@/lib/validation";
+import {
+  emailVerificationTokenBodySchema,
+  readAndValidateBody,
+} from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -57,7 +60,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     return NextResponse.json(
       {
         success: false,
-        error: "Email verification links are not configured on this deployment.",
+        error:
+          "Email verification links are not configured on this deployment.",
         code: "LINK_SIGNING_NOT_CONFIGURED",
       },
       { status: 503, headers: NO_STORE }

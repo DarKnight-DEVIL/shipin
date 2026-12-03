@@ -35,7 +35,7 @@ import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 
 const onEmulator = Boolean(
   process.env.FIRESTORE_EMULATOR_HOST?.trim() &&
-    process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim()
+  process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim()
 );
 
 /** Unique per run, so a re-run never reads a previous run's leftovers. */
@@ -82,8 +82,12 @@ describe.skipIf(!onEmulator)("Firebase Admin SDK contract", () => {
     // The shape the webhook uses: read both, then move the request and the
     // payment order together. A half-applied version is the drift the daily
     // reconciliation job exists to detect.
-    const requestRef = adminDb.collection("contract-admin-requests").doc(`req-${run}`);
-    const orderRef = adminDb.collection("contract-admin-orders").doc(`order-${run}`);
+    const requestRef = adminDb
+      .collection("contract-admin-requests")
+      .doc(`req-${run}`);
+    const orderRef = adminDb
+      .collection("contract-admin-orders")
+      .doc(`order-${run}`);
 
     await requestRef.set({ status: "awaiting_payment" });
     await orderRef.set({ status: "created" });

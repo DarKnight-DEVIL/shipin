@@ -39,7 +39,10 @@ describe("useUnreadNotifications", () => {
 
     mocks.subscribeToNotifications.mockImplementation(
       (_uid: string, callback: (items: unknown[]) => void) => {
-        callback([{ id: "n-1", read: false }, { id: "n-2", read: true }]);
+        callback([
+          { id: "n-1", read: false },
+          { id: "n-2", read: true },
+        ]);
         return vi.fn();
       }
     );

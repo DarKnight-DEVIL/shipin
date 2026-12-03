@@ -40,7 +40,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 
 const onEmulator = Boolean(
   process.env.FIRESTORE_EMULATOR_HOST?.trim() &&
-    process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim()
+  process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim()
 );
 
 /** Unique per run, so a re-run never reads a previous run's leftovers. */

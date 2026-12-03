@@ -113,7 +113,10 @@ function dynamicChunks(buildDir, pageDir) {
     if (start !== -1) {
       try {
         const manifest = JSON.parse(
-          source.slice(start + 4).trim().replace(/;\s*$/, "")
+          source
+            .slice(start + 4)
+            .trim()
+            .replace(/;\s*$/, "")
         );
 
         for (const module of Object.values(manifest.clientModules ?? {})) {

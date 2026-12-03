@@ -63,16 +63,18 @@ function routeApi(method: string | undefined) {
 }
 
 beforeEach(() => {
-  h.customerApi.mockReset().mockImplementation((_url, init) =>
-    routeApi((init as { method?: string } | undefined)?.method)
-  );
+  h.customerApi
+    .mockReset()
+    .mockImplementation((_url, init) =>
+      routeApi((init as { method?: string } | undefined)?.method)
+    );
   // Mirrors Firebase: the listener fires immediately, which is what loads the list.
-  h.onAuthStateChanged.mockReset().mockImplementation(
-    (_auth: unknown, callback: () => void) => {
+  h.onAuthStateChanged
+    .mockReset()
+    .mockImplementation((_auth: unknown, callback: () => void) => {
       void callback();
       return () => {};
-    }
-  );
+    });
 });
 
 describe("AdminUsersPage: verify email", () => {
@@ -133,9 +135,7 @@ describe("AdminUsersPage: verify email", () => {
 
     // The operator is told the customer still has to re-authenticate, because the
     // cached token keeps the old claim for up to an hour.
-    expect(
-      await screen.findByText(/must sign out and back in/i)
-    ).toBeTruthy();
+    expect(await screen.findByText(/must sign out and back in/i)).toBeTruthy();
     expect(screen.queryByText("Email unverified")).toBeNull();
   });
 
@@ -146,7 +146,11 @@ describe("AdminUsersPage: verify email", () => {
       }
 
       return Promise.reject(
-        new CustomerApiError("This account's email is already verified.", "ALREADY_VERIFIED", 409)
+        new CustomerApiError(
+          "This account's email is already verified.",
+          "ALREADY_VERIFIED",
+          409
+        )
       );
     });
 
@@ -171,7 +175,11 @@ describe("AdminUsersPage: verify email", () => {
       }
 
       return Promise.reject(
-        new CustomerApiError("Administrator access required.", "ADMIN_ACCESS_REQUIRED", 403)
+        new CustomerApiError(
+          "Administrator access required.",
+          "ADMIN_ACCESS_REQUIRED",
+          403
+        )
       );
     });
 

@@ -58,7 +58,9 @@ export function buildConsent(
 }
 
 /** localStorage access that cannot throw (Safari private mode, disabled storage). */
-export function readConsent(storage: Storage | undefined): ConsentRecord | null {
+export function readConsent(
+  storage: Storage | undefined
+): ConsentRecord | null {
   if (!storage) return null;
 
   try {
@@ -68,7 +70,10 @@ export function readConsent(storage: Storage | undefined): ConsentRecord | null 
   }
 }
 
-export function writeConsent(storage: Storage | undefined, record: ConsentRecord) {
+export function writeConsent(
+  storage: Storage | undefined,
+  record: ConsentRecord
+) {
   if (!storage) return;
 
   try {

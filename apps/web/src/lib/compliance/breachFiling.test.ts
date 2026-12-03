@@ -55,7 +55,9 @@ describe("buildDataPrincipalBreachNotice", () => {
     expect(draft.body).toContain("Section 8(6)");
     expect(draft.body).toContain("Rule 7(1)");
     expect(draft.body).toContain("A public-read bucket");
-    expect(draft.body).toContain("Photos and delivery addresses could be viewed");
+    expect(draft.body).toContain(
+      "Photos and delivery addresses could be viewed"
+    );
     expect(draft.body).toContain("Bucket made private");
     expect(draft.body).toContain("Watch for unexpected contact");
     expect(draft.body).toContain("privacy@shipin.example");
@@ -121,10 +123,7 @@ describe("buildBoardDetailedReport", () => {
       completeInput({ causeFindings: null, principalNoticesSent: null })
     );
 
-    expect(draft.missing).toEqual([
-      "cause findings",
-      "principal notice count",
-    ]);
+    expect(draft.missing).toEqual(["cause findings", "principal notice count"]);
   });
 });
 

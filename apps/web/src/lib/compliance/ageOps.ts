@@ -245,9 +245,7 @@ export type AgeGateResult = { allowed: true } | AgeGateRejection;
  * Age gate middleware - reject requests from unverified children and from
  * accounts whose age is unknown.
  */
-export async function enforceAgeGate(
-  userId: string
-): Promise<AgeGateResult> {
+export async function enforceAgeGate(userId: string): Promise<AgeGateResult> {
   const userDoc = await adminDb.collection("users").doc(userId).get();
   if (!userDoc.exists) {
     return {
@@ -266,8 +264,7 @@ export async function enforceAgeGate(
     return {
       allowed: false,
       reason: "dob_required",
-      error:
-        "Add your date of birth to your profile before placing a request.",
+      error: "Add your date of birth to your profile before placing a request.",
     };
   }
 

@@ -34,7 +34,10 @@ const storage = new AsyncLocalStorage<RequestContext>();
  * request id keeps the outer one's fields, so a helper can add detail without
  * erasing what the caller established.
  */
-export function runWithRequestContext<T>(context: RequestContext, fn: () => T): T {
+export function runWithRequestContext<T>(
+  context: RequestContext,
+  fn: () => T
+): T {
   const existing = storage.getStore();
 
   return storage.run({ ...existing, ...context }, fn);

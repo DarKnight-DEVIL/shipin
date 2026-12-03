@@ -43,7 +43,8 @@ const SKIP_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 // Returns a Map of aliasName -> originalName
 function collectLimitAliases(fileContent) {
   const aliases = new Map();
-  const importRegex = /import\s+\{[^}]*\}\s+from\s+['"](firebase\/firestore|firebase-admin\/firestore)['"]/;
+  const importRegex =
+    /import\s+\{[^}]*\}\s+from\s+['"](firebase\/firestore|firebase-admin\/firestore)['"]/;
   const imports = fileContent.match(importRegex);
   if (!imports) return aliases;
 
@@ -85,7 +86,9 @@ function hasAliasImportAbove(lines, lineIndex) {
   for (let i = Math.max(0, lineIndex - 2); i < lineIndex; i++) {
     const prevLine = lines[i].trim();
     // Match: import { limit as limitTo } from "..." or import { limitToLast as limit } from "..."
-    const aliasImportMatch = prevLine.match(/import\s+\{[^}]*as\s+[\w]+\}[^;]*;?/);
+    const aliasImportMatch = prevLine.match(
+      /import\s+\{[^}]*as\s+[\w]+\}[^;]*;?/
+    );
     if (aliasImportMatch) {
       // Extract the aliased name
       const aliasNameMatch = prevLine.match(/as\s+(\w+)/);
@@ -94,7 +97,9 @@ function hasAliasImportAbove(lines, lineIndex) {
       }
     }
     // Also check for single-line import with alias on same line
-    const singleLineMatch = prevLine.match(/import\s+\{\s*(\w+)\s+as\s+(\w+)\s*\}/);
+    const singleLineMatch = prevLine.match(
+      /import\s+\{\s*(\w+)\s+as\s+(\w+)\s*\}/
+    );
     if (singleLineMatch) {
       return singleLineMatch[2]; // return the alias name
     }
@@ -109,7 +114,10 @@ function sourceFiles(directory) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       files.push(...sourceFiles(path));
-    } else if (/\.(?:ts|tsx)$/.test(entry.name) && !SKIP_FILE.test(entry.name)) {
+    } else if (
+      /\.(?:ts|tsx)$/.test(entry.name) &&
+      !SKIP_FILE.test(entry.name)
+    ) {
       files.push(path);
     }
   }

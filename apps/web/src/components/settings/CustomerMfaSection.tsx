@@ -346,8 +346,8 @@ export default function CustomerMfaSection() {
           </span>
         </div>
         <p className={hintClass}>
-          A six-digit code by text message. Not available yet - there is
-          nothing to set up here, and no codes are sent until it launches.
+          A six-digit code by text message. Not available yet - there is nothing
+          to set up here, and no codes are sent until it launches.
         </p>
       </div>
     </div>

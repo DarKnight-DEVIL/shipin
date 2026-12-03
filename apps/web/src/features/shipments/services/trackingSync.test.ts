@@ -227,7 +227,10 @@ describe("resolveTracking", () => {
       tracking: {
         internalTrackingId: "SHP-2026-000001",
         // No trackingNumber anywhere.
-        events: [event("SHIPPED", 20, "Mumbai"), event("IN_TRANSIT", 4, "Pune")],
+        events: [
+          event("SHIPPED", 20, "Mumbai"),
+          event("IN_TRANSIT", 4, "Pune"),
+        ],
       },
     });
 
@@ -237,7 +240,10 @@ describe("resolveTracking", () => {
     });
 
     expect(result?.events).toHaveLength(2);
-    expect(result?.events.map((e) => e.code)).toEqual(["IN_TRANSIT", "SHIPPED"]);
+    expect(result?.events.map((e) => e.code)).toEqual([
+      "IN_TRANSIT",
+      "SHIPPED",
+    ]);
     expect(result?.syncPauseReason).toBe("no_carrier_number");
     expect(result?.notice).toBe(
       "Carrier tracking will appear once the parcel is handed over."
@@ -644,7 +650,6 @@ describe("forced refresh (admin)", () => {
     expect(result?.syncPaused).toBe(true);
   });
 });
-
 
 describe("tracking lookup cache", () => {
   it("serves a second poll from memory instead of re-reading the request", async () => {

@@ -73,10 +73,7 @@ const body = {
   notes: "handle with care",
 };
 
-const post = (
-  payload: unknown = body,
-  headers: Record<string, string> = {}
-) =>
+const post = (payload: unknown = body, headers: Record<string, string> = {}) =>
   new NextRequest("http://localhost/api/requests", {
     method: "POST",
     headers,
@@ -261,7 +258,8 @@ describe("POST /api/requests", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({
       code: "AGE_GATE_BLOCKED",
-      error: "Users under 18 require verified parental consent per DPDP Act 2023",
+      error:
+        "Users under 18 require verified parental consent per DPDP Act 2023",
     });
     expect(mocks.add).not.toHaveBeenCalled();
   });

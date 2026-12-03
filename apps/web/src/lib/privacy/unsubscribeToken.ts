@@ -72,9 +72,7 @@ export function createUnsubscribeUrl(userId: string): string | null {
  * RFC 8058 headers. `List-Unsubscribe-Post` is what lets Gmail and Apple Mail
  * show a native unsubscribe button that POSTs instead of visiting the page.
  */
-export function buildUnsubscribeHeaders(
-  url: string
-): Record<string, string> {
+export function buildUnsubscribeHeaders(url: string): Record<string, string> {
   return {
     "List-Unsubscribe": `<${url}>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

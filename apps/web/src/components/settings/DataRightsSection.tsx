@@ -306,7 +306,7 @@ export default function DataRightsSection() {
                       key={entry.id}
                       className="text-[12px] text-[var(--muted)]"
                     >
-                      {entry.granted ? "Granted" : "Withdrawn"}: {" "}
+                      {entry.granted ? "Granted" : "Withdrawn"}:{" "}
                       {entry.category}
                       {date ? ` · ${date}` : ""} · {entry.method}
                     </li>

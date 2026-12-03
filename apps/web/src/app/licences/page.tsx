@@ -29,13 +29,16 @@ export default function LicencesPage() {
           ]),
         ]}
       />
-      <LegalDocument title="Fonts, Icons and Image Licences" updated="November 20, 2026">
+      <LegalDocument
+        title="Fonts, Icons and Image Licences"
+        updated="November 20, 2026"
+      >
         <section id="fonts" className="mb-12">
           <h2>1. Typefaces</h2>
           <p>
             All fonts are self-hosted through the framework&apos;s font loader
-            (no request to Google&apos;s font CDN), and all three are open source,
-            so there is no per-view licence to track.
+            (no request to Google&apos;s font CDN), and all three are open
+            source, so there is no per-view licence to track.
           </p>
           <div className="overflow-x-auto my-6">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -73,7 +76,8 @@ export default function LicencesPage() {
           </div>
           <p>
             The SIL Open Font License allows commercial use, embedding and
-            self-hosting. Font files are not resold or redistributed on their own.
+            self-hosting. Font files are not resold or redistributed on their
+            own.
           </p>
         </section>
 
@@ -81,17 +85,20 @@ export default function LicencesPage() {
           <h2>2. Icons and interface libraries</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong>Lucide</strong> icons — ISC Licence, free for commercial use.
+              <strong>Lucide</strong> icons — ISC Licence, free for commercial
+              use.
             </li>
             <li>
-              <strong>Tailwind CSS</strong> and the framework itself — MIT Licence.
+              <strong>Tailwind CSS</strong> and the framework itself — MIT
+              Licence.
             </li>
             <li>
               <strong>three.js</strong> (the home-page 3D globe) — MIT Licence.
             </li>
             <li>
-              <strong>Sonner</strong> (notifications), <strong>Framer Motion</strong>{" "}
-              (animation) and the PDF libraries — MIT Licence.
+              <strong>Sonner</strong> (notifications),{" "}
+              <strong>Framer Motion</strong> (animation) and the PDF libraries —
+              MIT Licence.
             </li>
           </ul>
         </section>
@@ -122,8 +129,8 @@ export default function LicencesPage() {
         <section id="trademarks" className="mb-12">
           <h2>4. Third-party trademarks</h2>
           <p>
-            PayPal, Google, Firebase, Cloudflare and Vercel are trademarks
-            of their respective owners. They are named on this site to describe
+            PayPal, Google, Firebase, Cloudflare and Vercel are trademarks of
+            their respective owners. They are named on this site to describe
             services we integrate with; no endorsement is implied.
           </p>
         </section>
@@ -133,7 +140,10 @@ export default function LicencesPage() {
           <p>
             If you believe something on this site uses your work without
             permission, email{" "}
-            <a href="mailto:support@shipin.co" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+            <a
+              href="mailto:support@shipin.co"
+              className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+            >
               support@shipin.co
             </a>{" "}
             with the URL and the work in question. We remove or license the

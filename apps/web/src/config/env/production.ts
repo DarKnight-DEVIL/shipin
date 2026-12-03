@@ -1,13 +1,13 @@
-/** 
+/**
  * The production configuration check, in a module a plain Node process can load.
- * 
+ *
  * Split out of `index.ts` on purpose: that module builds `clientEnv` at load
  * time, and its `validateClientEnv` throws outside a build phase when a
  * `NEXT_PUBLIC_*` variable is absent. A container does not need those at
  * runtime — Next inlines them at build — so a preflight that imported
  * `index.ts` would abort with a misleading `NEXT_PUBLIC_…` error instead of
  * validating, which is exactly the failure it exists to prevent.
- * 
+ *
  * This file imports nothing. `src/config/env/entrypoint.test.ts` walks the
  * scripts that load it under `--experimental-strip-types` and fails if anything
  * in that chain becomes an `@/` alias or a package import.
@@ -34,7 +34,7 @@ export const REQUIRED_SERVER_ENV: ReadonlySet<string> = new Set([
   "MFA_SESSION_SECRET",
 ]);
 
-/** 
+/**
  * Server-only vars that are REQUIRED in production but optional in dev/test.
  * In production, missing these will throw at startup.
  */
@@ -42,15 +42,15 @@ export const PRODUCTION_REQUIRED_SERVER_ENV: ReadonlySet<string> = new Set([
   "PAYPAL_WEBHOOK_ID",
 ]);
 
-/** 
+/**
  * Shared rate-limit store credentials: required in production, because
  * without them every instance limits on its own and the proxy fails open — a
  * misconfigured deploy would serve traffic with abuse protection off.
- * 
+ *
  * Only the local/CI E2E suite (a production build against a throwaway
  * database) may opt out, via {@link RATE_LIMIT_STORE_OPTIONAL_ENV}.
  */
-/** 
+/**
  * Note for `envExample.test.ts`: it reads these three declarations out of this
  * file by name, so keep them here and keep the literal names quoted. A required
  * variable the template omits is a deploy that fails at boot with no clue where
@@ -145,23 +145,23 @@ export function hasAlertWebhook(): boolean {
   );
 }
 
-/** 
+/**
  * The two origins this deployment declares for itself, and they get the same
  * rule. APP_URL builds verification and password-reset links; NEXT_PUBLIC_APP_URL is
  * its browser-visible copy and is folded into the CORS allowlist in
  * `lib/cors.ts` alongside it, so checking only one would leave the other able to
  * make a cleartext origin authoritative.
- * 
+ *
  * Both fail in confusing ways when they are not an absolute URL (\"foo\" parses
  * as a relative path and later throws when a link is built), so check
  * the shape while the error can still name the variable.
- * 
+ *
  * It must also be https://, because it is the origin the app TRUSTS rather than
  * merely a link prefix: the CORS
  * allowlist is built from it. A cleartext origin in a real deployment would let
  * anyone on the path serve pages at that origin and pass every origin check that
  * depends on this value.
- * 
+ *
  * Loopback may keep http only under the E2E opt-out. It is unreachable from a
  * network and the browser treats it as a secure context anyway,
  * and `scripts/e2e-local.mjs` boots a production build on
@@ -236,12 +236,12 @@ function isLoopbackHostname(hostname: string): boolean {
   );
 }
 
-/** 
+/**
  * Endpoints that receive ShipIN's own credentials or incident data, so they must
  * never be configured over cleartext. All are optional — the callers fall back
  * to an https default or log a missing webhook — but a value that IS set has to
  * be https://:
- * 
+ *
  *  - PAYPAL_API_URL carries the client id and secret in a Basic auth header.
  *  - INDIA_POST_TRACKING_URL carries the India Post client credentials.
  *  - BREACH_ALERT_WEBHOOK_URL is itself the secret (anyone who holds it can post
@@ -278,7 +278,7 @@ function assertHttpsCredentialEndpoints(): void {
   }
 }
 
-/** 
+/**
  * Validates that all APP_ALLOWED_ORIGINS entries are valid absolute URLs.
  * In production, each entry must be https:// unless it is a loopback origin
  * with the E2E opt-out (APP_ALLOWED_ORIGINS_E2E_OPTIONAL=1).
@@ -288,7 +288,10 @@ export function assertAppAllowedOrigins(): void {
 
   if (!raw) return;
 
-  const origins = raw.split(",").map((entry) => entry.trim()).filter((entry) => entry.length > 0);
+  const origins = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
 
   for (const origin of origins) {
     let parsed: URL | null = null;
@@ -326,10 +329,11 @@ export function assertAppAllowedOrigins(): void {
   }
 }
 
-/** 
- * Set to exactly \"1\" to allow cleartext origins in APP_ALLOWED_ORIGINS for loopback only in the E2E suite. 
+/**
+ * Set to exactly \"1\" to allow cleartext origins in APP_ALLOWED_ORIGINS for loopback only in the E2E suite.
  */
-export const APP_ALLOWED_ORIGINS_E2E_OPTIONAL_ENV = "APP_ALLOWED_ORIGINS_E2E_OPTIONAL";
+export const APP_ALLOWED_ORIGINS_E2E_OPTIONAL_ENV =
+  "APP_ALLOWED_ORIGINS_E2E_OPTIONAL";
 
 /** Returns true when the APP_ALLOWED_ORIGINS loopback exemption is active (E2E only). */
 export function isAppAllowedOriginsE2eOptional(): boolean {

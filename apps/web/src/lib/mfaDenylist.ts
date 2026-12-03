@@ -149,7 +149,9 @@ export function mfaDenylistStatus(now: number = Date.now()): MfaDenylistStatus {
     requestedOpen: denylistOpenRequested(),
     configured: getRedis() !== null,
     degraded,
-    degradedUntil: degraded ? new Date(circuit.degradedUntil).toISOString() : null,
+    degradedUntil: degraded
+      ? new Date(circuit.degradedUntil).toISOString()
+      : null,
     consecutiveFailures: circuit.consecutiveFailures,
     degradedAccepts: circuit.degradedAccepts,
   };

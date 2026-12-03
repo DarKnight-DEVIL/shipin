@@ -73,11 +73,11 @@ function run(overrides: Record<string, string | undefined>) {
     else env[key] = value;
   }
 
-  return spawnSync(
-    process.execPath,
-    ["--experimental-strip-types", SCRIPT],
-    { cwd: process.cwd(), env, encoding: "utf8" }
-  );
+  return spawnSync(process.execPath, ["--experimental-strip-types", SCRIPT], {
+    cwd: process.cwd(),
+    env,
+    encoding: "utf8",
+  });
 }
 
 describe("check:production-env", () => {

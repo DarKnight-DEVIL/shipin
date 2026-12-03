@@ -9,12 +9,21 @@ import path from "path";
 */
 const repoRoot = path.resolve(__dirname, "..", "..", "..", "..", "..");
 
-const deploymentSource = readFileSync(path.join(repoRoot, "DEPLOYMENT.md"), "utf8").replace(/\r\n/g, "\n");
+const deploymentSource = readFileSync(
+  path.join(repoRoot, "DEPLOYMENT.md"),
+  "utf8"
+).replace(/\r\n/g, "\n");
 
 /* Extract the "Required Vercel Environment Variables" table rows.
    Each row: | Variable | Required | Description | */
-function rowsIn(table: string): Array<{ variable: string; required: string; description: string }> {
-  const result: Array<{ variable: string; required: string; description: string }> = [];
+function rowsIn(
+  table: string
+): Array<{ variable: string; required: string; description: string }> {
+  const result: Array<{
+    variable: string;
+    required: string;
+    description: string;
+  }> = [];
   const lines = table.split("\n");
   let inTable = false;
 
@@ -28,7 +37,10 @@ function rowsIn(table: string): Array<{ variable: string; required: string; desc
       if (/^\s*\|\s*--/.test(line)) continue;
 
       // Split on | and strip
-      const parts = line.split("|").map((p) => p.trim()).filter(Boolean);
+      const parts = line
+        .split("|")
+        .map((p) => p.trim())
+        .filter(Boolean);
       // Expected: [empty, variable, required, description] or with backticks
       if (parts.length >= 3) {
         // Variable is in backticks: `VARIABLE`
@@ -43,7 +55,11 @@ function rowsIn(table: string): Array<{ variable: string; required: string; desc
       }
     }
     // Stop at the next top-level heading
-    if (inTable && /^###/.test(line) && !/^\s*###\s+Required\s+Vercel\s+Environment/.test(line)) {
+    if (
+      inTable &&
+      /^###/.test(line) &&
+      !/^\s*###\s+Required\s+Vercel\s+Environment/.test(line)
+    ) {
       break;
     }
   }
@@ -51,7 +67,10 @@ function rowsIn(table: string): Array<{ variable: string; required: string; desc
 }
 
 /* Parse production.ts - get REQUIRED_SERVER_ENV and PRODUCTION_REQUIRED_SERVER_ENV */
-const productionSource = readFileSync(path.join(repoRoot, "apps", "web", "src", "config", "env", "production.ts"), "utf8").replace(/\r\n/g, "\n");
+const productionSource = readFileSync(
+  path.join(repoRoot, "apps", "web", "src", "config", "env", "production.ts"),
+  "utf8"
+).replace(/\r\n/g, "\n");
 
 /* Quoted variable names from one declaration, up to its closing bracket. */
 function namesIn(marker: string): string[] {
@@ -61,8 +80,8 @@ function namesIn(marker: string): string[] {
 
   if (!declaration) return [];
 
-  return [...declaration.matchAll(/\"([A-Z][A-Z0-9_]+\")/g)].map(
-    (match) => match[1].replace(/"/g, "")
+  return [...declaration.matchAll(/\"([A-Z][A-Z0-9_]+\")/g)].map((match) =>
+    match[1].replace(/"/g, "")
   );
 }
 
@@ -74,7 +93,10 @@ const requiredFromProduction = [
 
 /* Build a set of all production-required variable names */
 const deploymentMap = new Map(
-  rowsIn(deploymentSource).map((r) => [r.variable, { required: r.required, description: r.description }])
+  rowsIn(deploymentSource).map((r) => [
+    r.variable,
+    { required: r.required, description: r.description },
+  ])
 );
 
 /* ---- Test: every production-required variable must be marked Required in DEPLOYMENT.md ---*/
@@ -104,9 +126,11 @@ describe("DEPLOYMENT.md env table", () => {
     for (const name of new Set(requiredFromProduction)) {
       // Find the line in DEPLOYMENT.md that starts with the variable name followed by =
       // (this handles both `VARIABLE=` and `` `VARIABLE` `` formats from the table parsing)
-      const index = deploymentSource.split("\n").findIndex((line) =>
-        line.startsWith(`${name}=`) || line.includes(`\`${name}\``)
-      );
+      const index = deploymentSource
+        .split("\n")
+        .findIndex(
+          (line) => line.startsWith(`${name}=`) || line.includes(`\`${name}\``)
+        );
       // Absence is the test above's job; skip so the failure names one cause.
       if (index === -1) continue;
 
@@ -142,9 +166,7 @@ describe("DEPLOYMENT.md env table", () => {
       // acceptable and a bare "(optional)" header — or an "Optional:" line
       // under a required section — a failure.
       if (
-        block.some(
-          (line) => /optional/i.test(line) && !/required/i.test(line)
-        )
+        block.some((line) => /optional/i.test(line) && !/required/i.test(line))
       ) {
         contradicts.push(name);
       }

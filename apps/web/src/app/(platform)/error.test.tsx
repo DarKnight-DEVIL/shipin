@@ -12,7 +12,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-
 import PlatformError from "./error";
 
 vi.mock("lucide-react", async (importOriginal) => {
@@ -27,7 +26,6 @@ vi.mock("lucide-react", async (importOriginal) => {
 describe("(platform)/error", () => {
   it("offers a retry that calls reset", async () => {
     const reset = vi.fn();
-
 
     render(<PlatformError error={new Error("boom")} reset={reset} />);
 

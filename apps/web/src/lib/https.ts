@@ -36,7 +36,10 @@ export function isLoopbackHost(host: string | null | undefined): boolean {
   if (!host) return false;
 
   // `hostname` is bracketed for IPv6 literals (`[::1]`).
-  const name = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  const name = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
 
   // A bare IPv4 literal in 127.0.0.0/8; `127.0.0.1.example.com` is a real
   // hostname and must keep the HTTPS redirect.

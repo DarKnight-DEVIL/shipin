@@ -28,10 +28,19 @@ export const CRON_JOBS = {
   quoteExpiry: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
   paypalSweep: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
   notificationOutbox: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  paymentReconcile: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
-  walletInvariants: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
+  paymentReconcile: {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 30 * 60 * MINUTE,
+  },
+  walletInvariants: {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 30 * 60 * MINUTE,
+  },
   retentionPurge: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
-  firestoreBackup: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
+  firestoreBackup: {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 30 * 60 * MINUTE,
+  },
 } as const;
 
 export type CronJob = keyof typeof CRON_JOBS;

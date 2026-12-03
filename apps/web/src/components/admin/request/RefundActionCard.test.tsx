@@ -19,9 +19,7 @@ const settle = () => vi.mocked(adminApi);
 
 import RequestDetailsView from "./RefundActionCard";
 
-function requestWith(
-  refundRequest: Record<string, unknown>
-): Request {
+function requestWith(refundRequest: Record<string, unknown>): Request {
   return {
     id: "req-1",
     status: "refund_requested",
@@ -45,7 +43,9 @@ function requestWith(
 describe("RefundActionCard", () => {
   it("does not offer a wallet-only step while the PayPal share is outstanding", () => {
     render(
-      <RequestDetailsView request={requestWith({ preference: "original_sources" })} />
+      <RequestDetailsView
+        request={requestWith({ preference: "original_sources" })}
+      />
     );
 
     expect(screen.getByText("Original Payment Sources")).toBeInTheDocument();
@@ -57,7 +57,9 @@ describe("RefundActionCard", () => {
       screen.queryByRole("button", { name: /Wallet Refund/ })
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText("Settled with the PayPal refund below, in one transaction.")
+      screen.getByText(
+        "Settled with the PayPal refund below, in one transaction."
+      )
     ).toBeInTheDocument();
 
     // Both shares are still shown, so the card does not look empty.
@@ -136,7 +138,9 @@ describe("RefundActionCard", () => {
     expect(
       screen.queryByRole("button", { name: /Wallet Refund/ })
     ).not.toBeInTheDocument();
-    expect(screen.getByText("$25.00", { selector: "span" })).toBeInTheDocument();
+    expect(
+      screen.getByText("$25.00", { selector: "span" })
+    ).toBeInTheDocument();
     expect(screen.getByText("$25.00", { selector: "p" })).toBeInTheDocument();
   });
 

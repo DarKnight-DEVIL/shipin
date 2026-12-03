@@ -182,9 +182,7 @@ export async function getNotificationPreferences(
 
     const saved = await customerApi<{
       notifications?: Partial<NotificationPreferences> | null;
-    }>("/api/notifications/preferences").then(
-      (result) => result.notifications
-    );
+    }>("/api/notifications/preferences").then((result) => result.notifications);
     if (!saved) {
       return DEFAULT_NOTIFICATION_PREFERENCES;
     }

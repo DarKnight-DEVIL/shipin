@@ -8,7 +8,10 @@ import {
   type SweepDeps,
 } from "./sweepPendingPayments";
 
-function order(id: string, data: Record<string, unknown> = {}): StuckPaymentOrder {
+function order(
+  id: string,
+  data: Record<string, unknown> = {}
+): StuckPaymentOrder {
   return {
     id,
     ref: { id } as unknown as StuckPaymentOrder["ref"],
@@ -100,7 +103,12 @@ describe("sweepPendingPayments", () => {
 
     const result = await sweepPendingPayments(d);
 
-    expect(result).toMatchObject({ scanned: 1, settled: 1, voided: 0, pending: 0 });
+    expect(result).toMatchObject({
+      scanned: 1,
+      settled: 1,
+      voided: 0,
+      pending: 0,
+    });
     expect(d.settleMain).toHaveBeenCalledWith({
       paymentOrder: expect.objectContaining({ id: "ORDER-1" }),
       capture: { captureId: "CAP-1", amount: 42, currency: "USD" },
@@ -109,7 +117,9 @@ describe("sweepPendingPayments", () => {
 
   it("routes an additional-item order to its own settlement", async () => {
     const d = deps({
-      listStuckOrders: async () => [order("ORDER-2", { paymentType: "additional_item" })],
+      listStuckOrders: async () => [
+        order("ORDER-2", { paymentType: "additional_item" }),
+      ],
       fetchOrder: async () => completedOrder(),
     });
 
@@ -121,10 +131,7 @@ describe("sweepPendingPayments", () => {
 
   it("leaves an in-progress order alone instead of guessing", async () => {
     const d = deps({
-      listStuckOrders: async () => [
-        order("ORDER-3"),
-        order("ORDER-4"),
-      ],
+      listStuckOrders: async () => [order("ORDER-3"), order("ORDER-4")],
       fetchOrder: async (id: string) => ({
         status: id === "ORDER-3" ? "APPROVED" : "PAYER_ACTION_REQUIRED",
       }),
@@ -154,10 +161,11 @@ describe("sweepPendingPayments", () => {
       listStuckOrders: async () => [order("ORDER-6"), order("ORDER-7")],
       fetchOrder: async (id: string) =>
         id === "ORDER-6" ? completedOrder("CAP-6") : completedOrder("CAP-7"),
-      settleMain: vi.fn(async ({ paymentOrder }: { paymentOrder: StuckPaymentOrder }) =>
-        paymentOrder.id === "ORDER-6"
-          ? { ok: false, error: "Amount mismatch." }
-          : { ok: true }
+      settleMain: vi.fn(
+        async ({ paymentOrder }: { paymentOrder: StuckPaymentOrder }) =>
+          paymentOrder.id === "ORDER-6"
+            ? { ok: false, error: "Amount mismatch." }
+            : { ok: true }
       ),
     });
 
@@ -181,7 +189,10 @@ describe("sweepPendingPayments", () => {
     const result = await sweepPendingPayments(d);
 
     expect(result.settled).toBe(1);
-    expect(result.failures[0]).toEqual({ orderId: "ORDER-8", error: "paypal 500" });
+    expect(result.failures[0]).toEqual({
+      orderId: "ORDER-8",
+      error: "paypal 500",
+    });
   });
 
   it("distinguishes an empty sweep from a failed one", async () => {

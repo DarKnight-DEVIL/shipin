@@ -12,8 +12,7 @@ import { stableHash } from "@/lib/stableHash";
  * the full-refund transaction on one request and as a partial-refund transaction
  * on another. A single registry gives both routes one atomic uniqueness check.
  */
-export const PAYPAL_REFUND_TRANSACTIONS_COLLECTION =
-  "paypalRefundTransactions";
+export const PAYPAL_REFUND_TRANSACTIONS_COLLECTION = "paypalRefundTransactions";
 
 export function paypalRefundTransactionRef(transactionId: string) {
   return adminDb

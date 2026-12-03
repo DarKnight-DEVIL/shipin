@@ -56,7 +56,8 @@ export interface DecodeContext {
  * SDK, and so the module cannot accidentally reach a live Firestore.
  */
 export function decodeBackupValue(value: unknown, ctx: DecodeContext): unknown {
-  if (Array.isArray(value)) return value.map((entry) => decodeBackupValue(entry, ctx));
+  if (Array.isArray(value))
+    return value.map((entry) => decodeBackupValue(entry, ctx));
 
   if (isEncodedValue(value)) {
     switch (value.__type) {
@@ -134,13 +135,9 @@ async function main(): Promise<void> {
   const keepGoingOnError = process.argv.includes("--allow-errors");
 
   const { initializeApp } = await import("firebase-admin/app");
-  const { getFirestore, Timestamp, GeoPoint } = await import(
-    "firebase-admin/firestore"
-  );
-  const {
-    S3Client,
-    GetObjectCommand,
-  } = await import("@aws-sdk/client-s3");
+  const { getFirestore, Timestamp, GeoPoint } =
+    await import("firebase-admin/firestore");
+  const { S3Client, GetObjectCommand } = await import("@aws-sdk/client-s3");
 
   initializeApp({ projectId });
   const db = getFirestore();
@@ -218,7 +215,9 @@ async function main(): Promise<void> {
         console.error(`  ${detail}`);
 
         if (!keepGoingOnError) {
-          refuse("stopped at the first failing batch (pass --allow-errors to continue)");
+          refuse(
+            "stopped at the first failing batch (pass --allow-errors to continue)"
+          );
         }
       }
     }

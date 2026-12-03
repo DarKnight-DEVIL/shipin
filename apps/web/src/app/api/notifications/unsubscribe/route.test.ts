@@ -27,7 +27,9 @@ vi.mock("@/lib/privacy/unsubscribeToken", () => ({
 import { GET, POST } from "./route";
 
 function request(query: string) {
-  return new NextRequest(`http://localhost/api/notifications/unsubscribe${query}`);
+  return new NextRequest(
+    `http://localhost/api/notifications/unsubscribe${query}`
+  );
 }
 
 beforeEach(() => {

@@ -56,10 +56,7 @@ const context = (requestId = "req-1") => ({
   params: Promise.resolve({ requestId }),
 });
 
-const request = (
-  body: unknown = {},
-  token: string | null = "token-1"
-) =>
+const request = (body: unknown = {}, token: string | null = "token-1") =>
   new NextRequest("http://localhost/api/admin/requests/req-1/refund/settle", {
     method: "POST",
     headers: token ? { authorization: `Bearer ${token}` } : {},

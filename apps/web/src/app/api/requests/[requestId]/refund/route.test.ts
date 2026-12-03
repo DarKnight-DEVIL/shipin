@@ -81,7 +81,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
   it("accepts the original-sources preference the support UI offers", async () => {
     mocks.get.mockResolvedValue({ exists: true, data: () => paidRequest() });
 
-    const response = await POST(post({ preference: "original_sources" }), context);
+    const response = await POST(
+      post({ preference: "original_sources" }),
+      context
+    );
 
     expect(response.status).toBe(200);
     expect(mocks.update.mock.calls[0][0].refundRequest).toMatchObject({
@@ -185,7 +188,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
         }),
     });
 
-    const response = await POST(post({ preference: "original_sources" }), context);
+    const response = await POST(
+      post({ preference: "original_sources" }),
+      context
+    );
 
     expect(response.status).toBe(400);
     expect(mocks.update).not.toHaveBeenCalled();
@@ -221,8 +227,7 @@ describe("POST /api/requests/[requestId]/refund", () => {
   it("rejects a duplicate refund request", async () => {
     mocks.get.mockResolvedValue({
       exists: true,
-      data: () =>
-        paidRequest({ refundRequest: { status: "requested" } }),
+      data: () => paidRequest({ refundRequest: { status: "requested" } }),
     });
 
     const response = await POST(post(), context);
@@ -464,7 +469,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
         }),
     });
 
-    const response = await POST(post({ preference: "original_payment" }), context);
+    const response = await POST(
+      post({ preference: "original_payment" }),
+      context
+    );
 
     expect(response.status).toBe(200);
     // 40 paid, 10 already refunded through a partial whose PayPal share was
@@ -490,7 +498,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
         }),
     });
 
-    const response = await POST(post({ preference: "original_payment" }), context);
+    const response = await POST(
+      post({ preference: "original_payment" }),
+      context
+    );
 
     expect(response.status).toBe(200);
     expect(mocks.update.mock.calls[0][0].refundRequest).toMatchObject({
@@ -510,7 +521,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
         }),
     });
 
-    const response = await POST(post({ preference: "original_payment" }), context);
+    const response = await POST(
+      post({ preference: "original_payment" }),
+      context
+    );
 
     expect(response.status).toBe(200);
     expect(mocks.update.mock.calls[0][0].refundRequest).toMatchObject({
@@ -531,7 +545,10 @@ describe("POST /api/requests/[requestId]/refund", () => {
         }),
     });
 
-    const response = await POST(post({ preference: "original_payment" }), context);
+    const response = await POST(
+      post({ preference: "original_payment" }),
+      context
+    );
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({

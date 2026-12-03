@@ -82,9 +82,7 @@ describe("planDocument — wallets", () => {
 
 describe("planDocument — ledger rows", () => {
   it("converts both amount fields, negative amounts included", () => {
-    expect(
-      planDocument({ amount: -20, balanceAfter: 30 }, LEDGER)
-    ).toEqual({
+    expect(planDocument({ amount: -20, balanceAfter: 30 }, LEDGER)).toEqual({
       update: { amountMinor: -2000, balanceAfterMinor: 3000 },
       mismatches: [],
     });
@@ -92,7 +90,10 @@ describe("planDocument — ledger rows", () => {
 
   it("converts only the field that needs it", () => {
     expect(
-      planDocument({ amount: 19.99, amountMinor: 1999, balanceAfter: 5 }, LEDGER)
+      planDocument(
+        { amount: 19.99, amountMinor: 1999, balanceAfter: 5 },
+        LEDGER
+      )
     ).toEqual({
       update: { balanceAfterMinor: 500 },
       mismatches: [],

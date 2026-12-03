@@ -36,10 +36,12 @@ describe("Privacy Policy disclosures", () => {
     expect(heading(/Personal data breaches/i)).toBeInTheDocument();
   });
 
-  it("states retention periods rather than \"as long as needed\"", () => {
+  it('states retention periods rather than "as long as needed"', () => {
     renderPolicy();
 
-    expect(screen.getByText(/8 years \(tax and accounting law\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/8 years \(tax and accounting law\)/i)
+    ).toBeInTheDocument();
     expect(screen.getByText(/24 months after delivery/i)).toBeInTheDocument();
     expect(screen.getByText(/90 days/i)).toBeInTheDocument();
   });
@@ -50,13 +52,17 @@ describe("Privacy Policy disclosures", () => {
     expect(screen.getAllByText(/Art\. 6\(1\)\(b\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Art\. 6\(1\)\(f\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Art\. 6\(1\)\(a\)/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Digital Personal Data Protection Act/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Digital Personal Data Protection Act/i)
+    ).toBeInTheDocument();
   });
 
   it("says marketing email does not exist and how consent is withdrawn", () => {
     renderPolicy();
 
-    expect(screen.getByText(/do not run marketing or promotional email/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/do not run marketing or promotional email/i)
+    ).toBeInTheDocument();
     expect(screen.getByText(/one-click unsubscribe link/i)).toBeInTheDocument();
     expect(screen.getByText(/72 hours/i)).toBeInTheDocument();
   });

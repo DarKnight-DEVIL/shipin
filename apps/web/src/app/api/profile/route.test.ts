@@ -70,9 +70,7 @@ beforeEach(() => {
 
 describe("GET /api/profile", () => {
   it("returns a safe projection", async () => {
-    const response = await GET(
-      new NextRequest("http://localhost/api/profile")
-    );
+    const response = await GET(new NextRequest("http://localhost/api/profile"));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
@@ -91,9 +89,7 @@ describe("GET /api/profile", () => {
       profile: null,
     });
 
-    const response = await GET(
-      new NextRequest("http://localhost/api/profile")
-    );
+    const response = await GET(new NextRequest("http://localhost/api/profile"));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
@@ -113,9 +109,7 @@ describe("GET /api/profile", () => {
       },
     });
 
-    const response = await GET(
-      new NextRequest("http://localhost/api/profile")
-    );
+    const response = await GET(new NextRequest("http://localhost/api/profile"));
     const body = await response.json();
 
     expect(body.profile.mfa).toEqual({
@@ -134,9 +128,7 @@ describe("GET /api/profile", () => {
       )
     );
 
-    const response = await GET(
-      new NextRequest("http://localhost/api/profile")
-    );
+    const response = await GET(new NextRequest("http://localhost/api/profile"));
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({

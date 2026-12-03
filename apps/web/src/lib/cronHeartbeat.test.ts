@@ -82,7 +82,9 @@ describe("recordCronHeartbeat", () => {
     mocks.failWrite = true;
 
     // A sweep that did its work must not fail because its metric did not.
-    await expect(recordCronHeartbeat("quoteExpiry", NOW)).resolves.toBeUndefined();
+    await expect(
+      recordCronHeartbeat("quoteExpiry", NOW)
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -92,9 +94,10 @@ describe("withCronHeartbeat", () => {
       async (_request: Request) => new Response("{}", { status: 200 })
     );
 
-    const response = await withCronHeartbeat("paypalSweep", handler)(
-      new Request("http://localhost/x")
-    );
+    const response = await withCronHeartbeat(
+      "paypalSweep",
+      handler
+    )(new Request("http://localhost/x"));
 
     expect(response.status).toBe(200);
     expect(mocks.writes).toEqual([{ paypalSweep: expect.any(Number) }]);
@@ -105,9 +108,10 @@ describe("withCronHeartbeat", () => {
       async (_request: Request) => new Response("{}", { status: 503 })
     );
 
-    await withCronHeartbeat("notificationOutbox", handler)(
-      new Request("http://localhost/x")
-    );
+    await withCronHeartbeat(
+      "notificationOutbox",
+      handler
+    )(new Request("http://localhost/x"));
 
     // A run that ends with a queued backlog has not succeeded; recording it
     // would make a stuck job look fresh forever.
@@ -119,9 +123,10 @@ describe("withCronHeartbeat", () => {
       async (_request: Request) => new Response("body", { status: 418 })
     );
 
-    const response = await withCronHeartbeat("quoteExpiry", handler)(
-      new Request("http://localhost/x")
-    );
+    const response = await withCronHeartbeat(
+      "quoteExpiry",
+      handler
+    )(new Request("http://localhost/x"));
 
     expect(await response.text()).toBe("body");
     expect(response.status).toBe(418);
@@ -184,7 +189,9 @@ describe("readCronFreshness", () => {
 
     const report = await readCronFreshness(NOW);
 
-    expect(report.jobs.find((job) => job.job === "quoteExpiry")?.ageMinutes).toBe(0);
+    expect(
+      report.jobs.find((job) => job.job === "quoteExpiry")?.ageMinutes
+    ).toBe(0);
     expect(report.stale).toEqual([]);
   });
 

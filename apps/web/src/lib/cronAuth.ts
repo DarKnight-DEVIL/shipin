@@ -89,7 +89,12 @@ export async function verifyCronRequest(
   const expected = crypto
     .createHmac("sha256", secret)
     .update(
-      cronSignedPayload(request.method, url.pathname + url.search, timestampHeader, body)
+      cronSignedPayload(
+        request.method,
+        url.pathname + url.search,
+        timestampHeader,
+        body
+      )
     )
     .digest("hex");
 

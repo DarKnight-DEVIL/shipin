@@ -59,9 +59,9 @@ describe("authorizeInspectionAccess", () => {
   it("marks an admin's access as staff, so the route can demand MFA", async () => {
     firestore({ userId: "user-1" }, { role: "admin" });
 
-    await expect(
-      authorizeInspectionAccess("staff-1", "req-1")
-    ).resolves.toBe("staff");
+    await expect(authorizeInspectionAccess("staff-1", "req-1")).resolves.toBe(
+      "staff"
+    );
   });
 
   it("answers the same for a stranger and a missing request, so ids cannot be probed", async () => {

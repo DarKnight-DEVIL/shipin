@@ -435,7 +435,9 @@ export default function BreachRegister() {
                   >
                     {breach.severity}
                   </span>
-                  <span className="text-xs text-slate-500">{breach.status}</span>
+                  <span className="text-xs text-slate-500">
+                    {breach.status}
+                  </span>
                   {breach.cyberIncident ? (
                     <span className="text-xs text-slate-400">
                       cyber incident
@@ -458,7 +460,9 @@ export default function BreachRegister() {
                 </button>
               </div>
 
-              <p className="mt-3 text-sm text-slate-200">{breach.description}</p>
+              <p className="mt-3 text-sm text-slate-200">
+                {breach.description}
+              </p>
               <p className="mt-1 text-xs text-slate-500">
                 {breach.estimatedAffectedUsers} affected ·{" "}
                 {breach.affectedCategories.join(", ") ||

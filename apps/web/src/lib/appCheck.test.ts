@@ -13,7 +13,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const admin = vi.hoisted(() => ({ verifyToken: vi.fn(), apps: [] as unknown[] }));
+const admin = vi.hoisted(() => ({
+  verifyToken: vi.fn(),
+  apps: [] as unknown[],
+}));
 // `vitest.setup.ts` mocks '@/config/env' for the whole suite with a static
 // object, so this file supplies its own mutable version instead of relying on
 // `process.env` (which that global mock never reads).
@@ -256,7 +259,9 @@ describe("describeAppCheckTokenClaims", () => {
       })
     ).toString("base64url");
 
-    const text = appCheck.describeAppCheckTokenClaims("header." + payload + ".sig");
+    const text = appCheck.describeAppCheckTokenClaims(
+      "header." + payload + ".sig"
+    );
 
     // The signature and the subject are what an attacker would need; the
     // audience is what tells a wrong-project key from a broken verifier.
@@ -267,9 +272,11 @@ describe("describeAppCheckTokenClaims", () => {
 
   it("says so when the token is not a JWT at all", () => {
     // A debug token is a bare UUID.
-    expect(appCheck.describeAppCheckTokenClaims("4f1c0a1e-0000-4000-8000-000000000000")).toBe(
-      "claims=not-a-jwt len=36 parts=1"
-    );
+    expect(
+      appCheck.describeAppCheckTokenClaims(
+        "4f1c0a1e-0000-4000-8000-000000000000"
+      )
+    ).toBe("claims=not-a-jwt len=36 parts=1");
   });
 });
 
@@ -303,28 +310,52 @@ describe("classifyAppCheckFailure", () => {
   // cannot be reported. The label can, and it is what separates a key
   // registered in another project from public keys that could not be used.
   it.each([
-    [Object.assign(new Error('has incorrect "aud" (audience) claim'), {}), "audience-mismatch"],
-    [Object.assign(new Error("has incorrect algorithm"), {}), "algorithm-mismatch"],
-    [Object.assign(new Error('has incorrect "iss" (issuer) claim'), {}), "issuer-mismatch"],
-    [Object.assign(new Error('has no "sub" (subject) claim'), {}), "subject-missing"],
+    [
+      Object.assign(new Error('has incorrect "aud" (audience) claim'), {}),
+      "audience-mismatch",
+    ],
+    [
+      Object.assign(new Error("has incorrect algorithm"), {}),
+      "algorithm-mismatch",
+    ],
+    [
+      Object.assign(new Error('has incorrect "iss" (issuer) claim'), {}),
+      "issuer-mismatch",
+    ],
+    [
+      Object.assign(new Error('has no "sub" (subject) claim'), {}),
+      "subject-missing",
+    ],
     [Object.assign(new Error("token expired"), {}), "time-invalid"],
-    [Object.assign(new Error("boom"), { code: "app-check/invalid-credential" }), "no-project-id"],
+    [
+      Object.assign(new Error("boom"), {
+        code: "app-check/invalid-credential",
+      }),
+      "no-project-id",
+    ],
     [new Error("fetch failed"), "jwks-unreachable"],
     [new Error("Invalid token signature."), "invalid-signature"],
-    [new Error("something nobody predicted"), "unrecognized|no-code|something nobody predicted"],
+    [
+      new Error("something nobody predicted"),
+      "unrecognized|no-code|something nobody predicted",
+    ],
   ])("labels %s as %s", (error, expected) => {
     expect(appCheck.classifyAppCheckFailure(error)).toBe(expected);
   });
 
   it("records the label and never the token when verification fails", async () => {
     env.enforcement = "true";
-    admin.verifyToken.mockRejectedValue(Object.assign(new Error('has incorrect "aud" claim'), {}));
+    admin.verifyToken.mockRejectedValue(
+      Object.assign(new Error('has incorrect "aud" claim'), {})
+    );
 
     const request = new Request("https://shipin.test/api/admin/x", {
       headers: { "X-Firebase-AppCheck": "secret-token-value" },
     });
 
-    await expect(appCheck.verifyAppCheckRequest(request)).resolves.toBe("invalid");
+    await expect(appCheck.verifyAppCheckRequest(request)).resolves.toBe(
+      "invalid"
+    );
     expect(metrics.recordAppCheckFailureReason).toHaveBeenCalledWith(
       expect.stringContaining("audience-mismatch")
     );
@@ -380,7 +411,9 @@ describe("reportAppCheckStatus", () => {
 
     expect(status!.status).toBe("misconfigured");
     expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("[AppCheck]"));
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[AppCheck]")
+    );
     // The warning must name both ways out, or it is just noise in the logs.
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining("NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY")

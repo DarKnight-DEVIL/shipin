@@ -74,8 +74,7 @@ export default function AuthRedirectHandler() {
     }
   }, [pathname]);
 
-  const showSignInInterstitial =
-    returningFromRedirect && pathname === "/login";
+  const showSignInInterstitial = returningFromRedirect && pathname === "/login";
 
   useEffect(() => {
     let mounted = true;

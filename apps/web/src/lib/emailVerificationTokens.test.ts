@@ -41,9 +41,7 @@ describe("emailVerificationTokens", () => {
 
     expect(parsed).not.toBeNull();
     expect(parsed?.uid).toBe("uid-abc123");
-    expect(
-      verificationTokenMatches(input, parsed?.signature ?? "")
-    ).toBe(true);
+    expect(verificationTokenMatches(input, parsed?.signature ?? "")).toBe(true);
   });
 
   it("does not expire: there is no timestamp anywhere in the scheme", () => {
@@ -98,9 +96,9 @@ describe("emailVerificationTokens", () => {
     const token = issueVerificationToken({ ...input, secret: "b".repeat(48) });
     const parsed = parseVerificationToken(token);
 
-    expect(
-      verificationTokenMatches(input, parsed?.signature ?? "")
-    ).toBe(false);
+    expect(verificationTokenMatches(input, parsed?.signature ?? "")).toBe(
+      false
+    );
   });
 
   it("rejects malformed tokens without throwing", () => {
@@ -115,9 +113,9 @@ describe("emailVerificationTokens", () => {
     ]) {
       const parsed = parseVerificationToken(bad);
       // Either it cannot be split, or the signature cannot match.
-      expect(parsed === null || !verificationTokenMatches(input, parsed.signature)).toBe(
-        true
-      );
+      expect(
+        parsed === null || !verificationTokenMatches(input, parsed.signature)
+      ).toBe(true);
     }
   });
 
@@ -146,7 +144,9 @@ describe("emailVerificationTokens", () => {
   it("builds an absolute link with a URL-safe token", () => {
     const link = verificationLink("https://shipin.example/", "uid-abc.SIG+/=");
 
-    expect(link.startsWith("https://shipin.example/verify-email?token=")).toBe(true);
+    expect(link.startsWith("https://shipin.example/verify-email?token=")).toBe(
+      true
+    );
     expect(link).not.toContain("+/=");
   });
 

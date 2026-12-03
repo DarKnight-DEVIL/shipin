@@ -48,7 +48,9 @@ describe("SmsEnrollmentCard", () => {
 
     expect(screen.getByText("SMS codes")).toBeInTheDocument();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(screen.getByText(/no codes are sent until it launches/i)).toBeVisible();
+    expect(
+      screen.getByText(/no codes are sent until it launches/i)
+    ).toBeVisible();
     // The card must not promise an enrolment that cannot complete.
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -58,7 +60,9 @@ describe("SmsEnrollmentCard", () => {
   it("points at the factor that does work today", () => {
     render(<SmsEnrollmentCard status={statusWith()} />);
 
-    expect(screen.getByText(/authenticator app is the second factor/i)).toBeVisible();
+    expect(
+      screen.getByText(/authenticator app is the second factor/i)
+    ).toBeVisible();
   });
 
   it("acknowledges a phone factor enrolled before the feature was withdrawn", () => {

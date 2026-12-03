@@ -1,7 +1,4 @@
-import {
-  serializeJsonLd,
-  type JsonLdNode,
-} from "@/lib/seo/structuredData";
+import { serializeJsonLd, type JsonLdNode } from "@/lib/seo/structuredData";
 
 /**
  * Renders structured data into the page.

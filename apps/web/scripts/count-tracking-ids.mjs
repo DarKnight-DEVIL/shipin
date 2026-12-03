@@ -38,20 +38,30 @@ if (!FIREBASE_PROJECT && adminProjectId) {
 
 if (!FIREBASE_PROJECT) {
   console.error("❌ FIREBASE_PROJECT not configured");
-  console.error("   Set NEXT_PUBLIC_FIREBASE_PROJECT_ID or FIREBASE_ADMIN_PROJECT_ID in .env.local");
+  console.error(
+    "   Set NEXT_PUBLIC_FIREBASE_PROJECT_ID or FIREBASE_ADMIN_PROJECT_ID in .env.local"
+  );
   process.exit(1);
 }
 
 // Build credential object
-const adminCreds = adminPrivateKey && adminClientEmail
-  ? { projectId: FIREBASE_PROJECT, clientEmail: adminClientEmail, privateKey: adminPrivateKey }
-  : undefined;
+const adminCreds =
+  adminPrivateKey && adminClientEmail
+    ? {
+        projectId: FIREBASE_PROJECT,
+        clientEmail: adminClientEmail,
+        privateKey: adminPrivateKey,
+      }
+    : undefined;
 
 // Initialize Admin SDK
 let app;
 if (adminCreds) {
   const { initializeApp, cert } = await import("firebase-admin/app");
-  app = initializeApp({ projectId: FIREBASE_PROJECT, credential: cert(adminCreds) });
+  app = initializeApp({
+    projectId: FIREBASE_PROJECT,
+    credential: cert(adminCreds),
+  });
 } else {
   const { initializeApp } = await import("firebase-admin/app");
   app = initializeApp({ projectId: FIREBASE_PROJECT });
@@ -62,7 +72,9 @@ const db = getFirestore(app);
 const requestsCollection = db.collection("requests");
 
 async function main() {
-  console.log(`🔍 Fetching request documents from project: ${FIREBASE_PROJECT}`);
+  console.log(
+    `🔍 Fetching request documents from project: ${FIREBASE_PROJECT}`
+  );
   console.log(`📋 Pattern: SHP-YYYY-NNNNNN\n`);
 
   const statusYearCounts = {};
@@ -92,7 +104,9 @@ async function main() {
   }
 
   // Output results
-  console.log("\n=== Results: Request documents with SHP-YYYY-NNNNNN tracking IDs ===\n");
+  console.log(
+    "\n=== Results: Request documents with SHP-YYYY-NNNNNN tracking IDs ===\n"
+  );
 
   // Sort by status then year
   const sortedKeys = Object.keys(statusYearCounts).sort((a, b) => {
@@ -115,12 +129,16 @@ async function main() {
   for (const key of sortedKeys) {
     const [status, year] = key.split(" ");
     const count = statusYearCounts[key];
-    console.log(`  ${status.padEnd(20)}  ${year.padEnd(4)}  ${String(count).padEnd(5)}`);
+    console.log(
+      `  ${status.padEnd(20)}  ${year.padEnd(4)}  ${String(count).padEnd(5)}`
+    );
   }
 
   // Summary
   console.log("\n=== Summary ===");
-  console.log(`Requests with tracking IDs: ${totalMatching} out of ${snapshot.docs.length} (${((totalMatching / snapshot.docs.length) * 100).toFixed(1)}%)`);
+  console.log(
+    `Requests with tracking IDs: ${totalMatching} out of ${snapshot.docs.length} (${((totalMatching / snapshot.docs.length) * 100).toFixed(1)}%)`
+  );
 
   console.log("\n✅ Done. (read-only; no Firestore writes performed)");
 }

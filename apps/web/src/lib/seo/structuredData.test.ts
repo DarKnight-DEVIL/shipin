@@ -26,9 +26,9 @@ describe("structured data nodes", () => {
 
     expect(websiteSchema().publisher).toEqual({ "@id": organizationId });
     expect(serviceSchema().provider).toEqual({ "@id": organizationId });
-    expect(webPageSchema({ path: "/track", name: "x", description: "y" }).isPartOf).toEqual(
-      { "@id": `${canonicalUrl("/")}/#website` }
-    );
+    expect(
+      webPageSchema({ path: "/track", name: "x", description: "y" }).isPartOf
+    ).toEqual({ "@id": `${canonicalUrl("/")}/#website` });
   });
 
   it("normalises trailing slashes into one canonical page URL", () => {
@@ -67,7 +67,9 @@ describe("structured data nodes", () => {
 
 describe("serializeJsonLd", () => {
   it("adds a single @context to one node", () => {
-    const payload = parse(serializeJsonLd(webPageSchema({ path: "/", name: "a", description: "b" })));
+    const payload = parse(
+      serializeJsonLd(webPageSchema({ path: "/", name: "a", description: "b" }))
+    );
 
     expect(payload["@context"]).toBe("https://schema.org");
     expect(payload["@type"]).toBe("WebPage");

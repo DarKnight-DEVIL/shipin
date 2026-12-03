@@ -30,7 +30,9 @@ import { collectApiRoutePaths } from "./lib/api-routes.mjs";
 const AUTH_SOURCE = fileURLToPath(
   new URL("../src/config/routeAuth.ts", import.meta.url)
 );
-const DOC_PATH = fileURLToPath(new URL("../../../docs/API.md", import.meta.url));
+const DOC_PATH = fileURLToPath(
+  new URL("../../../docs/API.md", import.meta.url)
+);
 
 const source = readFileSync(AUTH_SOURCE, "utf8");
 
@@ -61,7 +63,9 @@ function parseClassification(text) {
 
 /** Prefixes carved out of a protected prefix; they must not cover children. */
 function parseExactOnly(text) {
-  const set = text.match(/const EXACT_ONLY[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/)?.[1];
+  const set = text.match(
+    /const EXACT_ONLY[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/
+  )?.[1];
 
   if (set === undefined) {
     throw new Error(
@@ -69,7 +73,9 @@ function parseExactOnly(text) {
     );
   }
 
-  return new Set([...set.matchAll(/"(\/api[^"]*)"/g)].map(([, route]) => route));
+  return new Set(
+    [...set.matchAll(/"(\/api[^"]*)"/g)].map(([, route]) => route)
+  );
 }
 
 const classification = parseClassification(source);
@@ -98,7 +104,9 @@ const routes = collectApiRoutePaths();
 
 // A route with no classification would answer 500 at boot in production, so it
 // must never reach the document as if it were fine.
-const unclassified = routes.filter((route) => effectiveAuth(route) === "unclassified");
+const unclassified = routes.filter(
+  (route) => effectiveAuth(route) === "unclassified"
+);
 
 if (unclassified.length > 0) {
   console.error(

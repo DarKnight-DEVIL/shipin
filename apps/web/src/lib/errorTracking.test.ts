@@ -58,10 +58,13 @@ afterEach(() => {
 
 describe("fingerprints", () => {
   it("treats one broken code path as one incident, whatever the ids", () => {
-    const first = buildErrorEvent(new Error("Request req_ABC123 failed for user 42"), {
-      category: "payment-settlement",
-      code: "SETTLEMENT_FAILED",
-    });
+    const first = buildErrorEvent(
+      new Error("Request req_ABC123 failed for user 42"),
+      {
+        category: "payment-settlement",
+        code: "SETTLEMENT_FAILED",
+      }
+    );
     const second = buildErrorEvent(
       new Error("Request req_XYZ999 failed for user 77"),
       { category: "payment-settlement", code: "SETTLEMENT_FAILED" }
@@ -87,9 +90,9 @@ describe("fingerprints", () => {
   });
 
   it("normalises ids and numbers out of the message", () => {
-    expect(normaliseMessage("topup 3f1c0a1e-0000-4000-8000-000000000000 amount 4200")).toBe(
-      "topup <uuid> amount <n>"
-    );
+    expect(
+      normaliseMessage("topup 3f1c0a1e-0000-4000-8000-000000000000 amount 4200")
+    ).toBe("topup <uuid> amount <n>");
   });
 });
 
@@ -125,8 +128,12 @@ describe("what leaves the process", () => {
       Array.from({ length: 30 }, (_, index) => [`key${index}`, index])
     );
 
-    expect(Object.keys(buildErrorEvent(new Error("x"), { category: "unhandled", context }).context))
-      .toHaveLength(12);
+    expect(
+      Object.keys(
+        buildErrorEvent(new Error("x"), { category: "unhandled", context })
+          .context
+      )
+    ).toHaveLength(12);
   });
 });
 
@@ -259,10 +266,16 @@ describe("alerting", () => {
 
   it("colours a critical alert differently from a warning", () => {
     const critical = buildErrorAlertPayload(
-      buildErrorEvent(new Error("x"), { category: "payment-drift", severity: "critical" })
+      buildErrorEvent(new Error("x"), {
+        category: "payment-drift",
+        severity: "critical",
+      })
     );
     const warning = buildErrorAlertPayload(
-      buildErrorEvent(new Error("x"), { category: "payment-drift", severity: "warning" })
+      buildErrorEvent(new Error("x"), {
+        category: "payment-drift",
+        severity: "warning",
+      })
     );
 
     expect(critical.embeds[0].color).not.toBe(warning.embeds[0].color);
@@ -292,9 +305,9 @@ describe("alerting", () => {
   });
 
   it("leaves messages without PII untouched by redaction", () => {
-    expect(redactMessageForAlert("Sweep failed for order SHP-2026-0042: 1 item")).toBe(
-      "Sweep failed for order SHP-2026-0042: 1 item"
-    );
+    expect(
+      redactMessageForAlert("Sweep failed for order SHP-2026-0042: 1 item")
+    ).toBe("Sweep failed for order SHP-2026-0042: 1 item");
   });
 });
 
@@ -320,7 +333,10 @@ describe("counts for /api/health", () => {
   });
 
   it("counts locally when there is no shared store", async () => {
-    await captureServerError(new Error("one"), { category: "mfa-store", code: "A" });
+    await captureServerError(new Error("one"), {
+      category: "mfa-store",
+      code: "A",
+    });
     await captureServerError(new Error("two"), { category: "cron", code: "B" });
 
     const counts = await readErrorCounts();

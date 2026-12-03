@@ -107,7 +107,10 @@ describe("GET /api/tracking/:trackingId", () => {
 
   it("serves a legacy id with a valid signed token", async () => {
     const token = createTrackingToken(LEGACY)!;
-    mocks.resolveTracking.mockResolvedValue({ ...shipment, trackingId: LEGACY });
+    mocks.resolveTracking.mockResolvedValue({
+      ...shipment,
+      trackingId: LEGACY,
+    });
 
     const response = await GET(
       new NextRequest(

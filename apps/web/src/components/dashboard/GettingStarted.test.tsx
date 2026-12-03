@@ -22,7 +22,9 @@ vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_auth: unknown, listener: (user: unknown) => void) => {
     authState.listeners.push(listener);
     listener(
-      authState.emailVerified ? { emailVerified: true } : { emailVerified: false }
+      authState.emailVerified
+        ? { emailVerified: true }
+        : { emailVerified: false }
     );
 
     return () => {
@@ -52,8 +54,9 @@ describe("GettingStarted", () => {
     expect(screen.getByText("Verify your email")).toBeInTheDocument();
     expect(screen.getByText("Add a shipping address")).toBeInTheDocument();
     expect(screen.getByText("Create your first request")).toBeInTheDocument();
-    expect(screen.getByText("3 steps left before your first order can move."))
-      .toBeInTheDocument();
+    expect(
+      screen.getByText("3 steps left before your first order can move.")
+    ).toBeInTheDocument();
   });
 
   it("crosses off the steps the account has already completed", async () => {
@@ -91,9 +94,9 @@ describe("GettingStarted", () => {
     );
 
     expect(screen.queryByTestId("getting-started")).not.toBeInTheDocument();
-    expect(
-      window.localStorage.getItem(GETTING_STARTED_DISMISSED_KEY)
-    ).toBe("1");
+    expect(window.localStorage.getItem(GETTING_STARTED_DISMISSED_KEY)).toBe(
+      "1"
+    );
   });
 
   it("does not come back on the next load", async () => {

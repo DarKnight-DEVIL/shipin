@@ -52,9 +52,7 @@ export default function InspectionPhotos({
             Authorization: `Bearer ${idToken}`,
             // The route runs the shared auth gate, which verifies App Check
             // when enforcement is on. Null (App Check unconfigured) sends none.
-            ...(appCheckToken
-              ? { "X-Firebase-AppCheck": appCheckToken }
-              : {}),
+            ...(appCheckToken ? { "X-Firebase-AppCheck": appCheckToken } : {}),
           },
           body: formData,
         });

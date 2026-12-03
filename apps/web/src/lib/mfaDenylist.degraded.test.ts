@@ -210,13 +210,19 @@ describe("the degraded-mode circuit breaker", () => {
     const { denylistMode, mfaDenylistStatus } = await load();
 
     expect(denylistMode()).toBe("closed");
-    expect(mfaDenylistStatus()).toMatchObject({ mode: "closed", configured: true });
+    expect(mfaDenylistStatus()).toMatchObject({
+      mode: "closed",
+      configured: true,
+    });
   });
 
   it("reports a store it cannot reach, so health can say so", async () => {
     h.env = { url: "", token: "" };
     const { mfaDenylistStatus } = await load();
 
-    expect(mfaDenylistStatus()).toMatchObject({ configured: false, degraded: false });
+    expect(mfaDenylistStatus()).toMatchObject({
+      configured: false,
+      degraded: false,
+    });
   });
 });

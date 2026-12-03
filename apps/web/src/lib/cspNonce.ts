@@ -42,7 +42,10 @@ export function createCspNonce(): string {
  * must keep the nonce-free policy. A catch-all (`[...slug]`) matches the rest of
  * the path, including nothing at all for an optional catch-all.
  */
-export function matchesRoutePattern(pattern: string, pathname: string): boolean {
+export function matchesRoutePattern(
+  pattern: string,
+  pathname: string
+): boolean {
   const patternParts = pattern.split("/").filter(Boolean);
   const pathParts = pathname.split("/").filter(Boolean);
 
@@ -132,8 +135,5 @@ export function applyNonceToCsp(
     ...hashes.map((hash) => `'sha256-${hash}'`),
   ];
 
-  return csp.replace(
-    /script-src [^;]+;/,
-    `script-src ${withNonce.join(" ")};`
-  );
+  return csp.replace(/script-src [^;]+;/, `script-src ${withNonce.join(" ")};`);
 }

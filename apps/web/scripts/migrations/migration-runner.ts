@@ -198,7 +198,9 @@ async function main() {
   }
 
   if (dryRun && down) {
-    console.error("--dry-run and --down cannot be combined: down runs for real or not at all.");
+    console.error(
+      "--dry-run and --down cannot be combined: down runs for real or not at all."
+    );
     process.exit(1);
   }
 
@@ -248,7 +250,11 @@ async function main() {
 
       console.log("\n=== Summary ===");
       for (const line of summary) console.log(`  ${line}`);
-      console.log(dryRun ? "\n🔍 Dry run complete. No changes persisted." : "\n✅ All migrations applied.");
+      console.log(
+        dryRun
+          ? "\n🔍 Dry run complete. No changes persisted."
+          : "\n✅ All migrations applied."
+      );
     } catch (error) {
       console.error(
         "\n❌ Migration sequence stopped:",

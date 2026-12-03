@@ -121,7 +121,8 @@ export function parseMinor(
     );
   }
 
-  const minor = Number(whole) * minorPerUnit(currency) +
+  const minor =
+    Number(whole) * minorPerUnit(currency) +
     Number(fraction.padEnd(exponent, "0"));
 
   if (!Number.isSafeInteger(minor) || Math.abs(minor) > MAX_MINOR) {

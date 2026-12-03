@@ -1,11 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import {
-  roundMoney,
-  sameCents,
-  sameMinorCents,
-  toNumber,
-} from "./amounts";
+import { roundMoney, sameCents, sameMinorCents, toNumber } from "./amounts";
 
 describe("toNumber", () => {
   it("passes a finite number through", () => {

@@ -101,7 +101,10 @@ const USER_ID = "user-race-1";
 const CAPTURE_ID = "cap-race-1";
 const EVENT_ID = "evt-race-1";
 
-function eventBody(eventId: string, captureId: string): Record<string, unknown> {
+function eventBody(
+  eventId: string,
+  captureId: string
+): Record<string, unknown> {
   return {
     id: eventId,
     event_type: "PAYMENT.CAPTURE.COMPLETED",
@@ -168,7 +171,10 @@ async function requestStatus(): Promise<string | undefined> {
   return snapshot.data()?.status as string | undefined;
 }
 
-async function walletState(): Promise<{ balanceMinor?: number; ledger: number }> {
+async function walletState(): Promise<{
+  balanceMinor?: number;
+  ledger: number;
+}> {
   const wallet = await adminDb.collection("wallets").doc(USER_ID).get();
   const ledger = await adminDb
     .collection("walletTransactions")
@@ -214,7 +220,9 @@ describe("PayPal webhook delivery contention", () => {
       expect(response.status).toBe(200);
     }
 
-    const bodies = await Promise.all(responses.map((response) => response.json()));
+    const bodies = await Promise.all(
+      responses.map((response) => response.json())
+    );
     expect(bodies.filter((body) => body.duplicate)).toHaveLength(4);
 
     expect(await orderStatus()).toBe("completed");
@@ -260,12 +268,15 @@ describe("PayPal webhook delivery contention", () => {
   });
 
   it("takes over a stale claim left by a dead attempt", async () => {
-    await adminDb.collection("paypalWebhookEvents").doc(EVENT_ID).set({
-      status: "claimed",
-      claimId: "dead-attempt",
-      claimedAt: Date.now() - 3 * 60 * 1000,
-      eventType: "PAYMENT.CAPTURE.COMPLETED",
-    });
+    await adminDb
+      .collection("paypalWebhookEvents")
+      .doc(EVENT_ID)
+      .set({
+        status: "claimed",
+        claimId: "dead-attempt",
+        claimedAt: Date.now() - 3 * 60 * 1000,
+        eventType: "PAYMENT.CAPTURE.COMPLETED",
+      });
 
     const response = await webhookPost(post(EVENT_ID));
 

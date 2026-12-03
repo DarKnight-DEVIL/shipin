@@ -84,15 +84,14 @@ describe("photo keys", () => {
   it("collects every key a warehouse record points at, without duplicates", () => {
     expect(
       collectPhotoKeys({
-        inspectionPhotos: ["inspection/r1/a.jpg", { url: "inspection/r1/b.jpg" }],
+        inspectionPhotos: [
+          "inspection/r1/a.jpg",
+          { url: "inspection/r1/b.jpg" },
+        ],
         photos: ["inspection/r1/a.jpg"],
         shippingLabel: "labels/r1.pdf",
       })
-    ).toEqual([
-      "inspection/r1/a.jpg",
-      "inspection/r1/b.jpg",
-      "labels/r1.pdf",
-    ]);
+    ).toEqual(["inspection/r1/a.jpg", "inspection/r1/b.jpg", "labels/r1.pdf"]);
   });
 
   it("returns nothing for a request with no photos", () => {

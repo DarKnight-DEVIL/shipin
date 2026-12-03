@@ -67,10 +67,7 @@ vi.mock("@/lib/adminAudit", () => ({
 
 import { POST } from "./route";
 
-const request = (
-  body: unknown,
-  headers: Record<string, string> = {}
-) =>
+const request = (body: unknown, headers: Record<string, string> = {}) =>
   new NextRequest("http://localhost/api/admin/wallet/credit", {
     method: "POST",
     headers,

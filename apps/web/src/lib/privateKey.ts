@@ -106,7 +106,9 @@ function validatePrivateKey(pem: string): void {
   }
 
   if (!pem.includes("-----END")) {
-    throw new Error("Private key does not contain a valid PEM footer (-----END)");
+    throw new Error(
+      "Private key does not contain a valid PEM footer (-----END)"
+    );
   }
   // Basic structure check: should have BEGIN, base64 content, END
   const lines = pem.split("\n");
@@ -115,7 +117,9 @@ function validatePrivateKey(pem: string): void {
   }
   // Ensure it looks like a PKCS#8 or PKCS#1 key
   const hasPrivateKeyMarker =
-    pem.includes("PRIVATE KEY") || pem.includes("RSA PRIVATE KEY") || pem.includes("EC PRIVATE KEY");
+    pem.includes("PRIVATE KEY") ||
+    pem.includes("RSA PRIVATE KEY") ||
+    pem.includes("EC PRIVATE KEY");
   if (!hasPrivateKeyMarker) {
     throw new Error("Private key does not contain PRIVATE KEY marker");
   }
@@ -125,7 +129,7 @@ function validatePrivateKey(pem: string): void {
  * Return a PEM that `createPrivateKey`/`cert()` accepts, or an empty string when
  * nothing was supplied. Escaped newlines, wrapping quotes, trailing spaces and
  * base64 storage are all tolerated; the key material is never altered.
- * 
+ *
  * Throws if the normalized key fails validation (does not look like a valid PEM).
  * Non-key values (short strings, base64-shaped values that aren't keys) pass through unchanged.
  */
@@ -138,13 +142,13 @@ export function normalizePrivateKey(raw: string | null | undefined): string {
   // Strip .env.local value wrapping quotes FIRST, before any unescaping.
   const withoutEnvQuotes = stripEnvValueQuotes(trimmed);
 
-  const normalized = (
-    unescapeNewlines(decodeIfBase64(stripWrappingQuotes(withoutEnvQuotes)))
-      // Copy-paste often leaves a trailing space on wrapped lines; OpenSSL
-      // rejects the key for it, and no PEM line legitimately ends in whitespace.
-      .replace(/[ \t]+\n/g, "\n")
-      .trim()
-  );
+  const normalized = unescapeNewlines(
+    decodeIfBase64(stripWrappingQuotes(withoutEnvQuotes))
+  )
+    // Copy-paste often leaves a trailing space on wrapped lines; OpenSSL
+    // rejects the key for it, and no PEM line legitimately ends in whitespace.
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
 
   // Validate the normalized key structure before returning
   validatePrivateKey(normalized);

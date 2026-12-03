@@ -71,7 +71,9 @@ describe("errorReporterHook", () => {
     });
 
     // Reporting must never create the failure it was meant to describe.
-    expect(() => reportHandledError(new Error("original"), options)).not.toThrow();
+    expect(() =>
+      reportHandledError(new Error("original"), options)
+    ).not.toThrow();
   });
 
   it("keeps reporting after a failed reporter", () => {

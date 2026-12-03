@@ -83,39 +83,43 @@ function post(path: string, body: unknown): NextRequest {
  * decides between them.
  */
 async function seedRequests(): Promise<void> {
-  await adminDb.collection("requests").doc("req-full").set({
-    userId: "user-1",
-    status: "refund_requested",
-    refundRequest: {
-      status: "requested",
-      preference: "original_sources",
-      amount: 100,
-      walletAmount: 0,
-      paypalAmount: 100,
-      walletStatus: "completed",
-    },
-  });
+  await adminDb
+    .collection("requests")
+    .doc("req-full")
+    .set({
+      userId: "user-1",
+      status: "refund_requested",
+      refundRequest: {
+        status: "requested",
+        preference: "original_sources",
+        amount: 100,
+        walletAmount: 0,
+        paypalAmount: 100,
+        walletStatus: "completed",
+      },
+    });
 
-  await adminDb.collection("requests").doc("req-partial").set({
-    userId: "user-1",
-    payment: { walletAmount: 0, paypalAmount: 100 },
-    partialRefundOffer: {
-      status: "accepted",
-      selectedMethod: "original_payment",
-      amount: 40,
-      reason: "Late delivery",
-    },
-  });
+  await adminDb
+    .collection("requests")
+    .doc("req-partial")
+    .set({
+      userId: "user-1",
+      payment: { walletAmount: 0, paypalAmount: 100 },
+      partialRefundOffer: {
+        status: "accepted",
+        selectedMethod: "original_payment",
+        amount: 40,
+        reason: "Late delivery",
+      },
+    });
 }
 
 /** Every place a PayPal transaction id is stored on a request document. */
 function recordedTransactionIds(data: Record<string, unknown>): string[] {
   const refund = data.refundRequest as
-    | { paypalRefundTransactionId?: unknown }
-    | undefined;
+    { paypalRefundTransactionId?: unknown } | undefined;
   const offer = data.partialRefundOffer as
-    | { paypalRefundTransactionId?: unknown }
-    | undefined;
+    { paypalRefundTransactionId?: unknown } | undefined;
   const refunds = Array.isArray(data.partialRefunds)
     ? (data.partialRefunds as Array<{ paypalRefundTransactionId?: unknown }>)
     : [];
@@ -175,9 +179,7 @@ describe("PayPal refund registry", () => {
 
     // One transaction id, one registry document: the loser's reservation never
     // landed.
-    const registry = await adminDb
-      .collection("paypalRefundTransactions")
-      .get();
+    const registry = await adminDb.collection("paypalRefundTransactions").get();
     expect(registry.docs.map((doc) => doc.id)).toEqual([
       stableHash(TRANSACTION_ID),
     ]);

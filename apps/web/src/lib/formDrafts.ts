@@ -24,10 +24,7 @@ type DraftEntry = {
   fields: Record<string, string>;
 };
 
-export function sessionPageKey(
-  pathname?: string,
-  search?: string
-): string {
+export function sessionPageKey(pathname?: string, search?: string): string {
   if (typeof window === "undefined") return "";
   return `${pathname ?? window.location.pathname}${
     search ?? window.location.search
@@ -40,15 +37,14 @@ function storageKey(page: string): string {
 
 function fieldKey(element: FieldKind, index: number): string {
   return (
-    element.name ||
-    element.id ||
-    `${element.tagName.toLowerCase()}-${index}`
+    element.name || element.id || `${element.tagName.toLowerCase()}-${index}`
   );
 }
 
 // Card and payment fields are excluded even inside an opted-in form: a draft
 // must never put a card number, CVV or bank detail into storage.
-const PAYMENT_FIELD = /(card|cvv|cvc|expir|iban|routing|account[-_ ]?number|payment)/i;
+const PAYMENT_FIELD =
+  /(card|cvv|cvc|expir|iban|routing|account[-_ ]?number|payment)/i;
 
 function isPaymentField(element: FieldKind): boolean {
   const autocomplete = (

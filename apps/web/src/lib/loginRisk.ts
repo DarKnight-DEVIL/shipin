@@ -120,7 +120,8 @@ const redisStore: LoginRiskStore = {
     // Atomic increments in one pipeline: no read-modify-write window, so
     // concurrent attempts cannot lose an update, and the whole bump is one
     // round trip instead of a GET plus a SET.
-    await getRedis().pipeline()
+    await getRedis()
+      .pipeline()
       .hincrby(key, "attempts", 1)
       .hincrby(key, "failures", failed ? 1 : 0)
       .hset(key, { lastAttemptAt: now })
@@ -277,15 +278,15 @@ async function record(input: LoginRiskInput, failed: boolean): Promise<void> {
   // subjects were identified.
   await Promise.all(
     keys.map((key) =>
-      store.bump(key, { failed, now, ttlSeconds: WINDOW_SECONDS }).catch(
-        (error) => {
+      store
+        .bump(key, { failed, now, ttlSeconds: WINDOW_SECONDS })
+        .catch((error) => {
           // Counting is best effort: the next request re-reads from the store,
           // and losing one increment must not turn into a refused sign-in.
           riskLogger.warn("Could not record a login risk event.", {
             error: error instanceof Error ? error.message : String(error),
           });
-        }
-      )
+        })
     )
   );
 }

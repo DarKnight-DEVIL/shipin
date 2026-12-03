@@ -36,7 +36,9 @@ export interface TopupSweepDeps {
   credit: (
     topup: StuckTopup,
     capture: CompletedCapture
-  ) => Promise<{ ok: true; alreadyProcessed: boolean } | { ok: false; error: string }>;
+  ) => Promise<
+    { ok: true; alreadyProcessed: boolean } | { ok: false; error: string }
+  >;
   /** Drop the pending flag for an order PayPal never charged. */
   markAbandoned: (topup: StuckTopup) => Promise<void>;
   log?: (message: string, detail?: Record<string, unknown>) => void;

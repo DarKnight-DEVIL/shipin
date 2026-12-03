@@ -723,7 +723,9 @@ describe("LoginClient: App Check errors", () => {
   });
 
   it("points the unauthorized-domain error at the documentation", async () => {
-    h.signInWithRedirect.mockRejectedValue({ code: "auth/unauthorized-domain" });
+    h.signInWithRedirect.mockRejectedValue({
+      code: "auth/unauthorized-domain",
+    });
     render(<LoginClient />);
 
     fireEvent.click(
@@ -752,7 +754,9 @@ describe("LoginClient: App Check errors", () => {
   });
 
   it("drops the documentation link on the next failure", async () => {
-    h.signInWithRedirect.mockRejectedValue({ code: "auth/unauthorized-domain" });
+    h.signInWithRedirect.mockRejectedValue({
+      code: "auth/unauthorized-domain",
+    });
     render(<LoginClient />);
 
     fireEvent.click(
@@ -762,7 +766,9 @@ describe("LoginClient: App Check errors", () => {
       name: /authorized domains documentation/i,
     });
 
-    h.signInWithRedirect.mockRejectedValue({ code: "auth/network-request-failed" });
+    h.signInWithRedirect.mockRejectedValue({
+      code: "auth/network-request-failed",
+    });
     fireEvent.click(
       screen.getByRole("button", { name: /continue with google/i })
     );
@@ -777,7 +783,9 @@ describe("LoginClient: App Check errors", () => {
   });
 
   it("clears the documentation link when a validation error replaces it", async () => {
-    h.signInWithRedirect.mockRejectedValue({ code: "auth/unauthorized-domain" });
+    h.signInWithRedirect.mockRejectedValue({
+      code: "auth/unauthorized-domain",
+    });
     render(<LoginClient />);
 
     fireEvent.click(
@@ -832,9 +840,7 @@ describe("LoginClient: already-signed-in resume", () => {
 
     render(<LoginClient />);
 
-    expect(
-      await screen.findByText(/already signed in/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/already signed in/i)).toBeInTheDocument();
     expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
     expect(await vi.waitFor(() => expect(h.replace).toHaveBeenCalled()));
     expect(h.replace).toHaveBeenCalledWith("/dashboard");

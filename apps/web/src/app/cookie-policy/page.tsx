@@ -35,8 +35,8 @@ export default function CookiePolicyPage() {
           <p>
             ShipIN sets <strong>one cookie</strong>, and only for administrators
             completing a security check. There are no advertising cookies, no
-            cross-site tracking pixels, and no third-party marketing scripts. The
-            analytics we use are cookieless.
+            cross-site tracking pixels, and no third-party marketing scripts.
+            The analytics we use are cookieless.
           </p>
         </section>
 
@@ -101,9 +101,7 @@ export default function CookiePolicyPage() {
                     <code>theme</code>
                   </td>
                   <td className="px-4 py-3">Preference (local storage)</td>
-                  <td className="px-4 py-3">
-                    Light or dark appearance.
-                  </td>
+                  <td className="px-4 py-3">Light or dark appearance.</td>
                 </tr>
               </tbody>
             </table>
@@ -114,14 +112,15 @@ export default function CookiePolicyPage() {
           <h2>4. Analytics and error reporting</h2>
           <p>
             We use <strong>Vercel Analytics</strong> and{" "}
-            <strong>Vercel Speed Insights</strong> to count page views and measure
-            load performance. Both are cookieless: they do not set a cookie, do
-            not build a cross-site profile, and report aggregate numbers.
+            <strong>Vercel Speed Insights</strong> to count page views and
+            measure load performance. Both are cookieless: they do not set a
+            cookie, do not build a cross-site profile, and report aggregate
+            numbers.
           </p>
           <p>
             Because none of these use cookies or track you across other sites,
-            they are not consent-gated. We still tell you they exist — the banner
-            is transparency, not a permission wall in front of content.
+            they are not consent-gated. We still tell you they exist — the
+            banner is transparency, not a permission wall in front of content.
           </p>
         </section>
 
@@ -146,31 +145,43 @@ export default function CookiePolicyPage() {
                 <tr>
                   <td className="px-4 py-3">Google Firebase</td>
                   <td className="px-4 py-3">Database and sign-in</td>
-                  <td className="px-4 py-3">Account, request and address records</td>
+                  <td className="px-4 py-3">
+                    Account, request and address records
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">PayPal</td>
                   <td className="px-4 py-3">Payments</td>
-                  <td className="px-4 py-3">Order amount, email, transaction IDs</td>
+                  <td className="px-4 py-3">
+                    Order amount, email, transaction IDs
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Cloudflare R2</td>
                   <td className="px-4 py-3">File storage</td>
-                  <td className="px-4 py-3">Inspection photos, packing photos</td>
+                  <td className="px-4 py-3">
+                    Inspection photos, packing photos
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Resend / Gmail SMTP</td>
                   <td className="px-4 py-3">Email delivery</td>
-                  <td className="px-4 py-3">Your email address, message content</td>
+                  <td className="px-4 py-3">
+                    Your email address, message content
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Vercel</td>
                   <td className="px-4 py-3">Hosting and analytics</td>
-                  <td className="px-4 py-3">Aggregate, cookieless usage data</td>
+                  <td className="px-4 py-3">
+                    Aggregate, cookieless usage data
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Upstash</td>
-                  <td className="px-4 py-3">Rate limiting and security counters</td>
+                  <td className="px-4 py-3">
+                    Rate limiting and security counters
+                  </td>
                   <td className="px-4 py-3">
                     IP address and request identifiers; no account content
                   </td>
@@ -213,11 +224,17 @@ export default function CookiePolicyPage() {
           <h2>7. Contact</h2>
           <p>
             Questions about this policy:{" "}
-            <a href="mailto:support@shipin.co" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+            <a
+              href="mailto:support@shipin.co"
+              className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+            >
               support@shipin.co
             </a>
             . See also our{" "}
-            <a href="/privacy-policy" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+            <a
+              href="/privacy-policy"
+              className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+            >
               Privacy Policy
             </a>
             .

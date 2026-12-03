@@ -22,11 +22,7 @@ const repoRoot = path.resolve(
   "..",
   ".."
 );
-const guardScript = path.join(
-  repoRoot,
-  "scripts",
-  "check-package-manager.mjs"
-);
+const guardScript = path.join(repoRoot, "scripts", "check-package-manager.mjs");
 
 type RootManifest = { scripts?: Record<string, string> };
 const rootManifest = JSON.parse(
@@ -66,9 +62,7 @@ describe("package manager guard", () => {
 
   it("names the managers that would write a second lockfile", () => {
     expect(
-      offendingPackageManager(
-        "yarn/1.22.22 npm/? node/v22.12.0 win32 x64"
-      )
+      offendingPackageManager("yarn/1.22.22 npm/? node/v22.12.0 win32 x64")
     ).toBe("yarn");
     expect(
       offendingPackageManager("pnpm/9.12.0 npm/? node/v22.12.0 linux x64")

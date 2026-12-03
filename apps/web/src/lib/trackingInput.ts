@@ -45,8 +45,8 @@ export function parseTrackingLookup(raw: string): TrackingLookup | null {
   const token =
     queryIndex === -1
       ? undefined
-      : new URLSearchParams(value.slice(queryIndex + 1)).get("token") ??
-        undefined;
+      : (new URLSearchParams(value.slice(queryIndex + 1)).get("token") ??
+        undefined);
 
   return { trackingId: rawId, ...(token ? { token } : {}) };
 }
