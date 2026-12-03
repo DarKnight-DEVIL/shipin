@@ -63,7 +63,9 @@ test.describe("production security posture", () => {
     expect(body.redis.configured).toBe(true);
   });
 
-  test("the MFA denylist is fail-closed and not degraded", async ({ request }) => {
+  test("the MFA denylist is fail-closed and not degraded", async ({
+    request,
+  }) => {
     const body = await health(request);
 
     // mode "open" accepts elevation sessions without a revocation check; it is

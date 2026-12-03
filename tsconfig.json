@@ -26,10 +26,7 @@
   // emits its `dist/` while apps/web stays check-only through `noEmit` — and
   // exits 0. Both its outputs (`dist/`, `*.tsbuildinfo`) are gitignored.
   "files": [],
-  "references": [
-    { "path": "./packages/config" },
-    { "path": "./apps/web" }
-  ],
+  "references": [{ "path": "./packages/config" }, { "path": "./apps/web" }],
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["dom", "dom.iterable", "esnext"],

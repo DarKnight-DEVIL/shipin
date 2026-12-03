@@ -59,10 +59,7 @@ const PLATFORM_ROUTES = [
 // One representative is enough: which routes qualify is gated by unit tests on the
 // generated list. /shipment/[id] hangs when the id does not exist, and
 // /admin/requests/[requestId] navigates to /login signed out.
-const DYNAMIC_ROUTES = [
-  "/track/SHIPIN-CSP-PROBE",
-  "/shipment/csp-probe",
-];
+const DYNAMIC_ROUTES = ["/track/SHIPIN-CSP-PROBE", "/shipment/csp-probe"];
 
 /**
  * Dynamic routes that must NOT get a nonce.

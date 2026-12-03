@@ -21,7 +21,8 @@ if (typeof window !== "undefined") {
 // cleared so each test file gets a fresh state.
 beforeEach(async () => {
   try {
-    const { resetSharedRedisClientForTests } = await import("@/lib/redisRateLimiter");
+    const { resetSharedRedisClientForTests } =
+      await import("@/lib/redisRateLimiter");
     resetSharedRedisClientForTests();
   } catch {
     // Module may not be loaded in all test environments; ignore.

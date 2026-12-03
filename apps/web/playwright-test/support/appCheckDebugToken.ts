@@ -22,8 +22,9 @@ export async function injectAppCheckDebugToken(page: Page): Promise<void> {
   if (!token) return;
 
   await page.addInitScript((value) => {
-    (window as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN =
-      value;
+    (
+      window as unknown as Record<string, unknown>
+    ).FIREBASE_APPCHECK_DEBUG_TOKEN = value;
   }, token);
 }
 

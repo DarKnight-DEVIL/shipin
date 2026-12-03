@@ -72,7 +72,9 @@ async function createThrowaway(
 
   const body = (await response.json()) as { localId?: string };
   if (!body.localId) {
-    throw new Error(`could not create a throwaway account: ${JSON.stringify(body)}`);
+    throw new Error(
+      `could not create a throwaway account: ${JSON.stringify(body)}`
+    );
   }
 
   return { uid: body.localId, password };
@@ -178,7 +180,10 @@ test.describe("Email verification override", () => {
     // thing that makes this bypass reviewable.
     const noReason = await request.post(
       `${baseUrl}/api/admin/users/${uid}/verify-email`,
-      { headers: { authorization: `Bearer ${token}`, ...mfaHeaders() }, data: {} }
+      {
+        headers: { authorization: `Bearer ${token}`, ...mfaHeaders() },
+        data: {},
+      }
     );
     expect(noReason.status()).toBe(400);
 
@@ -247,7 +252,9 @@ test.describe("Email verification override", () => {
 
     const entries = rows
       .map((row) => row.document?.fields)
-      .filter(Boolean) as NonNullable<(typeof rows)[number]["document"]>["fields"][];
+      .filter(Boolean) as NonNullable<
+      (typeof rows)[number]["document"]
+    >["fields"][];
 
     expect(entries.length).toBeGreaterThan(0);
     expect(
@@ -289,7 +296,10 @@ test.describe("Email verification override", () => {
     // so a request that skips the form must fail rather than delete anyway.
     const wrongAddress = await request.post(
       `${baseUrl}/api/admin/users/${uid}/delete`,
-      { headers, data: { reason: "e2e throwaway", confirmEmail: "someone@else.test" } }
+      {
+        headers,
+        data: { reason: "e2e throwaway", confirmEmail: "someone@else.test" },
+      }
     );
     expect(wrongAddress.status()).toBe(400);
     expect(await wrongAddress.json()).toMatchObject({

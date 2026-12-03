@@ -60,9 +60,9 @@ const result = spawnSync(
      * it: on POSIX the argv array goes through execve untouched, and quotes
      * would become part of the argument.
      */
-    (process.platform === "win32" ? "\"" : "") +
+    (process.platform === "win32" ? '"' : "") +
       destination +
-      (process.platform === "win32" ? "\"" : ""),
+      (process.platform === "win32" ? '"' : ""),
     `--project=${PROJECT}`,
     ...(process.env.FIREBASE_TOKEN
       ? [`--token=${process.env.FIREBASE_TOKEN}`]

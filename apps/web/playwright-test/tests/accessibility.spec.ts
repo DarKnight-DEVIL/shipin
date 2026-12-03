@@ -59,36 +59,38 @@ for (const route of PUBLIC_PAGES) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await page.addScriptTag({ content: axeSource });
 
-    const violations = await page.evaluate(async (): Promise<AxeViolation[]> => {
-      const axe = (
-        window as unknown as {
-          axe: {
-            run: (context: Document) => Promise<{
-              violations: Array<{
-                id: string;
-                impact: string | null;
-                help: string;
-                nodes: Array<{ target: unknown }>;
+    const violations = await page.evaluate(
+      async (): Promise<AxeViolation[]> => {
+        const axe = (
+          window as unknown as {
+            axe: {
+              run: (context: Document) => Promise<{
+                violations: Array<{
+                  id: string;
+                  impact: string | null;
+                  help: string;
+                  nodes: Array<{ target: unknown }>;
+                }>;
               }>;
-            }>;
-          };
-        }
-      ).axe;
+            };
+          }
+        ).axe;
 
-      const results = await axe.run(document);
+        const results = await axe.run(document);
 
-      return results.violations
-        .filter(
-          (violation) =>
-            violation.impact === "serious" || violation.impact === "critical"
-        )
-        .map((violation) => ({
-          id: violation.id,
-          impact: violation.impact,
-          help: violation.help,
-          targets: violation.nodes.map((node) => node.target),
-        }));
-    });
+        return results.violations
+          .filter(
+            (violation) =>
+              violation.impact === "serious" || violation.impact === "critical"
+          )
+          .map((violation) => ({
+            id: violation.id,
+            impact: violation.impact,
+            help: violation.help,
+            targets: violation.nodes.map((node) => node.target),
+          }));
+      }
+    );
 
     expect(violations).toEqual([]);
   });
