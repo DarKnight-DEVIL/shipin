@@ -28,3 +28,4 @@ that was accepted.
 | [0008](0008-money-as-integer-minor-units.md) | Money at rest is integer minor units | Accepted |
 | [0009](0009-no-api-version-prefix.md) | No API version prefix until a second independent consumer | Accepted |
 | [0010](0010-keep-firebase-auth-over-ciam.md) | Keep Firebase Auth; do not adopt a CIAM platform yet | Accepted |
+| [0011](0011-vercel-exit-cloudflare-ruled-out-oracle-path.md) | Vercel exit: Cloudflare ruled out by spike; Oracle free tier is the path | Accepted |

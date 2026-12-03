@@ -18,7 +18,7 @@ policy's sharing table is a disclosure gap — the three move together.
 | PayPal | **Independent controller** | N/A — own privacy policy governs | None |
 | Meta (WhatsApp) | Independent controller | Own solution terms | None |
 | Cloudflare | Processor (R2 storage) | DPA part of self-serve agreement | Verify in dashboard |
-| Sentry | Processor (errors, replay) | DPA effective on **electronic acceptance** | Accept in dashboard |
+| Sentry | Processor (errors, replay) | DPA effective on **electronic acceptance** | **Done (2026-12-03)** |
 | Upstash | Processor (rate limiting) | **No published DPA found** | Optional: request one |
 
 ## Per-vendor detail
@@ -32,9 +32,10 @@ policy's sharing table is a disclosure gap — the three move together.
   entering it.
 - Subprocessor changes: list updated at security.vercel.com; change notices
   only reach subscribers who email privacy@vercel.com.
-- **Action:** check the current plan in the Vercel dashboard. If Hobby and
-  the EU/UK customer base makes a formal DPA necessary, upgrading to Pro is
-  the only way to obtain it — an owner cost decision, not a code change.
+- **Action:** none for now — the decision is to leave Vercel rather than
+  upgrade (see ADR 0011: Cloudflare ruled out by spike; Oracle free tier is
+  the exit path). Until the migration executes, the DPA gap is documented
+  and bounded. The subprocessor list changes when the host changes.
 
 ### Google — Firebase Authentication, Firestore, App Check, Gmail SMTP relay
 
@@ -79,10 +80,11 @@ policy's sharing table is a disclosure gap — the three move together.
   electronically agreed and accepted".
 - Sentry publishes its subprocessor list with an RSS change feed:
   <https://sentry.io/legal/subprocessors>
-- **Action:** one-time — accept the DPA from the Sentry dashboard
-  (Settings → Legal / Security, or via the agreement email Sentry sends).
-  Until accepted, the DPA is published terms rather than an executed
-  agreement.
+- **Status: ACCEPTED (2026-12-03)** — accepted in Organization Settings →
+  Legal & Compliance by the org owner; the audit log records who and when.
+  The Article 28 contract with Sentry is in force. Sentry's subprocessor
+  list (<https://sentry.io/legal/subprocessors>) carries an RSS change feed
+  worth following.
 - Note: Sentry's own subprocessors include AI/ML providers (Anthropic,
   OpenAI) for its AI features. ShipIN does not enable Sentry AI features
   (Seer analysis exists — confirm its data handling is acceptable or leave
