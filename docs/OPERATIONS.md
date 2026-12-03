@@ -1135,6 +1135,12 @@ To verify end to end: open any production issue and check the stack frames
 read as TypeScript filenames, or check the project's Settings → Source Maps
 page for the artifact bundle of the latest release.
 
+URLs in events are scrubbed too: `src/lib/sentryUrlScrub.ts` redacts
+credential-shaped query parameters (oobCode, token, signatures, ...) in the
+client, server and edge `beforeSend` hooks, so pages like /verify-email and
+/api/notifications/unsubscribe -- which carry live credentials in their
+query strings -- cannot leak them into an issue.
+
 **Verified (2026-12-02, same day):** the Source Maps page shows 1,534
 artifacts associated with the production release of `923f7210` — the upload
 side is proven. The near-empty 51-byte maps next to the 1.5 KiB route
