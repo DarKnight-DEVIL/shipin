@@ -64,6 +64,9 @@ not sell it to anyone who would.
 
 We do **not** sell your personal data. We share data only with:
 
+The companies below, with what each one handles and under which terms, are
+also listed - with more detail - on our [Subprocessors page](/subprocessors).
+
 | Recipient                       | Purpose                                       | Data shared                                                                                                                  |
 | ------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | **PayPal**                      | Payment processing                            | Order IDs, amounts, email                                                                                                    |

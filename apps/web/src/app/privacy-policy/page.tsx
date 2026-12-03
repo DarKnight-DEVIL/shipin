@@ -194,6 +194,17 @@ export default function PrivacyPolicyPage() {
               We do <strong>not</strong> sell your personal data. We share data
               only with:
             </p>
+            <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+              The companies below, with what each one handles and under which
+              terms, are also listed — with more detail — on our{" "}
+              <a
+                href="/subprocessors"
+                className="text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Subprocessors page
+              </a>
+              .
+            </p>
             <div className="overflow-x-auto my-6">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead className="bg-gray-50 dark:bg-gray-800">
