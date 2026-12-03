@@ -81,9 +81,9 @@ describe("sentry.client.config", () => {
     expect(mocks.sentry.replayIntegration).toHaveBeenCalledWith(
       expect.objectContaining({ networkCaptureBodies: false })
     );
-    // Validation phase: every session is recorded so the operator's own
-    // visits reliably produce a replay. Lower to 0.1 once confirmed.
-    expect(opts.replaysSessionSampleRate).toBe(1.0);
+    // Steady-state sampling: the validation window is over, so one session in
+    // ten is recorded. Error sessions are unaffected (always recorded).
+    expect(opts.replaysSessionSampleRate).toBe(0.1);
     // A session that hits an error is always recorded, in every environment.
     expect(opts.replaysOnErrorSampleRate).toBe(1.0);
   });

@@ -61,12 +61,12 @@ if (!dsn) {
     // request/response payloads (names, addresses, order data) into the
     // replay's network panel, bypassing the DOM masking entirely. The replay
     // exists to see what the page looked like, not what the API said.
-    // Session sampling: 1.0 in production during the validation window so the
-    // operator's own visits reliably produce a replay (Sentry's guidance while
-    // testing). Lower to 0.1 once replays are confirmed and the volume is
-    // understood. A session with an error is always captured.
+    // Session sampling: 0.1 in production — the validation window is over
+    // (replays confirmed working on the 2026-12-02/03 deploys, including a
+    // full source-map upload), so steady-state sampling applies. A session
+    // with an error is always captured regardless of this rate.
     integrations: [Sentry.replayIntegration({ networkCaptureBodies: false })],
-    replaysSessionSampleRate: 1.0,
+    replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     // Do not include the full request payload — the server-side handler already
     // sends enough context through captureServerError. Only id / user / path.

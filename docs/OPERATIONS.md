@@ -1185,10 +1185,11 @@ or clear the filter and sort by size.
 
 **Session Replay.** The browser records sessions into Sentry so an error can
 be replayed. Sentry defaults mask all text and inputs and block all media, so
-replays show structure and interaction, not typed customer content. During
-the validation phase every session is recorded (`replaysSessionSampleRate:
-1.0`); lower it to 0.1 once replays are confirmed. Sessions that hit an error
-are always recorded. The client init lives in `instrumentation-client.ts` —
+replays show structure and interaction, not typed customer content. Since
+2026-12-03 the steady-state rate applies (`replaysSessionSampleRate: 0.1`) —
+the validation window (every session at 1.0) confirmed replays work end to
+end, including source-map resolution. Sessions that hit an error are always
+recorded. The client init lives in `instrumentation-client.ts` —
 the file Next.js loads natively; the old `sentry.client.config.ts` convention
 is webpack-era and Turbopack never injected it, which is why the browser side
 of Sentry was silently absent from early builds.
