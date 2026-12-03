@@ -17,11 +17,13 @@ import type { Transaction } from "firebase-admin/firestore";
 
 const mocks = vi.hoisted(() => ({
   sendNotification: vi.fn(),
+  captureServerError: vi.fn(),
   store: new Map<string, Record<string, unknown>>(),
   due: [] as string[],
   failGet: new Set<string>(),
   failUpdate: new Set<string>(),
   failDelete: new Set<string>(),
+  failSet: new Set<string>(),
   query: {
     where: [] as Array<[string, string, unknown]>,
     orderBy: [] as Array<[string, string]>,
@@ -33,9 +35,14 @@ vi.mock("@/features/notifications/services/notificationService", () => ({
   sendNotification: mocks.sendNotification,
 }));
 
+vi.mock("@/lib/errorTracking", () => ({
+  captureServerError: mocks.captureServerError,
+}));
+
 vi.mock("@/lib/firebaseAdmin", () => {
   const ref = (path: string) => ({
     path,
+    id: path.split("/").pop(),
     get: async () => {
       if (mocks.failGet.has(path)) throw new Error("read unavailable");
       return {
@@ -46,6 +53,10 @@ vi.mock("@/lib/firebaseAdmin", () => {
     delete: async () => {
       if (mocks.failDelete.has(path)) throw new Error("delete unavailable");
       mocks.store.delete(path);
+    },
+    set: async (data: Record<string, unknown>) => {
+      if (mocks.failSet.has(path)) throw new Error("set unavailable");
+      mocks.store.set(path, data);
     },
     update: async (patch: Record<string, unknown>) => {
       if (mocks.failUpdate.has(path)) throw new Error("update unavailable");
@@ -92,6 +103,8 @@ import {
   drainNotificationOutbox,
   enqueueNotification,
   NOTIFICATION_OUTBOX_COLLECTION,
+  NOTIFICATION_OUTBOX_DEAD_COLLECTION,
+  OUTBOX_MAX_ATTEMPTS,
   OUTBOX_DRAIN_BUDGET_MS,
   OUTBOX_DRAIN_CEILING_MS,
   OUTBOX_DRAIN_LIMIT,
@@ -126,11 +139,13 @@ const ref = (id: string) =>
 
 beforeEach(() => {
   mocks.sendNotification.mockReset().mockResolvedValue(undefined);
+  mocks.captureServerError.mockReset();
   mocks.store.clear();
   mocks.due = [];
   mocks.failGet.clear();
   mocks.failUpdate.clear();
   mocks.failDelete.clear();
+  mocks.failSet.clear();
   mocks.query.where = [];
   mocks.query.orderBy = [];
   mocks.query.limit = [];
@@ -223,9 +238,11 @@ describe("deliverNotificationOutboxEntry", () => {
   });
 
   it("caps the backoff at an hour", async () => {
+    // Seven attempts is past the point where the doubling schedule reaches the
+    // hourly ceiling; ten would now dead-letter instead of backing off.
     seed("a", {
       notification: PAYMENT_NOTIFICATION,
-      attempts: 10,
+      attempts: 6,
       nextAttemptAt: NOW,
     });
     mocks.sendNotification.mockRejectedValue(new Error("still down"));
@@ -234,7 +251,7 @@ describe("deliverNotificationOutboxEntry", () => {
 
     expect(
       mocks.store.get(`${NOTIFICATION_OUTBOX_COLLECTION}/a`)
-    ).toMatchObject({ attempts: 11, nextAttemptAt: NOW + 60 * 60_000 });
+    ).toMatchObject({ attempts: 7, nextAttemptAt: NOW + 60 * 60_000 });
   });
 
   it("does not send an entry that is already gone", async () => {
@@ -342,6 +359,7 @@ describe("drainNotificationOutbox", () => {
       scanned: 3,
       sent: 2,
       failed: 1,
+      deadLettered: 0,
       skipped: 0,
     });
 
@@ -382,6 +400,7 @@ describe("drainNotificationOutbox", () => {
         scanned: 3,
         sent: 2,
         failed: 0,
+        deadLettered: 0,
         skipped: 1,
       }
     );
@@ -404,5 +423,100 @@ describe("drainNotificationOutbox", () => {
     await drainNotificationOutbox({ limit: 5, now: NOW });
 
     expect(mocks.query.limit).toEqual([5]);
+  });
+  it("dead-letters an entry once its retry budget is spent", async () => {
+    // Ten failures across four and a half hours of backoff is every transient
+    // outage a provider plausibly has; the eleventh is a poisoned payload.
+    seed("poison", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: OUTBOX_MAX_ATTEMPTS - 1,
+      nextAttemptAt: NOW - 1,
+      lastError: "earlier failure",
+    });
+    mocks.sendNotification.mockRejectedValue(new Error("recipient rejected"));
+
+    const outcome = await deliverNotificationOutboxEntry(ref("poison"), NOW);
+
+    expect(outcome).toBe("dead-lettered");
+    // Out of the retry path, payload kept for inspection or manual re-send.
+    expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/poison`)).toBe(
+      false
+    );
+    const dead = mocks.store.get(
+      `${NOTIFICATION_OUTBOX_DEAD_COLLECTION}/poison`
+    );
+    expect(dead?.attempts).toBe(OUTBOX_MAX_ATTEMPTS);
+    expect(dead?.lastError).toBe("recipient rejected");
+    expect(dead?.notification).toEqual(PAYMENT_NOTIFICATION);
+    expect(dead?.deadLetteredAt).toBeInstanceOf(Date);
+    // One critical event, fingerprinted so a backlog is one incident.
+    expect(mocks.captureServerError).toHaveBeenCalledTimes(1);
+    const [, options] = mocks.captureServerError.mock.calls[0];
+    expect(options.code).toBe("NOTIFICATION_DEAD_LETTER");
+    expect(options.severity).toBe("critical");
+  });
+
+  it("does not dead-letter a first or early failure", async () => {
+    seed("young", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW - 1,
+    });
+    mocks.sendNotification.mockRejectedValue(new Error("mail down"));
+
+    const outcome = await deliverNotificationOutboxEntry(ref("young"), NOW);
+
+    expect(outcome).toBe("failed");
+    expect(
+      mocks.store.has(`${NOTIFICATION_OUTBOX_DEAD_COLLECTION}/young`)
+    ).toBe(false);
+    expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/young`)).toBe(
+      true
+    );
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the entry live when the dead-letter write fails, so nothing is lost", async () => {
+    seed("stuck", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: OUTBOX_MAX_ATTEMPTS - 1,
+      nextAttemptAt: NOW - 1,
+    });
+    mocks.sendNotification.mockRejectedValue(new Error("mail down"));
+    mocks.failSet.add(`${NOTIFICATION_OUTBOX_DEAD_COLLECTION}/stuck`);
+
+    const outcome = await deliverNotificationOutboxEntry(ref("stuck"), NOW);
+
+    expect(outcome).toBe("failed");
+    // Still in the live queue: the next run retries it and dead-letters again.
+    expect(mocks.store.has(`${NOTIFICATION_OUTBOX_COLLECTION}/stuck`)).toBe(
+      true
+    );
+    expect(
+      mocks.store.has(`${NOTIFICATION_OUTBOX_DEAD_COLLECTION}/stuck`)
+    ).toBe(false);
+  });
+
+  it("counts dead-lettered entries in the drain summary", async () => {
+    mocks.due = ["poison", "ok"];
+    seed("poison", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: OUTBOX_MAX_ATTEMPTS - 1,
+      nextAttemptAt: NOW - 1,
+    });
+    seed("ok", {
+      notification: PAYMENT_NOTIFICATION,
+      attempts: 0,
+      nextAttemptAt: NOW - 1,
+    });
+    mocks.sendNotification
+      .mockRejectedValueOnce(new Error("recipient rejected"))
+      .mockResolvedValueOnce(undefined);
+
+    const result = await drainNotificationOutbox({ now: NOW });
+
+    expect(result.deadLettered).toBe(1);
+    expect(result.sent).toBe(1);
+    expect(result.failed).toBe(0);
   });
 });

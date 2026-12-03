@@ -392,6 +392,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Dead-lettered notifications: entries whose delivery permanently failed.
+    // Admin SDK only; the payload stays readable for inspection or re-send.
+    match /notificationOutboxDead/{docId} {
+      allow read, write: if false;
+    }
+
     match /parentalConsents/{docId} {
       allow read, write: if false;
     }

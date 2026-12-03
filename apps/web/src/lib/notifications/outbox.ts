@@ -9,6 +9,7 @@ import {
   SMTP_SOCKET_TIMEOUT_MS,
 } from "@/config/constants";
 import { adminDb } from "@/lib/firebaseAdmin";
+import { captureServerError } from "@/lib/errorTracking";
 import { childLogger } from "@/lib/logger";
 import {
   sendNotification,
@@ -80,6 +81,24 @@ const RETRY_BASE_MS = 60 * 1000;
 /** Ceiling so a long outage does not push a retry out by days. */
 const RETRY_MAX_MS = 60 * 60 * 1000;
 
+/**
+ * How many failed attempts an entry may accumulate before it stops being
+ * retried and is moved to the dead-letter collection.
+ *
+ * The backoff schedule (1 min, 2, 4, 8, 16, 32, then hourly) puts the tenth
+ * failure roughly four and a half hours after the first, which covers every
+ * transient outage a mail provider plausibly has. A failure past that point is
+ * not transient: a rejected recipient address or a notification whose payload
+ * the provider refuses will fail identically forever, and retrying it hourly
+ * forever only burns provider quota and hides the problem in repeated log
+ * lines. Dead-lettering moves it out of the retry path, keeps the payload for
+ * inspection or manual re-send, and raises one critical event.
+ */
+export const OUTBOX_MAX_ATTEMPTS = 10;
+
+/** Collection for entries that exhausted their retry budget. Admin SDK only. */
+export const NOTIFICATION_OUTBOX_DEAD_COLLECTION = "notificationOutboxDead";
+
 const outboxLogger = childLogger({ service: "notification-outbox" });
 
 interface NotificationOutboxEntry {
@@ -94,12 +113,14 @@ interface NotificationOutboxEntry {
   lastError?: string;
 }
 
-type OutboxDelivery = "sent" | "failed" | "missing";
+type OutboxDelivery = "sent" | "failed" | "missing" | "dead-lettered";
 
 interface OutboxDrainResult {
   scanned: number;
   sent: number;
   failed: number;
+  /** Entries moved to the dead-letter collection this run. */
+  deadLettered: number;
   /** Due entries left untouched because the run's time budget ran out. */
   skipped: number;
 }
@@ -181,6 +202,67 @@ export async function deliverNotificationOutboxEntry(
     const attempts = (entry.attempts ?? 0) + 1;
     const message = errorMessage(error);
 
+    /*
+     * Past the retry budget the failure is permanent by definition -- the same
+     * payload has now failed ten times across four and a half hours of
+     * backoff. Retry it hourly forever and it burns provider quota, spams the
+     * logs, and hides behind the transient failures a real outage produces.
+     * Move it to the dead-letter collection (payload and error history kept
+     * for inspection or manual re-send), take it out of the retry path, and
+     * raise one critical event so a human sees it the same day.
+     */
+    if (attempts >= OUTBOX_MAX_ATTEMPTS) {
+      const deadRef = adminDb
+        .collection(NOTIFICATION_OUTBOX_DEAD_COLLECTION)
+        .doc(ref.id);
+
+      try {
+        // Write before delete: if the write fails the entry stays live and is
+        // retried (and re-dead-lettered) later; the reverse order could lose
+        // the notification payload entirely.
+        await deadRef.set({
+          ...entry,
+          attempts,
+          lastError: message,
+          deadLetteredAt: new Date(),
+        });
+        await ref.delete();
+      } catch (bookkeepingError) {
+        outboxLogger.error("Could not dead-letter a notification entry", {
+          path: ref.path,
+          attempts,
+          error: errorMessage(bookkeepingError),
+        });
+        return "failed";
+      }
+
+      outboxLogger.error(
+        "Notification dead-lettered after exhausting its retry budget",
+        { path: ref.path, attempts, error: message }
+      );
+
+      void captureServerError(
+        new Error(
+          `A notification was dead-lettered after ${attempts} failed delivery attempts.`
+        ),
+        {
+          category: "notification-outbox",
+          severity: "critical",
+          code: "NOTIFICATION_DEAD_LETTER",
+          // One fingerprint: a backlog of poisoned entries is one incident,
+          // not one page per entry.
+          fingerprint: "notification-outbox:dead-letter",
+          context: {
+            attempts,
+            outboxId: ref.id,
+            error: message.slice(0, 200),
+          },
+        }
+      );
+
+      return "dead-lettered";
+    }
+
     try {
       await ref.update({
         attempts,
@@ -197,7 +279,6 @@ export async function deliverNotificationOutboxEntry(
     }
 
     outboxLogger.error("Notification delivery failed; the entry stays queued", {
-      path: ref.path,
       attempts,
       error: message,
     });
@@ -253,6 +334,7 @@ export async function drainNotificationOutbox({
   const deadline = clock() + OUTBOX_DRAIN_BUDGET_MS;
   let sent = 0;
   let failed = 0;
+  let deadLettered = 0;
   let processed = 0;
 
   for (const doc of snapshot.docs) {
@@ -262,6 +344,7 @@ export async function drainNotificationOutbox({
     processed += 1;
 
     if (outcome === "sent") sent += 1;
+    else if (outcome === "dead-lettered") deadLettered += 1;
     else if (outcome === "failed") failed += 1;
   }
 
@@ -269,6 +352,7 @@ export async function drainNotificationOutbox({
     scanned: snapshot.size,
     sent,
     failed,
+    deadLettered,
     skipped: snapshot.size - processed,
   };
 }
