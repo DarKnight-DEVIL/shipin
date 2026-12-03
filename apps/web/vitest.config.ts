@@ -27,6 +27,13 @@ export default defineConfig({
     globals: true,
     environment: "node",
     isolate: true,
+    // A cold module import inside a beforeAll can exceed the 10 s default when
+    // the full suite runs on a loaded machine (observed 2026-12-03: three
+    // HookTimeoutError flakes in one run, all passing in isolation, and a
+    // test:coverage run aborted before the floors could be evaluated). 20 s
+    // covers the worst observed cold start without masking a genuinely hung
+    // setup — a hook that needs more than that is a bug worth seeing.
+    hookTimeout: 20_000,
     setupFiles: ["./vitest.setup.ts"],
     // `scripts/**` carries the migration suite; without it the only test for
     // the quote-expiry backfill never ran.
