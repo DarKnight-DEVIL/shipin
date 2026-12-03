@@ -9,6 +9,10 @@
 # the fast local tripwire for the obvious cases, so a paste never reaches a
 # push.
 #
+# Every check reads the staged blob (`git show :path`), never the working
+# file. After `git add -p`, or `git add` followed by an edit, the two differ,
+# and the working file would hide exactly what is about to be committed.
+#
 # Bypass with `git commit --no-verify`. CI then still runs the secret scan,
 # the repo-wide Prettier check, lint, typecheck, tests and the production
 # build, so an unformatted commit still fails there.
@@ -26,13 +30,13 @@ tmp=$(mktemp -d 2>/dev/null) || {
   exit 1
 }
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-: > "$tmp/pretty"
-: > "$tmp/lint"
+: > "$tmp/same.z"
+: > "$tmp/partial.z"
 
 # NUL-delimited: without -z, git quotes paths with spaces or non-ASCII bytes,
-# and both loops below would then fail `[ -f ]` and silently skip the file —
-# checks and all. Treating NULs as newlines keeps spaces intact; a filename
-# containing a newline is still unsupported.
+# and `git show :path` would then fail on the quoted name — silently skipping
+# the file and every check on it. A filename containing a newline is still
+# unsupported.
 git diff --cached --name-only --diff-filter=ACM -z > "$tmp/staged.z"
 [ -s "$tmp/staged.z" ] || exit 0
 tr '\0' '\n' < "$tmp/staged.z" > "$tmp/staged"
@@ -48,55 +52,98 @@ while IFS= read -r f; do
   case "$f" in
     *.env.example|*.example|*.md) continue ;;
   esac
-  [ -f "$f" ] || continue
+  git show ":$f" >/dev/null 2>&1 || continue
   # Private key blocks, in any file. A real PEM carries a long base64 body; the
   # marker on its own appears in comments and parsing code (lib/privateKey.ts),
   # so require 64+ base64 characters on the marker line (a JSON-escaped key) or
   # on the line after it (a literal block).
-  if grep -qE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----(\\n)?[[:space:]]*[A-Za-z0-9+/=]{64,}' "$f" 2>/dev/null \
-     || grep -A1 -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" "$f" 2>/dev/null \
+  if git show ":$f" 2>/dev/null | grep -qE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----(\\n)?[[:space:]]*[A-Za-z0-9+/=]{64,}' \
+     || git show ":$f" 2>/dev/null | grep -A1 -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" \
         | grep -qE '^[A-Za-z0-9+/=]{64,}[[:space:]]*$'; then
     fail "staged file $f contains a private key block"
   fi
   # Literal assignment of a known secret name (not process.env, not a
   # placeholder or test fixture, not an import/type reference, not a PEM
   # header, which the check above already covers).
-  if grep -nE "(^|[^A-Z_])(${SECRET_NAMES})[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{8,}" "$f" 2>/dev/null \
+  if git show ":$f" 2>/dev/null \
+     | grep -nE "(^|[^A-Z_])(${SECRET_NAMES})[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{8,}" \
      | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]|test[-_]|fake[-_]|dummy[-_]|mock[-_]|-----BEGIN" >/dev/null 2>&1; then
     fail "staged file $f assigns a literal value to a secret variable (run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
   fi
-done < "$tmp/staged"
 
-# --- 2. Prettier on staged files ----------------------------------------------
-# A plain gate: the exit code is the verdict, so nothing here depends on
-# prettier's output format (it colourises `[warn]` lines even when piped).
-# `.prettierignore` excludes prose and YAML, so they pass through untouched.
-# Large staged sets are fed through xargs: they would otherwise exceed the
-# Windows command-line limit, and xargs reports any failing batch as 123.
-while IFS= read -r f; do
+  # Split the formatting set by whether the staged blob and the working file are
+  # identical. When they are (the usual case), prettier and eslint run over the
+  # real paths in batches — fast, and with the same config and ignore files CI
+  # uses. When they are not, the file is checked from the blob instead, one at
+  # a time, through stdin so config resolution still uses the real path.
   case "$f" in
-    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css|*.md) printf '%s\0' "$f" >> "$tmp/pretty" ;;
-  esac
-done < "$tmp/staged"
-if [ -s "$tmp/pretty" ]; then
-  xargs -0 -n 100 npx --no-install prettier --check < "$tmp/pretty" >/dev/null 2>&1 \
-    || fail "prettier --check failed on staged files (run prettier --write on them, then re-stage)"
-fi
-
-# --- 3. ESLint on staged source files -----------------------------------------
-# The paths are passed relative to apps/web, which is where its config lives.
-while IFS= read -r f; do
-  case "$f" in
-    apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
-      case "$f" in
-        *.ts|*.tsx|*.js|*.mjs) printf '%s\0' "${f#apps/web/}" >> "$tmp/lint" ;;
-      esac
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css)
+      if git diff --quiet -- "$f" 2>/dev/null; then
+        printf '%s\0' "$f" >> "$tmp/same.z"
+      else
+        printf '%s\0' "$f" >> "$tmp/partial.z"
+      fi
       ;;
   esac
 done < "$tmp/staged"
-if [ -s "$tmp/lint" ]; then
-  ( cd apps/web && xargs -0 -n 100 npx --no-install eslint < "$tmp/lint" ) \
+
+[ -s "$tmp/same.z" ] && tr '\0' '\n' < "$tmp/same.z" > "$tmp/same.list"
+[ -s "$tmp/partial.z" ] && tr '\0' '\n' < "$tmp/partial.z" > "$tmp/partial.list"
+
+# --- 2. Prettier --------------------------------------------------------------
+# `.prettierignore` excludes prose and YAML in CI, and `--stdin-filepath` applies
+# the same config and ignore files, so both paths judge a file as CI does. Large
+# sets go through xargs: they would otherwise exceed the Windows command-line
+# limit, and a failing batch is 123.
+if [ -s "$tmp/same.z" ]; then
+  xargs -0 -n 100 npx --no-install prettier --check < "$tmp/same.z" >/dev/null 2>&1 || {
+    while IFS= read -r f; do
+      git show ":$f" | npx --no-install prettier --check --stdin-filepath "$f" >/dev/null 2>&1 \
+        || fail "staged file $f is unformatted (checked against the staged blob)"
+    done < "$tmp/same.list"
+    fail "prettier --check failed on staged files"
+  }
+fi
+
+if [ -s "$tmp/partial.z" ]; then
+  while IFS= read -r f; do
+    git show ":$f" | npx --no-install prettier --check --stdin-filepath "$f" >/dev/null 2>&1 \
+      || fail "staged file $f is unformatted (checked against the staged blob)"
+  done < "$tmp/partial.list"
+fi
+
+# --- 3. ESLint on staged source files -----------------------------------------
+# Run from apps/web so the flat config applies, on paths relative to it.
+: > "$tmp/lint.same.z"
+if [ -s "$tmp/same.z" ]; then
+  while IFS= read -r f; do
+    case "$f" in
+      apps/web/src/*|apps/web/scripts/*|apps/web/tests/*) ;;
+      *) continue ;;
+    esac
+    case "$f" in
+      *.ts|*.tsx|*.js|*.mjs) printf '%s\0' "${f#apps/web/}" >> "$tmp/lint.same.z" ;;
+    esac
+  done < "$tmp/same.list"
+fi
+if [ -s "$tmp/lint.same.z" ]; then
+  ( cd apps/web && xargs -0 -n 100 npx --no-install eslint < "$tmp/lint.same.z" ) \
     || fail "eslint failed on staged files"
+fi
+
+if [ -s "$tmp/partial.z" ]; then
+  while IFS= read -r f; do
+    case "$f" in
+      apps/web/src/*|apps/web/scripts/*|apps/web/tests/*) ;;
+      *) continue ;;
+    esac
+    case "$f" in
+      *.ts|*.tsx|*.js|*.mjs) ;;
+      *) continue ;;
+    esac
+    git show ":$f" | ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "${f#apps/web/}" ) \
+      || fail "eslint failed on staged file $f"
+  done < "$tmp/partial.list"
 fi
 
 exit 0
