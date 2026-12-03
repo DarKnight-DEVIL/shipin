@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 
 import { computeStaleJobs } from "./cron-watchdog.mjs";
-import { CRON_JOBS } from "../../apps/web/src/lib/cronJobs.ts";
+import { CRON_JOBS } from "../../src/lib/cronJobs.ts";
 
 const NOW = Date.parse("2026-12-03T07:00:00Z");
 const MINUTE = 60_000;
