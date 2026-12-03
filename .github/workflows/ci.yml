@@ -75,6 +75,11 @@ jobs:
       - name: Check formatting
         run: npx --no-install prettier --check .
 
+      # The hook's cases (staged blob rather than working file, and the secret
+      # scan) are easy to regress silently, so the scratch-file test runs here.
+      - name: Test the pre-commit hook
+        run: sh scripts/test-pre-commit-hook.sh
+
       - name: Verify Firebase authorized domains contract
         run: npm run check:authorized-domains
 

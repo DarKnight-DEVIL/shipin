@@ -28,6 +28,10 @@ Bypass with `git commit --no-verify`. CI then runs the secret scan, the same
 Prettier check over the whole tree, lint, typecheck, tests and the production
 build, so an unformatted commit still fails there.
 
+The hook's own cases (staged blob rather than working file, and the secret scan)
+run in CI too. Exercise them locally with `sh scripts/test-pre-commit-hook.sh`,
+which needs a clean index because it stages its own scratch files.
+
 ### Prerequisites
 - Node.js >= 22.12 (engines field); `.nvmrc` set to 24
 - npm >= 10
