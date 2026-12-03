@@ -10,23 +10,32 @@
 # push.
 #
 # Bypass with `git commit --no-verify`. CI then still runs the secret scan,
-# lint, typecheck, tests and the production build. CI does NOT run prettier,
-# so formatting is checked by this hook and nowhere else.
+# the repo-wide Prettier check, lint, typecheck, tests and the production
+# build, so an unformatted commit still fails there.
 
 set -u
 
-staged=$(git diff --cached --name-only --diff-filter=ACM)
-[ -z "$staged" ] && exit 0
-
 fail() {
   echo "pre-commit: $1" >&2
-  echo "pre-commit: fix the above, or bypass with --no-verify (secrets, lint, typecheck and tests still run in CI)." >&2
+  echo "pre-commit: fix the above, or bypass with --no-verify (secrets, formatting, lint, typecheck and tests still run in CI)." >&2
   exit 1
 }
 
-# Staged sets can be large enough to exceed the Windows command-line limit, so
-# both tools below are fed in batches through xargs (which reports failure as
-# 123, so a single bad batch still fails the commit).
+tmp=$(mktemp -d 2>/dev/null) || {
+  echo "pre-commit: could not create a temporary directory" >&2
+  exit 1
+}
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+: > "$tmp/pretty"
+: > "$tmp/lint"
+
+# NUL-delimited: without -z, git quotes paths with spaces or non-ASCII bytes,
+# and both loops below would then fail `[ -f ]` and silently skip the file —
+# checks and all. Treating NULs as newlines keeps spaces intact; a filename
+# containing a newline is still unsupported.
+git diff --cached --name-only --diff-filter=ACM -z > "$tmp/staged.z"
+[ -s "$tmp/staged.z" ] || exit 0
+tr '\0' '\n' < "$tmp/staged.z" > "$tmp/staged"
 
 # --- 1. Secret tripwire -------------------------------------------------------
 # Known secret env names for this repo. A staged line that ASSIGNS a literal
@@ -35,9 +44,9 @@ fail() {
 # these lines that got staged came from somewhere it should not be.
 SECRET_NAMES='FIREBASE_ADMIN_PRIVATE_KEY|PAYPAL_APP_SECRET|R2_SECRET_ACCESS_KEY|CRON_SECRET|RECAPTCHA_ENTERPRISE_API_KEY|SENTRY_AUTH_TOKEN|STRIPE_SECRET_KEY'
 
-for f in $staged; do
+while IFS= read -r f; do
   case "$f" in
-    *.env.example|*.example|**.md) continue ;;
+    *.env.example|*.example|*.md) continue ;;
   esac
   [ -f "$f" ] || continue
   # Private key blocks, in any file. A real PEM carries a long base64 body; the
@@ -56,36 +65,37 @@ for f in $staged; do
      | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]|test[-_]|fake[-_]|dummy[-_]|mock[-_]|-----BEGIN" >/dev/null 2>&1; then
     fail "staged file $f assigns a literal value to a secret variable (run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
   fi
-done
+done < "$tmp/staged"
 
 # --- 2. Prettier on staged files ----------------------------------------------
 # A plain gate: the exit code is the verdict, so nothing here depends on
 # prettier's output format (it colourises `[warn]` lines even when piped).
 # `.prettierignore` excludes prose and YAML, so they pass through untouched.
-pretty=""
-for f in $staged; do
+# Large staged sets are fed through xargs: they would otherwise exceed the
+# Windows command-line limit, and xargs reports any failing batch as 123.
+while IFS= read -r f; do
   case "$f" in
-    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css|*.md) pretty="$pretty $f" ;;
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css|*.md) printf '%s\0' "$f" >> "$tmp/pretty" ;;
   esac
-done
-if [ -n "$pretty" ]; then
-  printf '%s\n' $pretty | xargs -n 100 npx --no-install prettier --check >/dev/null 2>&1 \
+done < "$tmp/staged"
+if [ -s "$tmp/pretty" ]; then
+  xargs -0 -n 100 npx --no-install prettier --check < "$tmp/pretty" >/dev/null 2>&1 \
     || fail "prettier --check failed on staged files (run prettier --write on them, then re-stage)"
 fi
 
 # --- 3. ESLint on staged source files -----------------------------------------
-lint=""
-for f in $staged; do
+# The paths are passed relative to apps/web, which is where its config lives.
+while IFS= read -r f; do
   case "$f" in
     apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
       case "$f" in
-        *.ts|*.tsx|*.js|*.mjs) lint="$lint ${f#apps/web/}" ;;
+        *.ts|*.tsx|*.js|*.mjs) printf '%s\0' "${f#apps/web/}" >> "$tmp/lint" ;;
       esac
       ;;
   esac
-done
-if [ -n "$lint" ]; then
-  ( cd apps/web && printf '%s\n' $lint | xargs -n 100 npx --no-install eslint ) \
+done < "$tmp/staged"
+if [ -s "$tmp/lint" ]; then
+  ( cd apps/web && xargs -0 -n 100 npx --no-install eslint < "$tmp/lint" ) \
     || fail "eslint failed on staged files"
 fi
 
