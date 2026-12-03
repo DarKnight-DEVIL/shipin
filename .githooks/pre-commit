@@ -25,11 +25,17 @@ fail() {
   exit 1
 }
 
+root=$(git rev-parse --show-toplevel) || exit 1
 tmp=$(mktemp -d 2>/dev/null) || {
   echo "pre-commit: could not create a temporary directory" >&2
   exit 1
 }
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+# ESLint resolves its flat config from the working directory and matches the
+# file paths against it, so its copies have to live inside apps/web. The
+# directory is gitignored (`.pre-commit-tmp.*` in .gitignore) and removed on
+# exit.
+eslint_tmp="$root/apps/web/.pre-commit-tmp.$$"
+trap 'rm -rf "$tmp" "$eslint_tmp"' EXIT HUP INT TERM
 
 # NUL-delimited: without -z, git quotes paths with spaces or non-ASCII bytes,
 # and `git show :path` would then fail on the quoted name — silently skipping
@@ -40,31 +46,39 @@ git diff --cached --name-only --diff-filter=ACM -z > "$tmp/staged.z"
 tr '\0' '\n' < "$tmp/staged.z" > "$tmp/staged"
 
 # Materialise each staged blob once. Every check below reads these copies, so
-# none of them can see the working file, and the tab-separated map keeps the
-# real path (with spaces) for config resolution and messages.
+# none of them can see the working file. The tab-separated maps keep the real
+# path (which may contain spaces) for config resolution and messages.
 mkdir -p "$tmp/blobs"
 : > "$tmp/map"
 : > "$tmp/pretty"
+: > "$tmp/lint.map"
 i=0
 while IFS= read -r f; do
   i=$((i + 1))
-  # The copy only needs the extension for the batched Prettier run, which
-  # infers the parser from the filename. A file with no extension (such as
-  # `.githooks/pre-commit`) must not keep `${f##*.}` — that is the whole
-  # path, and the slash breaks the copy and skips its secret scan.
+  # The copy keeps its extension for prettier's parser inference. A file with
+  # no extension (such as `.githooks/pre-commit`) must not keep `${f##*.}` —
+  # that is the whole path, and the slash breaks the copy and skips its scan.
   key="f$i"
   case "$f" in
     *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css) key="f$i.${f##*.}" ;;
   esac
   git show ":$f" > "$tmp/blobs/$key" 2>/dev/null || continue
   printf '%s\t%s\n' "$key" "$f" >> "$tmp/map"
-  # The blob names carry no spaces, so xargs can split this newline list on
-  # whitespace; the real paths (which may have spaces) are only in the map.
+  # Blob names carry no spaces, so xargs can split this list on whitespace;
+  # the real paths, which may have spaces, are only in the maps.
   case "$f" in
     *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css) printf '%s\n' "$tmp/blobs/$key" >> "$tmp/pretty" ;;
   esac
+  case "$f" in
+    apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
+      case "$f" in
+        *.ts|*.tsx|*.js|*.mjs) printf '%s\t%s\t%s\n' "${f#apps/web/}" "$f" "$key" >> "$tmp/lint.map" ;;
+      esac
+      ;;
+  esac
 done < "$tmp/staged"
 
+# --- 1. Secret tripwire -------------------------------------------------------
 # Known secret env names for this repo. A staged line that ASSIGNS a literal
 # value to one of them (outside .env.example, which holds placeholders) is
 # almost certainly a real credential: .env.local is gitignored, so any of
@@ -94,19 +108,6 @@ while IFS='	' read -r key f; do
      | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]|test[-_]|fake[-_]|dummy[-_]|mock[-_]|-----BEGIN" >/dev/null 2>&1; then
     fail "staged file $f assigns a literal value to a secret variable (run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
   fi
-
-  # ESLint on the blob, run from apps/web so its flat config applies and the
-  # reported filename is the path its config expects.
-  case "$f" in
-    apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
-      case "$f" in
-        *.ts|*.tsx|*.js|*.mjs)
-          ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "${f#apps/web/}" ) < "$blob" \
-            || fail "eslint failed on staged file $f"
-          ;;
-      esac
-      ;;
-  esac
 done < "$tmp/map"
 
 # --- 2. Prettier on the staged blobs ------------------------------------------
@@ -114,7 +115,7 @@ done < "$tmp/map"
 # because the copies live outside the repo. Its `[warn]` lines name the files
 # that need fixing, so no per-file rerun is needed to identify them.
 if [ -s "$tmp/pretty" ]; then
-  config="$(git rev-parse --show-toplevel)/prettier.config.mjs"
+  config="$root/prettier.config.mjs"
   if ! NO_COLOR=1 xargs -n 100 npx --no-install prettier --config "$config" --check \
        < "$tmp/pretty" > "$tmp/pretty.log" 2>&1; then
     sed -n 's/^\[warn\] //p' "$tmp/pretty.log" | tr -d '\r' | while IFS= read -r p; do
@@ -124,6 +125,42 @@ if [ -s "$tmp/pretty" ]; then
       echo "pre-commit:   ${real:-$p}" >&2
     done
     fail "prettier --check failed on the staged files listed above"
+  fi
+fi
+
+# --- 3. ESLint on the staged blobs --------------------------------------------
+# The copies are mirrored into a gitignored directory inside apps/web, keeping
+# their path relative to it, because ESLint loads its config from the working
+# directory and matches those paths. One batched run, then a per-file rerun
+# only to name the offenders.
+if [ -s "$tmp/lint.map" ]; then
+  # The one exact-path override in eslint.config.mjs (`src/lib/logger.ts`
+  # turns no-console off) cannot match a copied path, so that file keeps the
+  # stdin route.
+  while IFS='	' read -r rel f key; do
+    [ "$rel" = "src/lib/logger.ts" ] || continue
+    ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "$rel" ) < "$tmp/blobs/$key" \
+      || fail "eslint failed on staged file $f"
+  done < "$tmp/lint.map"
+
+  : > "$tmp/eslint.list"
+  while IFS='	' read -r rel f key; do
+    [ "$rel" = "src/lib/logger.ts" ] && continue
+    mkdir -p "$eslint_tmp/$(dirname "$rel")"
+    cp "$tmp/blobs/$key" "$eslint_tmp/$rel"
+    printf '%s\n' ".pre-commit-tmp.$$/$rel" >> "$tmp/eslint.list"
+  done < "$tmp/lint.map"
+
+  if [ -s "$tmp/eslint.list" ]; then
+    tr '\n' '\0' < "$tmp/eslint.list" > "$tmp/eslint.list.z"
+    ( cd apps/web && xargs -0 -n 100 npx --no-install eslint < "$tmp/eslint.list.z" ) >/dev/null 2>&1 || {
+      while IFS='	' read -r rel f key; do
+        [ "$rel" = "src/lib/logger.ts" ] && continue
+        ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "$rel" ) < "$tmp/blobs/$key" \
+          || echo "pre-commit:   $f" >&2
+      done < "$tmp/lint.map"
+      fail "eslint failed on the staged files listed above"
+    }
   fi
 fi
 

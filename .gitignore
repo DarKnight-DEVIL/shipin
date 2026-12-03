@@ -102,3 +102,6 @@ break-glass-*.txt
 
 # Sentry Config File
 .sentryclirc
+
+# Pre-commit hook scratch copies of staged blobs (removed on exit).
+apps/web/.pre-commit-tmp.*/
