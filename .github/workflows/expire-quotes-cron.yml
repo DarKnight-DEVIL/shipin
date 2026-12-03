@@ -2,8 +2,10 @@ name: Expire Quotes Hourly Cron
 
 on:
   schedule:
-    # Runs at minute 0 of every hour (UTC)
-    - cron: "0 * * * *"
+    # Runs at minute 7 of every hour (UTC). Minute 0 is the most contended
+    # slot on GitHub's scheduler and this workflow was starved for hours at a
+    # time on it; an off-peak minute plus the cron watchdog covers the rest.
+    - cron: "7 * * * *"
   # Allows manual trigger from the GitHub Actions tab for testing
   workflow_dispatch:
 

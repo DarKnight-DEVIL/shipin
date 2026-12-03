@@ -2,9 +2,11 @@ name: Notification Outbox Hourly Cron
 
 on:
   schedule:
-    # Runs at minute 20 of every hour (UTC), offset from the quote sweep so the
-    # two jobs do not queue behind each other.
-    - cron: "20 * * * *"
+    # Runs at minute 23 of every hour (UTC), offset from the quote sweep so the
+    # two jobs do not queue behind each other. Minute 20 was contended enough
+    # that this workflow was starved for most of a day; the cron watchdog
+    # re-dispatches it if a tick is skipped.
+    - cron: "23 * * * *"
   # Allows manual trigger from the GitHub Actions tab for testing
   workflow_dispatch:
 

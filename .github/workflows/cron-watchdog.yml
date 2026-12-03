@@ -1,0 +1,60 @@
+name: Cron Watchdog
+
+# GitHub schedules are best-effort: the hourly cron workflows have been
+# observed running once a day instead of hourly, and a skipped run leaves no
+# failure to alert on. This watchdog re-derives freshness from the heartbeat
+# document /api/health already reads, and re-dispatches any job that is past
+# its freshness window. Healthy checks stay silent — no Discord message, no
+# red run — so a message from here means something was actually recovered.
+
+on:
+  schedule:
+    # Every 15 minutes. Also best-effort, but a watchdog that fires even half
+    # the time still recovers a stale job well inside its 3-hour window.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # `gh workflow run` needs to dispatch the cron workflows.
+  actions: write
+
+jobs:
+  watchdog:
+    name: Recover stale cron jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (firebase-admin for the heartbeat read)
+        run: npm ci --workspace @shipin/web --no-audit --no-fund
+
+      - name: Verify required secrets
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for name in FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY; do
+            if [ -z "$(eval echo \$$name)" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. The watchdog cannot read the heartbeat document. Configure them per DEPLOYMENT.md."
+            exit 1
+          fi
+
+      - name: Check freshness and re-dispatch stale jobs
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/watchdog/cron-watchdog.mjs

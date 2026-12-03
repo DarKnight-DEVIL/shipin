@@ -8,7 +8,7 @@ action lives in [runbooks/](runbooks/).
 
 | # | Objective | Target | Measured by | Today |
 |---|---|---|---|---|
-| S1 | Platform serves traffic (`/api/health` returns 200 with `status: "healthy"`) | 99.5% of minutes per month | uptime monitor (1/min, page after 2 consecutive failures) | monitor configured manually; no historical rollup yet |
+| S1 | Platform serves traffic (`/api/health` returns 200 with `status: "healthy"`) | 99.5% of minutes per month | UptimeRobot keyword monitor on `/api/health` (keyword `healthy`, alert when absent — the endpoint always answers 200, so a status-code monitor would never fire) | monitor configured manually; no historical rollup yet |
 | S2 | Sign-in gate latency (`/api/auth/login-intent`) | p95 < 1.5 s | Sentry traces (`httpIntegration`), sampled 10% in production | 0.24 s warm / 0.51 s idle after the bom1 region move |
 | S3 | Captured PayPal payments recorded in Firestore | 99% within 60 min of capture | hourly sweep + `system/cronHeartbeats`; reconciliation sweep reports drift | reconciler runs daily; no automated % metric yet |
 | S4 | Scheduled jobs run on schedule | no job stale beyond one interval (3 missed hourly ticks / 30 h daily) | `/api/health` → `crons.stale`, which degrades the probe | wired |
@@ -27,7 +27,7 @@ until the budget recovers.
 |---|---|---|---|
 | Health probe | 2 consecutive failures, or `status !== "healthy"` | uptime monitor | [runbooks/incident.md](runbooks/incident.md) |
 | Cron job red run | any failed run | `ALERT_WEBHOOK_URL` (Discord, configured 2026-12-03) + job summary | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
-| Cron job skipped | job stale past interval (health degrades) | uptime monitor on health | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
+| Cron job skipped | job stale past interval (health degrades) | uptime monitor on health + `cron-watchdog` workflow re-dispatches the stale job and alerts Discord | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
 | App Check rejection spike | spike vs baseline | Discord webhook (`appCheckMetrics`) | [OPERATIONS.md §4b](../OPERATIONS.md#4b-app-attestation-failed-is-usually-the-bot-not-the-config-2026-11-28) |
 | Uncaught errors / unhandled route errors | any (Sentry issue, High-ranked ones notify) | Sentry email | [OPERATIONS.md §12](../OPERATIONS.md#12-error-tracking-with-sentry-2026-12-28) |
 | PayPal webhook signed payload without event id | any occurrence (`PAYPAL_WEBHOOK_MISSING_EVENT_ID`) | Sentry `critical` | treat as an incident, not noise |

@@ -468,14 +468,37 @@ GitHub schedules are best-effort: a run can be delayed or skipped under load, so
 history. The sweep drains itself (each expired quote leaves the query), so a
 missed hour is picked up by the next run without a cursor.
 
-### Uptime monitor to configure
+**Observed 2026-12-03:** the starvation is real, not theoretical — both hourly
+workflows ran roughly once a day for days (minute-0 and minute-20 slots are
+heavily contended), which `/api/health` correctly reported as degraded for
+`quoteExpiry` (22 h stale) and `paypalSweep` (13 h stale). Two mitigations are
+in place since then:
 
-One check per region, every minute, alerting after two consecutive failures:
+- The hourly schedules moved off the contended minutes (quote expiry `7 * * * *`,
+  outbox drain `23 * * * *`, PayPal sweep `43 * * * *`).
+- A **cron watchdog** (`cron-watchdog.yml`, every 15 minutes) reads the same
+  heartbeat document `/api/health` reads, re-dispatches any job past its
+  freshness window (skipping jobs whose workflow already has a live run), and
+  alerts Discord only when it actually recovered something or could not read
+  the heartbeats. Healthy checks are silent, so a 15-minute cadence does not
+  flood the channel. First real run recovered both starved jobs end to end.
+
+### Uptime monitor — configured (UptimeRobot, 2026-12-03)
+
+One check, every minute (UptimeRobot free tier allows 5-minute intervals; 1
+minute needs a paid plan), alerting after two consecutive failures:
 
 ```
 GET https://shipin-psi.vercel.app/api/health
 expect: status 200            AND body.status == "healthy"
 ```
+
+**The monitor must be a Keyword check, not a plain HTTP check.** The endpoint
+always answers 200 — even when `status` is `"degraded"` (by design: a degraded
+deployment is still serving). A status-code-only monitor therefore never fires
+on degradation. Configure the UptimeRobot monitor as type **Keyword**,
+keyword `healthy`, alert when the keyword does **not** exist: the healthy body
+contains `"status":"healthy"`, and every degraded or failed response omits it.
 
 Point it at the canonical Vercel host (§ `DEPLOYMENT.md` → Domains and
 origins), not the Firebase aliases.
