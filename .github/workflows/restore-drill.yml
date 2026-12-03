@@ -1,0 +1,139 @@
+name: Restore Drill
+
+# The backup is only as good as the last proven restore. This drill runs the
+# same restore the runbook documents — newest R2 snapshot into the Firestore
+# emulator — on a schedule, so the quarterly cadence written in
+# docs/runbooks/backups.md is enforced by the calendar instead of memory.
+# The restore script refuses any non-emulator target (fail-closed guard), so
+# this workflow cannot write to production even with production credentials
+# present.
+
+on:
+  schedule:
+    # Quarterly: 05:00 UTC on the 5th of January, April, July, October.
+    - cron: "0 5 5 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: Restore newest snapshot into the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # firebase-tools spawns the Firestore emulator, which is a Java process.
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm ci --workspace @shipin/web --no-audit --no-fund
+
+      - name: Verify required secrets
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          missing=""
+          for name in FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL \
+                      FIREBASE_ADMIN_PRIVATE_KEY R2_ACCOUNT_ID \
+                      R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME; do
+            if [ -z "$(eval echo \$$name)" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. The drill cannot read the bucket or authenticate. Configure them per DEPLOYMENT.md."
+            exit 1
+          fi
+
+      # The restore script takes an explicit object key, so pick the newest
+      # snapshot the same way the runbook's manual drill does.
+      - name: Pick the newest snapshot
+        id: newest
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          cd apps/web
+          KEY=$(node -e "
+            const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
+            const s3 = new S3Client({
+              region: 'auto',
+              endpoint: \`https://\${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com\`,
+              credentials: {
+                accessKeyId: process.env.R2_ACCESS_KEY_ID,
+                secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+              },
+            });
+            (async () => {
+              const res = await s3.send(new ListObjectsV2Command({
+                Bucket: process.env.R2_BUCKET_NAME,
+                Prefix: 'backups/',
+              }));
+              const keys = (res.Contents ?? [])
+                .map((o) => o.Key)
+                .filter((k) => k && k.endsWith('.json.gz'))
+                .sort();
+              const newest = keys[keys.length - 1];
+              if (!newest) { console.error('no snapshot found in the bucket'); process.exit(1); }
+              console.log(newest);
+            })();
+          ")
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "Newest snapshot: $KEY"
+
+      - name: Restore into the emulator
+        id: restore
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: shipin-e2e
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          cd apps/web
+          npx --yes firebase-tools@15.36.0 --config ../../firebase.json \
+            emulators:exec --only firestore --project shipin-e2e \
+            "node --experimental-strip-types scripts/backup/firestore-restore.ts --from ${{ steps.newest.outputs.key }}"
+
+      - name: Report success
+        if: success()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          node scripts/cron-alert.mjs \
+            --title "Restore drill passed" \
+            --detail "The newest snapshot (${{ steps.newest.outputs.key }}) restored into the emulator with 0 failures. The backup path is proven for this quarter." \
+            --color green || true
+
+      - name: Report failure
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          node scripts/cron-alert.mjs \
+            --title "Restore drill FAILED" \
+            --detail "The quarterly restore drill could not restore the newest snapshot into the emulator. The backup exists but the restore path is unproven — treat backups as unverified until this passes. Check the run log." \
+            --color red || true

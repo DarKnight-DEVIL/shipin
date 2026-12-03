@@ -81,7 +81,11 @@ does not hold. Run them before promoting a deploy.
    `FIREBASE_ADMIN_PRIVATE_KEY` and confirm the canonical host appears. The
    script mints a Google access token from that service account, which is why it
    is a pre-deploy step rather than a workflow.
-3. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
+3. **Turbo remote cache (optional, CI speed).** Create a Vercel token scoped
+   to the team (Vercel dashboard -> Settings -> Tokens) and add it as the
+   repository secrets `TURBO_TOKEN` and `TURBO_TEAM`. CI's turbo steps read
+   them; unset secrets leave CI on local caching with no behaviour change.
+4. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
    configured (Discord, 2026-12-03; delivery verified with a test post): a
    failed scheduled job posts there and writes a job summary. A run with the
    secret unset still emits an `::error::` annotation, so the gap is visible

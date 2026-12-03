@@ -49,6 +49,13 @@ jobs:
   lint-and-typecheck:
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
+    # Turbo remote cache: unset secrets render as empty strings and turbo
+    # falls back to local caching, so this is inert until the operator
+    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -137,6 +144,13 @@ jobs:
   build-and-budget:
     name: Build & Bundle Budget
     runs-on: ubuntu-latest
+    # Turbo remote cache: unset secrets render as empty strings and turbo
+    # falls back to local caching, so this is inert until the operator
+    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+
     needs: lint-and-typecheck
     steps:
       - name: Checkout
@@ -319,7 +333,12 @@ jobs:
     name: E2E Smoke Tests
     runs-on: ubuntu-latest
     needs: [lint-and-typecheck]
+    # Turbo remote cache: unset secrets render as empty strings and turbo
+    # falls back to local caching, so this is inert until the operator
+    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
     env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
       # Optional: point E2E at a live staging environment by setting the
       # E2E_STAGING_URL repository secret (e.g. https://shipin-staging.vercel.app).
       E2E_STAGING_URL: ${{ secrets.E2E_STAGING_URL }}

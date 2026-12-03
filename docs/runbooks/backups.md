@@ -51,7 +51,10 @@ A passing drill prints `restored N/N document(s) ... 0 failure(s)`.
   what makes it pass.
 - 2026-11-28 — 121/121 documents, 0 failures (OPERATIONS.md §2).
 - Re-run this drill: after any change to the backup or restore scripts, and
-  at least quarterly.
+  at least quarterly. The cadence is enforced by the calendar since
+  2026-12-03: `restore-drill.yml` runs the drill (newest snapshot into the
+  emulator, Discord green/red) on the 5th of January, April, July and
+  October.
 
 ## Real restore (production)
 
