@@ -28,7 +28,8 @@ const dsn = process.env.SENTRY_DSN;
  * known-good value without exposing the DSN itself.
  */
 declare global {
-  // eslint-disable-next-line no-var -- `var` keeps this valid under all TS targets
+  // `var` (not `let`/`const`) keeps this global declaration valid under all
+  // TS targets.
   var __SHIPIN_SENTRY_BOOT__:
     { initialized: boolean; dsnFingerprint: string } | undefined;
 }
