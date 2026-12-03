@@ -174,7 +174,16 @@ export default function PrivacyPolicyPage() {
                 <strong>Improve our service</strong>: aggregated, anonymous
                 analytics
               </li>
+              <li>
+                <strong>Keep a record of your consents</strong>: which policy
+                versions you accepted and when, so your choices are provable
+              </li>
             </ul>
+            <p className="mb-4">
+              We do <strong>not</strong> use your data to train AI or
+              machine-learning models, and we do not sell it to anyone who
+              would.
+            </p>
           </section>
 
           <section id="how-we-share" className="mb-12">

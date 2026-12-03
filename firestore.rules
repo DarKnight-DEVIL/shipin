@@ -79,7 +79,11 @@ service cloud.firestore {
              'deletedAt',
              'walletBalance',
              'email',
-             'emailVerified'
+             'emailVerified',
+             // The policy-acceptance record is evidence written by the
+             // profile-creation route (Admin SDK); a self-write could forge
+             // the timestamp or versions.
+             'policies'
            ]);
 
       allow delete: if false;

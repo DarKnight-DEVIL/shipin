@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   recordAppCheckRejection: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  transaction: { create: vi.fn() },
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -32,6 +33,9 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         update: mocks.update,
       })),
     })),
+    runTransaction: vi.fn(async (fn: (tx: unknown) => unknown) =>
+      fn(mocks.transaction)
+    ),
   },
 }));
 vi.mock("firebase-admin/firestore", () => ({
@@ -39,6 +43,7 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 
 import { GET, PATCH, POST } from "./route";
+import { POLICY_VERSIONS } from "@/config/policies";
 
 const request = (body: unknown, method = "POST") =>
   new NextRequest("http://localhost/api/profile", {
@@ -58,6 +63,7 @@ beforeEach(() => {
   mocks.recordAppCheckRejection.mockReset();
   mocks.create.mockReset().mockResolvedValue(undefined);
   mocks.update.mockReset().mockResolvedValue(undefined);
+  mocks.transaction.create.mockReset();
   mocks.requireAuthAccount.mockReset().mockResolvedValue({
     token: { uid: "user-1" },
     profile: {
@@ -196,7 +202,11 @@ describe("POST /api/profile", () => {
       })
     );
 
-    expect(mocks.create).toHaveBeenCalledWith({
+    const profileCall = mocks.transaction.create.mock.calls.find(
+      ([, doc]) => "displayName" in doc
+    );
+    expect(profileCall).toBeDefined();
+    expect(profileCall![1]).toEqual({
       displayName: "Ada",
       email: "ada@example.com",
       phone: "+44",
@@ -209,7 +219,12 @@ describe("POST /api/profile", () => {
   });
 
   it("answers 409 instead of merging into an existing profile", async () => {
-    mocks.create.mockRejectedValue({ code: 6 });
+    // transaction.create is synchronous in the real SDK (failures surface at
+    // commit), so the rejection must throw synchronously, not return a
+    // rejected promise nobody awaits.
+    mocks.transaction.create.mockImplementation(() => {
+      throw { code: 6 };
+    });
 
     const response = await POST(request({ displayName: "Ada" }));
 
@@ -217,6 +232,18 @@ describe("POST /api/profile", () => {
     await expect(response.json()).resolves.toMatchObject({
       code: "PROFILE_EXISTS",
     });
+  });
+
+  it("rejects a forged acceptance value instead of recording it", async () => {
+    // acceptPolicies is z.literal(true): a client sending false, a string or
+    // a number is malformed, not "declined" -- the record must never carry a
+    // value the server did not decide.
+    const response = await POST(
+      request({ displayName: "Ada", acceptPolicies: false })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.transaction.create).not.toHaveBeenCalled();
   });
 });
 
@@ -262,5 +289,56 @@ describe("PATCH /api/profile", () => {
       updatedAt: "__SERVER_TS__",
     });
     expect(response.status).toBe(200);
+  });
+  it("records policy acceptance with the server's own versions", async () => {
+    const response = await POST(
+      request({
+        displayName: "Ada",
+        acceptPolicies: true,
+      })
+    );
+
+    expect(response.status).toBe(200);
+    // The profile document carries the acceptance block, stamped server-side.
+    const profileCall = mocks.transaction.create.mock.calls.find(
+      ([, doc]) => "displayName" in doc
+    );
+    expect(profileCall).toBeDefined();
+    expect(profileCall![1].policies).toMatchObject({
+      termsVersion: POLICY_VERSIONS.terms,
+      privacyVersion: POLICY_VERSIONS.privacy,
+      acceptedAt: "__SERVER_TS__",
+    });
+    // Two consent-log rows: one per policy, versions pinned by the server.
+    const logCalls = mocks.transaction.create.mock.calls.filter(
+      ([, doc]) => "category" in doc
+    );
+    expect(logCalls).toHaveLength(2);
+    expect(logCalls.map(([, doc]) => doc.version)).toEqual([
+      `terms-v${POLICY_VERSIONS.terms}`,
+      `privacy-v${POLICY_VERSIONS.privacy}`,
+    ]);
+    for (const [, doc] of logCalls) {
+      expect(doc).toMatchObject({
+        userId: "user-1",
+        category: "account",
+        granted: true,
+        method: "explicit",
+      });
+    }
+  });
+
+  it("writes no acceptance record when the checkbox was not asserted", async () => {
+    const response = await POST(request({ displayName: "Ada" }));
+
+    expect(response.status).toBe(200);
+    const profileCall = mocks.transaction.create.mock.calls.find(
+      ([, doc]) => "displayName" in doc
+    );
+    expect(profileCall).toBeDefined();
+    expect(profileCall![1].policies).toBeUndefined();
+    expect(
+      mocks.transaction.create.mock.calls.some(([, doc]) => "category" in doc)
+    ).toBe(false);
   });
 });

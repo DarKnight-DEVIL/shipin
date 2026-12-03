@@ -11,6 +11,7 @@ import {
 import { verifyAppCheckRequest } from "@/lib/appCheck";
 import { recordAppCheckRejection } from "@/lib/appCheckMetrics";
 import { adminDb } from "@/lib/firebaseAdmin";
+import { POLICY_VERSIONS } from "@/config/policies";
 import { projectUserProfile } from "@/lib/userProfile";
 import { ValidationError, withErrorHandler } from "@/utils/errors";
 
@@ -24,6 +25,12 @@ const createProfileSchema = z.object({
   displayName: z.string().trim().min(1, "Display name is required.").max(100),
   phone: z.string().trim().max(30).optional().default(""),
   photoURL: z.string().trim().max(2048).optional().default(""),
+  /*
+   * Set only when the signup checkbox was ticked. The server stamps its OWN
+   * current policy versions -- the client asserting a version it read from
+   * somewhere else would let a stale or crafted value into the evidence.
+   */
+  acceptPolicies: z.literal(true).optional(),
 });
 
 const updateProfileSchema = z.object({
@@ -150,18 +157,56 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   const data = parseJsonBody(body, createProfileSchema);
 
+  /*
+   * The signup checkbox is the customer's assertion; this route is where it
+   * becomes evidence. Create the profile, the `policies` block and the two
+   * consent-log rows in ONE transaction, so an acceptance can never exist
+   * without the account it belongs to and the log rows cannot be lost to a
+   * crash between writes. The versions come from the server's own
+   * POLICY_VERSIONS, not from the request.
+   */
+  const policies = data.acceptPolicies
+    ? {
+        termsVersion: POLICY_VERSIONS.terms,
+        privacyVersion: POLICY_VERSIONS.privacy,
+        acceptedAt: FieldValue.serverTimestamp() as FieldValue,
+      }
+    : null;
+
   try {
-    await adminDb
-      .collection("users")
-      .doc(decoded.uid)
-      .create({
+    await adminDb.runTransaction(async (transaction) => {
+      const userRef = adminDb.collection("users").doc(decoded.uid);
+      const doc = {
         displayName: data.displayName,
         email: decoded.email ?? "",
         phone: data.phone,
         photoURL: data.photoURL,
         updatedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
-      });
+        ...(policies ? { policies } : {}),
+      };
+
+      transaction.create(userRef, doc);
+
+      if (policies) {
+        const logShape = {
+          userId: decoded.uid,
+          granted: true,
+          method: "explicit" as const,
+          timestamp: FieldValue.serverTimestamp(),
+        };
+        transaction.create(adminDb.collection("consentLogs").doc(), {
+          ...logShape,
+          category: "account",
+          version: `terms-v${policies.termsVersion}`,
+        });
+        transaction.create(adminDb.collection("consentLogs").doc(), {
+          ...logShape,
+          category: "account",
+          version: `privacy-v${policies.privacyVersion}`,
+        });
+      }
+    });
   } catch (error) {
     if (isAlreadyExists(error)) {
       return NextResponse.json(

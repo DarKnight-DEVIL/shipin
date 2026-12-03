@@ -641,12 +641,17 @@ export default function LoginClient() {
           password
         );
         user = result.user;
-        // Create the ShipIN profile for the new user.
+        // Create the ShipIN profile for the new user. The checkbox above the
+        // button is the customer's assertion that they accept the current
+        // Terms, Privacy and Refund policies; passing it here is what turns
+        // that assertion into a server-side record (versions + timestamp +
+        // consent-log rows) instead of a client-only flag.
         const { createUserProfile } =
           await import("@/features/users/client/userProfile");
         await createUserProfile({
           displayName: email.trim().split("@")[0],
           email: email.trim(),
+          acceptPolicies: acceptedPolicies || undefined,
         });
       } else {
         const result = await signInWithEmailAndPassword(

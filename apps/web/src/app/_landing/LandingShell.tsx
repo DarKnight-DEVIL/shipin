@@ -736,23 +736,20 @@ export default function Home() {
               </div>
             </div>
 
+            {/*
+             * Same provable numbers the proof section carries below — the
+             * invented statistics that used to sit here ("42 corridors",
+             * "6.2d median", "40% freight saved", "99.2% manifest accuracy",
+             * nothing behind them) were an unsupported-claims defect, not a
+             * copy choice. One source of truth: the `metrics` array.
+             */}
             <dl className="hero__stats">
-              <div className="stat">
-                <dt className="stat__label">Corridors</dt>
-                <dd className="stat__value">42</dd>
-              </div>
-              <div className="stat">
-                <dt className="stat__label">Median transit</dt>
-                <dd className="stat__value">6.2d</dd>
-              </div>
-              <div className="stat">
-                <dt className="stat__label">Freight saved</dt>
-                <dd className="stat__value">40%</dd>
-              </div>
-              <div className="stat">
-                <dt className="stat__label">Manifest accuracy</dt>
-                <dd className="stat__value">99.2%</dd>
-              </div>
+              {metrics.slice(0, 3).map((metric) => (
+                <div className="stat" key={metric.label}>
+                  <dt className="stat__label">{metric.label}</dt>
+                  <dd className="stat__value">{metric.value}</dd>
+                </div>
+              ))}
             </dl>
           </div>
 

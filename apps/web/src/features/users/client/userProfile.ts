@@ -25,6 +25,14 @@ export async function createUserProfile(profile: {
   phone?: string;
 
   photoURL?: string;
+
+  /**
+   * True only when the signup checkbox asserted acceptance of the current
+   * Terms, Privacy and Refund policies. The server stamps its own policy
+   * versions and writes the consent-log rows; this flag is the assertion,
+   * not the evidence.
+   */
+  acceptPolicies?: true;
 }) {
   try {
     await customerApi<{ success: boolean }>("/api/profile", {
@@ -37,6 +45,8 @@ export async function createUserProfile(profile: {
         phone: profile.phone ?? "",
 
         photoURL: profile.photoURL ?? "",
+
+        ...(profile.acceptPolicies ? { acceptPolicies: true } : {}),
       },
     });
   } catch (error) {

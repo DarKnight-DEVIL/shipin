@@ -55,6 +55,10 @@ SMS codes are not available.
 - **Provide support**: respond to your inquiries
 - **Secure your account**: enforce email verification, rate limiting, and MFA
 - **Improve our service**: aggregated, anonymous analytics
+- **Keep a record of your consents**: which policy versions you accepted and when, so your choices are provable
+
+We do **not** use your data to train AI or machine-learning models, and we do
+not sell it to anyone who would.
 
 ## 4. How We Share Your Information
 
