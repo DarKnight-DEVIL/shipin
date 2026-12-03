@@ -36,6 +36,45 @@ const BLOCKED_IPV4 = [
   /^0\./,
 ];
 
+/** A strict dotted quad: four decimal octets, no fewer, no more. */
+const IPV4_DOTTED_QUAD = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/**
+ * Reduce a hostname to the address class the checks below can judge.
+ *
+ * URL parsers and resolvers accept encodings the string checks cannot see:
+ * `::ffff:127.0.0.1` is loopback through IPv4-mapped IPv6, `2130706433` and
+ * `0x7f000001` are integer encodings of 127.0.0.1, and `127.1` is a short
+ * form resolvers expand to 127.0.0.1. Every such form is normalised to a
+ * value the IPv4 rules match, or to a marker (`noncanonical`) that fails
+ * closed — a hostname this function cannot classify is never worth the
+ * benefit of the doubt, because the only URLs that reach here legitimately
+ * are plain domain names from configuration.
+ */
+function classifyHostname(hostname: string): string {
+  // IPv4-mapped IPv6 carries the IPv4 address in its tail; judge that.
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(hostname);
+  if (mapped) return mapped[1];
+
+  // Any other IPv6 literal: the legitimate destinations are all domain
+  // names, so refuse every one rather than try to classify global vs
+  // private scopes (ULA fc00::/7, link-local fe80::/10, NAT64, ...).
+  if (hostname.includes(":")) return "noncanonical";
+
+  // Integer encodings of an IPv4 address.
+  if (/^\d+$/.test(hostname)) return "noncanonical";
+  if (/^0[xX][0-9a-fA-F]+$/.test(hostname)) return "noncanonical";
+
+  // Digits-and-dots that is not a strict quad: a short form (127.1) or an
+  // over-long one (1.2.3.4.5). Resolvers interpret these; the rules below
+  // cannot.
+  if (/^\d+(?:\.\d+)*$/.test(hostname) && !IPV4_DOTTED_QUAD.test(hostname)) {
+    return "noncanonical";
+  }
+
+  return hostname;
+}
+
 /**
  * Refuse an outbound URL that could reach the deployment itself.
  *
@@ -67,11 +106,17 @@ export function assertOutboundUrl(url: string): URL {
 
   if (isLocalDev) return parsed;
 
-  if (BLOCKED_HOSTNAMES.has(hostname) || isLoopbackLiteral) {
+  const classified = classifyHostname(hostname);
+
+  if (
+    classified === "noncanonical" ||
+    BLOCKED_HOSTNAMES.has(classified) ||
+    isLoopbackLiteral
+  ) {
     throw new Error(`Outbound request refused: ${hostname} is not routed`);
   }
 
-  if (BLOCKED_IPV4.some((pattern) => pattern.test(hostname))) {
+  if (BLOCKED_IPV4.some((pattern) => pattern.test(classified))) {
     throw new Error(
       `Outbound request refused: ${hostname} is a private or link-local address`
     );
@@ -154,7 +199,10 @@ export const DEFAULT_PAYPAL_RETRY_CONFIG: RetryConfig = {
 /**
  * Calculate delay with exponential backoff and jitter.
  */
-function calculateDelay(attempt: number, config: Required<RetryConfig>): number {
+function calculateDelay(
+  attempt: number,
+  config: Required<RetryConfig>
+): number {
   const exponentialDelay = config.baseDelayMs * 2 ** attempt;
   const cappedDelay = Math.min(exponentialDelay, config.maxDelayMs);
   const jitter = cappedDelay * config.jitterFactor * Math.random();
@@ -179,7 +227,8 @@ export async function fetchWithRetry(
     maxRetries: config.maxRetries ?? DEFAULT_PAYPAL_RETRY_CONFIG.maxRetries!,
     baseDelayMs: config.baseDelayMs ?? DEFAULT_PAYPAL_RETRY_CONFIG.baseDelayMs!,
     maxDelayMs: config.maxDelayMs ?? DEFAULT_PAYPAL_RETRY_CONFIG.maxDelayMs!,
-    jitterFactor: config.jitterFactor ?? DEFAULT_PAYPAL_RETRY_CONFIG.jitterFactor!,
+    jitterFactor:
+      config.jitterFactor ?? DEFAULT_PAYPAL_RETRY_CONFIG.jitterFactor!,
     isRetryable: config.isRetryable ?? DEFAULT_PAYPAL_RETRY_CONFIG.isRetryable!,
   };
 
@@ -188,31 +237,31 @@ export async function fetchWithRetry(
   for (let attempt = 0; attempt <= mergedConfig.maxRetries; attempt++) {
     try {
       const response = await fetchWithTimeout(url, options);
-      
+
       // If response is not ok but is a retryable status, throw to trigger retry
       if (!response.ok && mergedConfig.isRetryable(response)) {
         throw response;
       }
-      
+
       return response;
     } catch (error) {
       lastError = error;
-      
+
       // If this was the last attempt, don't retry
       if (attempt === mergedConfig.maxRetries) {
         break;
       }
-      
+
       // Check if error is retryable
       if (!mergedConfig.isRetryable(error)) {
         throw error;
       }
-      
+
       // Wait before retrying
       const delay = calculateDelay(attempt, mergedConfig);
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
-  
+
   throw lastError;
 }

@@ -90,9 +90,9 @@ describe("assertOutboundUrl", () => {
 
   it("refuses the instance-metadata address", () => {
     // The one SSRF target that turns "fetch this URL" into leaked credentials.
-    expect(() => assertOutboundUrl("http://169.254.169.254/latest/meta-data/")).toThrow(
-      /private or link-local/
-    );
+    expect(() =>
+      assertOutboundUrl("http://169.254.169.254/latest/meta-data/")
+    ).toThrow(/private or link-local/);
   });
 
   it("refuses loopback and private ranges in a deployment", () => {
@@ -102,16 +102,45 @@ describe("assertOutboundUrl", () => {
 
     try {
       for (const url of [
-      "http://127.0.0.1:8080/admin",
-      "http://10.0.0.5/internal",
-      "http://192.168.1.1/",
-      "http://172.16.0.1/",
-      "http://100.64.0.1/",
-      "http://localhost:3000/",
-      "http://[::1]:3000/",
-    ]) {
+        "http://127.0.0.1:8080/admin",
+        "http://10.0.0.5/internal",
+        "http://192.168.1.1/",
+        "http://172.16.0.1/",
+        "http://100.64.0.1/",
+        "http://localhost:3000/",
+        "http://[::1]:3000/",
+      ]) {
         expect(() => assertOutboundUrl(url), url).toThrow(/refused/);
       }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuses loopback and private ranges through the encodings resolvers accept", () => {
+    // The string checks are not the only thing that decides where a request
+    // lands: URL parsers and resolvers accept IPv4-mapped IPv6, integer
+    // encodings and short dotted forms, all of which can name loopback or the
+    // metadata service. Every one of them must fail closed.
+    vi.stubEnv("NODE_ENV", "production");
+
+    try {
+      for (const url of [
+        "https://[::ffff:127.0.0.1]/",
+        "https://[::ffff:169.254.169.254]/latest/meta-data/",
+        "https://[fc00::1]/",
+        "https://[fd12:3456::1]/",
+        "https://[fe80::1]/",
+        "https://2130706433/", // integer for 127.0.0.1
+        "https://0x7f000001/", // hex for 127.0.0.1
+        "https://127.1/", // short form for 127.0.0.1
+      ]) {
+        expect(() => assertOutboundUrl(url), url).toThrow(/refused/);
+      }
+
+      // A five-part dotted host is rejected by the URL parser itself — also
+      // fail-closed, just one step earlier.
+      expect(() => assertOutboundUrl("https://1.2.3.4.5/")).toThrow();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -132,7 +161,9 @@ describe("assertOutboundUrl", () => {
     vi.stubEnv("NODE_ENV", "development");
 
     try {
-      expect(() => assertOutboundUrl("http://localhost:4010/track")).not.toThrow();
+      expect(() =>
+        assertOutboundUrl("http://localhost:4010/track")
+      ).not.toThrow();
     } finally {
       vi.unstubAllEnvs();
     }
