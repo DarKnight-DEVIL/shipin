@@ -5,3 +5,6 @@
 
 # style: format apps/web with prettier.config.mjs (233 files)
 8e39918bcd97d6e99e00dbf93a7942fd47d4332b
+
+# style: format the remaining drifted files (Playwright, tsconfigs)
+5f87f97b4d3a0a4fda5792ef9b8713b4015dfba3

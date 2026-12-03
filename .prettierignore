@@ -21,3 +21,6 @@ firestore-debug.log
 *.md
 *.yml
 *.yaml
+
+# Local tooling state (browser profile), never committed.
+.gstack/
