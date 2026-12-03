@@ -406,6 +406,11 @@ A code rollback does **not** undo a backfill. Therefore:
 
 ## 4. Monitoring and alerting
 
+SLOs, alert thresholds and the alert → procedure map are in
+[`monitoring.md`](monitoring.md); the procedures themselves are in
+[`runbooks/`](runbooks/) (deploy, rollback, backups, incident). This section is
+what is wired and what is still missing.
+
 ### Already wired
 
 | Signal | Where | Coverage |

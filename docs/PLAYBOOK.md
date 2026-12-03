@@ -33,6 +33,13 @@ When finishing work, report:
 - anything skipped, stubbed, mocked, or hard-coded,
 - decisions that need owner confirmation.
 
+## Concept coverage
+
+`docs/engineering-coverage.md` maps a 111-concept backend/distributed-systems
+list onto this repository row by row: what is implemented, what the platform
+provides, and where the real gaps are. It is the reference for "do we have X?"
+questions that the 15 layers are too coarse to answer.
+
 ## 15-layer status
 
 | Layer | Status | ShipIN evidence | Main gap or owner decision |
@@ -40,17 +47,17 @@ When finishing work, report:
 | 1. System design | Addressed | `PRODUCT.md`, `docs/SYSTEM-DESIGN-MAP.md`, `docs/ARCHITECTURE.md` | Keep year-one load and non-goals current as the product grows. |
 | 2. System architecture | Addressed | Modular Next.js monolith, `src/features/*`, Firestore, R2, PayPal, Upstash, GitHub Actions | Record larger architecture decisions as ADRs instead of only prose docs. |
 | 3. Databases & storage | Addressed | Firestore, R2, `firestore.indexes.json`, list caps, migrations, nightly backup | Money minor-unit cutover still needs the documented dry-run → apply → flip sequence. |
-| 4. Auth & permissions | Addressed | Firebase Auth, Admin SDK, `requireAuth`, `requireAdmin`, MFA, Firestore rules tests | Keep admin MFA mandatory and extend authorization tests for every new admin surface. |
+| 4. Auth & permissions | Addressed | Firebase Auth, Admin SDK, `requireAuth`, `requireAdmin`, MFA, Firestore rules tests, role × route matrix in `docs/permissions.md` backed by `src/config/policy.ts` and a cross-user suite | Handlers still enforce per route; the matrix is the oracle, so a new route must land in it (the tests fail otherwise). |
 | 5. APIs & backend logic | Addressed | `docs/API.md`, route classification, Zod validation, `withErrorHandler`, idempotent PayPal paths | Keep route classification, validation, and money-path markers in lockstep with new endpoints. |
 | 6. Frontend | Addressed | Next.js App Router, Tailwind v4, `DESIGN.md`, bundle budgets, Playwright, axe-core | Continue checking 375px, keyboard-only, and offline/error states on important screens. |
-| 7. CI/CD & version control | Addressed | `.github/workflows/ci.yml`, SHA-pinned actions, Conventional Commits, `DEPLOYMENT.md` | Keep `main` deployable and production deploys behind the CI gate. |
+| 7. CI/CD & version control | Addressed | `.github/workflows/ci.yml`, SHA-pinned actions, Conventional Commits, `DEPLOYMENT.md`, `.githooks/pre-commit` (secret patterns, Prettier, ESLint on staged files) | The hook is bypassable and local; CI stays authoritative for secrets, lint and tests. |
 | 8. Testing | Addressed | Vitest, Playwright, Firestore/Auth emulators, coverage floors, shuffled and security suites | A bug fix without a regression test is not finished. |
 | 9. Hosting & cloud | Addressed | Vercel, Firebase, Upstash, R2, env validation, `docs/OPERATIONS.md` | Decide whether a durable staging environment is needed beyond emulators and preview deploys. |
 | 10. Security | Addressed | `SECURITY_AUDIT.md`, App Check, CSP/HSTS, secret scanning, dependency gate, Firestore rules | Document the accepted residual risks: `unsafe-inline`, no WAF, and no uploaded source maps. |
 | 11. Rate limiting | Addressed | Upstash-backed limiter required in production, per-purpose budgets, 429 + `Retry-After` | Add plan-based limits only if ShipIN moves to multi-tier customer quotas. |
 | 12. Caching & CDN | Addressed | Vercel CDN, immutable static assets, `no-store` for personalised data, bounded tracking caches | Do not add shared tenant-data caching without org-scoped keys and invalidation tests. |
 | 13. Error tracking & logs | Addressed | Structured JSON logger, `/api/health`, Discord alerts, request IDs, Sentry across server/browser/edge with PII redaction and request-id correlation | Keep the DSN fingerprint check in mind when rotating; source maps await an auth token. |
-| 14. Monitoring & alerts | Partial | Health probes, cron heartbeats, Lighthouse budget, load docs, operations runbook, Sentry default alerting (high-priority new issues) | Add SLOs, alert thresholds, and a customer-facing status path if uptime becomes a promise. |
+| 14. Monitoring & alerts | Addressed, no status page | Health probes, cron heartbeats, Lighthouse budget, load docs, operations runbook, Sentry default alerting, SLOs and thresholds in `docs/monitoring.md`, per-alert procedures in `docs/runbooks/` | SLOs are targets measured by the external probe; payment/email alerting and a synthetic checkout remain backlog (§4). A customer-facing status page is still later. |
 | 15. Scaling | Addressed for current stage | Load tests, k6/Node runners, performance budgets, Firestore caps, bounded queries | Re-run load tests at 10x before major traffic campaigns or pricing changes. |
 
 ## Pre-launch checklist
