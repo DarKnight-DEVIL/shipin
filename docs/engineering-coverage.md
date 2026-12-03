@@ -43,8 +43,8 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 17 | Event-driven architecture | Partial | Outbox, PayPal webhook, cron sweeps | No internal event bus |
 | 18 | Distributed transactions | Partial | Firestore transactions + same-transaction outbox write; PayPal settled via claims and reconciliation | PayPal cannot join a transaction |
 | 19 | Saga pattern | Partial | Capture → settle → notify; refund settle; daily reconcile compensates drift | No saga engine or step log |
-| 20 | Dead letter queues | Partial | Outbox rows stay queued after a failed send (`503 OUTBOX_DRAIN_INCOMPLETE`) | No separate DLQ; no manual replay UI |
-| 21 | Cron jobs | In place | 7 workflows (quotes, outbox, reconcile, sweep, wallet invariants, retention, backup) + `system/cronHeartbeats` | GitHub schedules are best-effort |
+| 20 | Dead letter queues | Partial | Outbox rows stay queued after a failed send (`503 OUTBOX_DRAIN_INCOMPLETE`); `attempts` counted with exponential backoff capped at 1 h (`lib/notifications/outbox.ts`) | No dead-letter state and no replay UI: an entry retries indefinitely |
+| 21 | Cron jobs | In place | 8 workflows: 7 jobs (quotes, outbox, reconcile, sweep, wallet invariants, retention, backup) plus `cron-watchdog.yml`, all writing `system/cronHeartbeats` | GitHub schedules are best-effort; the watchdog re-dispatches and alerts |
 | 22 | WebSockets | N/A | No transport in the app | Console reads are request/response |
 | 23 | Long polling | N/A | — | — |
 | 24 | Server-sent events | Gap | — | Would help live admin status; not needed yet |
@@ -83,29 +83,29 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 57 | Liveness & readiness | Partial | One probe endpoint; boot validation in `instrumentation.ts` refuses a broken config | No separate readiness gate in front of traffic |
 | 58 | Monitoring | In place | `docs/monitoring.md`, `/api/health`, Sentry, Discord webhooks | Payment alerting still backlog |
 | 59 | Logging | In place | `lib/logger.ts` structured JSON + redaction; request ids | — |
-| 60 | Distributed tracing | Partial | Request-id correlation (`lib/requestContext.ts`) into Sentry | No spans across PayPal/Resend calls |
+| 60 | Distributed tracing | Partial | Sentry `httpIntegration` with `tracesSampleRate` 0.1 in production (`sentry.server.config.ts`) spans inbound requests and outbound HTTP; request ids (`lib/requestContext.ts`) tie logs to errors | Firestore calls and cron internals are not spanned, sampling is 10%, and there is no OTel pipeline |
 | 61 | Metrics | Partial | Health aggregates, App Check counters, Vercel analytics | No metrics backend or dashboards |
 | 62 | Alerts | Partial | App Check spike, error tracking, cron failure webhooks, Sentry | Payment/email thresholds not wired |
-| 63 | SLOs | In place | `docs/monitoring.md` — targets, windows, alert → runbook map | Targets need owner confirmation |
+| 63 | SLOs | In place | `docs/monitoring.md` — six objectives with targets, measurement and alert → runbook map | S1 has no historical rollup and S3 has no automated percentage; the monitor is configured by hand |
 | 64 | SLIs | In place | Probe health, cron freshness, 5xx, drift checks | Latency SLI not measured |
 | 65 | Error budgets | Partial | Policy written in `docs/monitoring.md` | Not automated; no burn-rate tracking |
 | 66 | Observability | Partial | Logs + health + Sentry + docs | No tracing backend or metrics store |
 | 67 | Secrets management | In place | Vercel env, GitHub secrets, no committed `.env`, TruffleHog, rotation doc §11 | Rotation is manual |
 | 68 | IAM | Partial | Firebase Auth + `role === "admin"`; Firestore rules; admin MFA | Single operator, no finer scopes by design |
 | 69 | OAuth | In place | Firebase Auth (Google sign-in), `lib/auth.ts` | — |
-| 70 | JWT rotation | In place | Firebase ID-token refresh + `verifyIdToken(token, true)` revocation check; 12 h signed MFA session + Redis denylist; cron HMAC timestamp bound | — |
+| 70 | JWT rotation | In place | Firebase ID-token refresh; the admin gate verifies with `verifyIdToken(token, true)` so revocation lands immediately (`lib/adminAuth.ts`); 12 h signed MFA session (`MFA_SESSION_TTL_MS`) + Redis denylist; cron HMAC timestamp bound | Customer routes read account state from Firestore instead of a revocation check |
 | 71 | TLS | In place | Vercel/Firebase termination; HSTS `max-age=31536000; includeSubDomains; preload` in `lib/securityHeaders.ts`, applied by `proxy.ts` | — |
 | 72 | Encryption at rest | In place | Firestore, R2, Vercel managed | No application-level envelope encryption |
 | 73 | Encryption in transit | In place | HTTPS-only routes; HSTS as above; R2 presigned URLs short-lived (`lib/r2UrlPolicy.ts`) | — |
-| 74 | WAF | Gap | — | CSP/HSTS and origin checks only; `SECURITY_AUDIT.md` records it |
+| 74 | WAF | Gap | — | No Vercel Firewall/WAF rules; CSP, HSTS and the CORS allowlist (`lib/securityHeaders.ts`, `lib/cors.ts`) are the edge controls, and the audit documents only those |
 | 75 | DDoS protection | Partial | Vercel edge + per-address/token limits | No dedicated scrubbing tier |
 | 76 | CORS | In place | `lib/cors.ts` allowlist, `CORS_ORIGIN_NOT_ALLOWED` | — |
-| 77 | CSRF | In place | Same-origin `Origin` enforcement in `lib/cors.ts`; `credentials: "same-origin"`; no cross-origin cookies | No token-based scheme needed |
+| 77 | CSRF | In place | Same-origin `Origin` enforcement in `lib/cors.ts`; `credentials: "same-origin"`; the MFA session cookie is `HttpOnly` + `SameSite=Strict` + `Secure` (`lib/mfaSession.ts`) | No token-based scheme needed |
 | 78 | SQL injection | N/A | No SQL; Firestore typed reads | — |
 | 79 | XSS | In place | Static CSP injection (`scripts/inject-static-csp.mjs`), React escaping, React-PDF from server data | `unsafe-inline` accepted and documented |
-| 80 | SSRF | In place | `assertOutboundUrl` in `lib/http.ts` gates every outbound fetch | — |
+| 80 | SSRF | Partial | `assertOutboundUrl` runs inside `fetchWithTimeout` (`lib/http.ts`), which PayPal, WhatsApp, reCAPTCHA, breach notification and the password-change call use | Raw `fetch` calls for operator webhooks (`appCheckMetrics`, `errorTracking`, `outboundMetrics`), Redis alerts and the India Post carrier bypass the guard; those URLs come from env or a fixed endpoint, never from a request |
 | 81 | Database migrations | In place | `scripts/migrations/*` + runner, dry-run, CI dry-run job | Migration 008 still pending apply |
-| 82 | Schema versioning | In place | `docs/OPERATIONS.md` §1, migration numbering, additive-then-delete rule | No formal schema version field |
+| 82 | Schema versioning | In place | `docs/OPERATIONS.md` §1, numbered migrations, additive-then-delete rule; `REFUND_SCHEMA_VERSION` versions the refund payload | Firestore documents themselves carry no schema version field |
 | 83 | Disaster recovery | In place | `docs/runbooks/backups.md`, RPO/RTO table in §2 | Spark: no PITR until Blaze |
 | 84 | Backups | In place | Nightly R2 snapshot, 30 days, heartbeat, restore drill | Drill last run 2026-11-28 |
 | 85 | Failover | N/A | Platform | — |
@@ -115,17 +115,17 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 89 | Cold starts | Partial | Small traced bundles, `standalone` output for self-host | Not measured |
 | 90 | Serverless limits | In place | `maxDuration` per route; wall-clock budgets in sweeps; bounded bodies | — |
 | 91 | Latency | In place | `docs/PERFORMANCE.md` Lighthouse results, perf budget workflow | Front-end only, no API SLO |
-| 92 | Throughput | Partial | `docs/LOAD-TESTING.md` runners exist | Numbers not re-run for current traffic |
-| 93 | P99 latency | Gap | — | No percentile measurement beyond platform defaults |
+| 92 | Throughput | Partial | `docs/LOAD-TESTING.md` records per-endpoint RPS from `scripts/load/load.mjs` and `scripts/load/k6.js` | Re-measured by hand, not per release or in production |
+| 93 | P99 latency | Partial | `scripts/load/load.mjs` computes p50/p95/p99 and `docs/LOAD-TESTING.md` sets budgets; Sentry traces give production latency for sampled requests | No production percentile metric or alert; p99 exists only in the load harness |
 | 94 | Tail latency | Partial | Timeouts bound the worst case | Not measured |
 | 95 | Network partitions | Partial | Deliberate fail-open (limiter) vs fail-closed (MFA denylist) documented in §5–6 | No partition test |
-| 96 | Clock skew | In place | TOTP ±1 step (90 s); cron HMAC timestamp window | — |
+| 96 | Clock skew | In place | TOTP ±1 step (90 s); cron HMAC rejects a timestamp older than `CRON_REPLAY_WINDOW_MS` or ahead by more than `CRON_CLOCK_SKEW_MS` (`lib/cronAuth.ts`) | — |
 | 97 | DNS | In place | Vercel domains; `docs/OPERATIONS.md` §4a covers a move | — |
 | 98 | TCP vs UDP | N/A | HTTP only | — |
 | 99 | HTTP/2 & HTTP/3 | N/A | Vercel edge negotiates | — |
 | 100 | gRPC | N/A | Firestore Admin SDK internally | No public gRPC API |
 | 101 | Webhooks | In place | `app/api/webhook/route.ts`: signature verification, event claim, idempotent replay, `MISSING_EVENT_ID` alert | — |
-| 102 | API versioning | N/A | Internal same-origin API, no external consumers | Version if one ever exists |
+| 102 | API versioning | N/A | Internal same-origin API, no external consumers; the refund payload carries `schemaVersion` (`REFUND_SCHEMA_VERSION`) | No URL-versioned surface exists to version |
 | 103 | Semantic versioning | Partial | `CHANGELOG.md`, Conventional Commits | App is not semver-released |
 | 104 | Infrastructure as Code | Gap | Vercel/Firebase/Upstash configured in consoles | Documented by hand in `DEPLOYMENT.md` |
 | 105 | Terraform | N/A | — | Same gap as 104 |
@@ -143,8 +143,9 @@ mode for this product, in order:
 
 1. **Feature flags (51)** — every behaviour change is a deploy. A kill switch for
    one route would need a Vercel rollback today.
-2. **WAF (74)** and **p99/tail measurement (93)** — recorded in `SECURITY_AUDIT.md`
-   and `docs/monitoring.md`; both are provider decisions, not code.
+2. **WAF (74)** and **production p99 (93)** — the first is an edge-provider
+   decision, the second already exists in the load harness but never sees live
+   traffic.
 3. **Chaos (87)** — the MFA-denylist outage path is documented but never
    exercised end to end.
 4. **IaC (104)** — the environment is reconstructible from `DEPLOYMENT.md` prose,
