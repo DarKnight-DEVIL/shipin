@@ -143,7 +143,8 @@ jobs:
           fi
 
           if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
-            summary=$(head -c 1800 "$GITHUB_STEP_SUMMARY")
-            jq -n --arg content "$summary" '{content: $content}' \
-              | curl -sS -X POST -H "Content-Type: application/json" -d @- "$ALERT_WEBHOOK_URL" || true
+            node scripts/cron-alert.mjs \
+              --title "PayPal settlement sweep needs a human" \
+              --detail-file "$GITHUB_STEP_SUMMARY" \
+              --color amber
           fi

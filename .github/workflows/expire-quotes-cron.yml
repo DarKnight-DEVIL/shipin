@@ -74,10 +74,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the hourly quote-expiry run failed."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs \
+              --title "Hourly quote-expiry sweep failed" \
+              --detail "The sweep did not complete, so quotes due since the last successful run are still un-expired. Scheduled runs can also be delayed or skipped by GitHub - check the run history before assuming the endpoint itself is broken." \
+              --color red
           else
             # No alert channel: make the gap a hard annotation on the run rather
             # than a summary nobody opens. This is configuration, not a flake.

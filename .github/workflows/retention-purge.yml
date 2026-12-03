@@ -62,10 +62,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the daily retention purge failed."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs \
+              --title "Daily retention purge failed" \
+              --detail "Deletions did not complete. The run keeps its cursor position, so the next run resumes rather than restarting." \
+              --color red
           else
             echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
           fi

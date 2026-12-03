@@ -77,10 +77,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the hourly notification outbox drain failed; entries remain queued."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs \
+              --title "Notification outbox drain failed" \
+              --detail "Entries remain queued for the next run, so nothing is lost - the red run marks a backlog, not lost mail." \
+              --color red
           else
             echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
           fi

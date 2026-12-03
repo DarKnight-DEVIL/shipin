@@ -125,10 +125,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the daily PayPal sandbox contract run failed — PayPal may have changed its API, or the sandbox credentials are invalid."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${ secrets.ALERT_WEBHOOK_URL }" node scripts/cron-alert.mjs \
+              --title "PayPal contract run failed" \
+              --detail "PayPal may have changed its API, or the sandbox credentials are invalid." \
+              --color red
           else
             echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
           fi
@@ -225,10 +225,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the daily R2 presigning contract run failed — the store may have changed how it signs or expires presigned URLs, or the contract token is invalid."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${ secrets.ALERT_WEBHOOK_URL }" node scripts/cron-alert.mjs \
+              --title "R2 contract run failed" \
+              --detail "The store may have changed how it signs or expires presigned URLs, or the contract token is invalid." \
+              --color red
           else
             echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
           fi

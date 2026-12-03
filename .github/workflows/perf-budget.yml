@@ -64,8 +64,8 @@ jobs:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
         run: |
           if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
-            curl --fail-with-body -sS -X POST \
-              -H 'Content-Type: application/json' \
-              -d '{"text":"ShipIN: the twice-weekly Lighthouse run could not complete or blew the page-weight budget."}' \
-              "${{ secrets.ALERT_WEBHOOK_URL }}" || true
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs \
+              --title "Page-weight budget blown" \
+              --detail "The Lighthouse run could not complete or blew the page-weight budget. Check which page regressed in the job summary." \
+              --color amber
           fi
