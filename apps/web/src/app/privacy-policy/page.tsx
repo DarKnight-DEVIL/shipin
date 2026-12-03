@@ -199,7 +199,7 @@ export default function PrivacyPolicyPage() {
               terms, are also listed — with more detail — on our{" "}
               <a
                 href="/subprocessors"
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-blue-600 dark:text-blue-400 underline hover:no-underline"
               >
                 Subprocessors page
               </a>

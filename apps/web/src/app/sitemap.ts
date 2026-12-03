@@ -49,6 +49,11 @@ const ROUTE_META: Record<
     priority: 0.4,
     lastModified: "2026-11-20",
   },
+  "/subprocessors": {
+    changeFrequency: "monthly",
+    priority: 0.6,
+    lastModified: "2026-12-03",
+  },
 };
 
 /**

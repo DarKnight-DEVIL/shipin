@@ -43,6 +43,7 @@ const PUBLIC_PAGES = [
   "/refund-policy",
   "/cookie-policy",
   "/licences",
+  "/subprocessors",
 ];
 
 interface AxeViolation {

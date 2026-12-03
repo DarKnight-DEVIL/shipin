@@ -53,6 +53,11 @@ const ROUTE_SUMMARY: Record<
     summary:
       "Open-source licences for the typefaces and icon sets, and the provenance of the site's imagery.",
   },
+  "/subprocessors": {
+    title: "Subprocessors",
+    summary:
+      "The companies ShipIN uses to operate the service, what each one handles, where the data goes, and the terms that govern it.",
+  },
 };
 
 export function buildLlmsTxt(): string {

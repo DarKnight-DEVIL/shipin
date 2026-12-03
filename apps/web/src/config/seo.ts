@@ -28,6 +28,7 @@ export const INDEXABLE_ROUTES = [
   "/refund-policy",
   "/cookie-policy",
   "/licences",
+  "/subprocessors",
 ] as const;
 
 export type IndexableRoute = (typeof INDEXABLE_ROUTES)[number];

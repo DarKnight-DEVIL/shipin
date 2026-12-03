@@ -183,7 +183,7 @@ export default function SubprocessorsPage() {
             contact in the{" "}
             <a
               href="/terms"
-              className="text-blue-600 dark:text-blue-400 hover:underline"
+              className="text-blue-600 dark:text-blue-400 underline hover:no-underline"
             >
               Terms of Service
             </a>
