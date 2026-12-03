@@ -65,6 +65,18 @@ on Workers.
    executed after launch-critical work, with the backup/restore tooling
    proving the data path before cutover.
 
+## Amendment (2026-12-03, same day)
+
+The exit topology is refined: **Cloudflare (free) sits in front of the
+Oracle VM** — free TLS termination, DDoS/WAF basics, and worldwide edge
+caching of the static and prerendered pages, which is what serves the
+international audience while the VM stays next to its `bom1` database in
+Mumbai. Home region guidance is therefore **India West (Mumbai)**: UK South
+is not an Always Free region and Ashburn's free ARM capacity is routinely
+exhausted. The "no WAF" trade-off recorded in OPERATIONS/PERFORMANCE is
+revised — Cloudflare's free tier provides WAF/DDoS that Vercel Hobby did
+not. Full plan: `docs/runbooks/oracle-migration.md`.
+
 ## Consequences
 
 - The Vercel DPA remains unpublished for this deployment; the risk is
