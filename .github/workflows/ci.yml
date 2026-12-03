@@ -68,6 +68,13 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      # The pre-commit hook is bypassable with --no-verify, so the same check
+      # runs here over the whole tree. `.prettierignore` keeps prose, YAML and
+      # local tooling state out of it, and `endOfLine: "auto"` accepts the
+      # repo's mixed line endings.
+      - name: Check formatting
+        run: npx --no-install prettier --check .
+
       - name: Verify Firebase authorized domains contract
         run: npm run check:authorized-domains
 

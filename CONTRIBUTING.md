@@ -24,9 +24,9 @@ every staged file before a commit is created:
    commit; `.prettierignore` keeps prose and YAML out of the gate.
 3. **ESLint** — on staged source files under `apps/web`.
 
-Bypass with `git commit --no-verify`. CI then runs the secret scan, lint,
-typecheck, tests and the production build — but **not** Prettier, so
-formatting is only gated by this hook.
+Bypass with `git commit --no-verify`. CI then runs the secret scan, the same
+Prettier check over the whole tree, lint, typecheck, tests and the production
+build, so an unformatted commit still fails there.
 
 ### Prerequisites
 - Node.js >= 22.12 (engines field); `.nvmrc` set to 24
