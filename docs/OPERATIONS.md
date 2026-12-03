@@ -1170,6 +1170,19 @@ side is proven. The near-empty 51-byte maps next to the 1.5 KiB route
 wrappers under `~/app/` are expected (stubs get stub maps); the entries that
 matter are the `~/static/chunks/*.map` files next to the real client chunks.
 
+**Re-verified (2026-12-03, release `55324324`):** again 1,534 artifacts,
+uploaded at the same minute the Vercel build log shows
+`runAfterProductionCompile` completing — the full set uploads identically on
+every build, no partial uploads. The deployed chunks carry the matching
+`//# debugId=` markers (checked in the live bytes of the 510 KB client
+chunk). Vercel serves `.map` requests a 403 by design: original source stays
+private, and browser errors resolve against Sentry's uploaded copies via
+debug IDs, never the public URLs. Gotcha: the Source Maps page search
+matches FILE NAMES only, and Turbopack names maps with opaque hashes (the
+map for chunk `3cjwf1q_0aoq3.js` is `28gonnbw4mtin.js.map`) — searching
+"chunks" finds nothing even with 1,534 maps present. Search the chunk hash,
+or clear the filter and sort by size.
+
 **Session Replay.** The browser records sessions into Sentry so an error can
 be replayed. Sentry defaults mask all text and inputs and block all media, so
 replays show structure and interaction, not typed customer content. During
