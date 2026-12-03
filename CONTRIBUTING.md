@@ -15,13 +15,9 @@ every staged file before a commit is created:
    to a known secret variable (`PAYPAL_APP_SECRET`, `R2_SECRET_ACCESS_KEY`,
    `CRON_SECRET`, …). The full scan stays in CI (TruffleHog); this catches
    the obvious paste locally.
-2. **Prettier** — checks *new* formatting drift only: a staged
-   `ts/tsx/js/mjs/json/css/md` file must be formatted if it is new, or if it
-   was already formatted at HEAD. A file that was unformatted at HEAD is
-   skipped and counted, so a file's existing formatting debt does not block
-   every edit to it; format such a file when you next edit it. About a quarter
-   of `apps/web/src` is in that state today. Line endings are ignored (the tree
-   mixes LF and CRLF and `endOfLine: "auto"` accepts either).
+2. **Prettier** — `--check` on staged `ts/tsx/js/mjs/cjs/json/css/md` files
+   using `prettier.config.mjs`. A staged file Prettier would rewrite fails the
+   commit; `.prettierignore` keeps prose and YAML out of the gate.
 3. **ESLint** — on staged source files under `apps/web`.
 
 Bypass with `git commit --no-verify`. CI then runs the secret scan, lint,
