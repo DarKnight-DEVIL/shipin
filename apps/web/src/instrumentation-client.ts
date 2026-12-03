@@ -13,6 +13,8 @@
 
 import * as Sentry from "@sentry/nextjs";
 
+import { scrubUrl } from "./lib/sentryUrlScrub";
+
 /*
  * Client-side navigation instrumentation. Next.js's App Router calls this hook
  * on every client-side route transition, so navigations become spans on the
@@ -100,6 +102,21 @@ if (!dsn) {
         delete event.request.headers["Cookie"];
         delete event.request.headers["authorization"];
         delete event.request.headers["cookie"];
+      }
+
+      // Pages like /verify-email carry live credentials in the query string
+      // (Firebase's oobCode); the unsubscribe link carries a signed token. A
+      // URL in an event — the request URL or a navigation breadcrumb — is
+      // replayable by anyone who reads the issue.
+      if (event.request?.url) {
+        event.request.url = scrubUrl(event.request.url);
+      }
+      if (event.breadcrumbs) {
+        for (const crumb of event.breadcrumbs) {
+          const data = crumb.data as Record<string, unknown> | undefined;
+          if (typeof data?.to === "string") data.to = scrubUrl(data.to);
+          if (typeof data?.from === "string") data.from = scrubUrl(data.from);
+        }
       }
 
       // No request-id correlation here on purpose: the id lives in server

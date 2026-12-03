@@ -16,6 +16,7 @@ import * as Sentry from "@sentry/nextjs";
 import { createHash } from "node:crypto";
 
 import { currentRequestId } from "@/lib/requestContext";
+import { scrubUrl } from "@/lib/sentryUrlScrub";
 
 const dsn = process.env.SENTRY_DSN;
 
@@ -28,7 +29,8 @@ const dsn = process.env.SENTRY_DSN;
  */
 declare global {
   // eslint-disable-next-line no-var -- `var` keeps this valid under all TS targets
-  var __SHIPIN_SENTRY_BOOT__: { initialized: boolean; dsnFingerprint: string } | undefined;
+  var __SHIPIN_SENTRY_BOOT__:
+    { initialized: boolean; dsnFingerprint: string } | undefined;
 }
 
 const dsnFingerprint = dsn
@@ -116,6 +118,13 @@ if (!dsn) {
       if (event.request?.headers) {
         delete event.request.headers["Authorization"];
         delete event.request.headers["Cookie"];
+      }
+
+      // API routes such as /api/notifications/unsubscribe carry signed tokens
+      // in the query string; a URL in an event is replayable by anyone who
+      // reads the issue.
+      if (event.request?.url) {
+        event.request.url = scrubUrl(event.request.url);
       }
 
       // Preserve the message shape used by /api/health / Discord so a human can

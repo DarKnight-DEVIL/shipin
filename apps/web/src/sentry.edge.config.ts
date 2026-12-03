@@ -8,6 +8,8 @@
 
 import * as Sentry from "@sentry/nextjs";
 
+import { scrubUrl } from "@/lib/sentryUrlScrub";
+
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
 if (dsn) {
@@ -43,6 +45,12 @@ if (dsn) {
           ...v,
           value: v.value ? redact(String(v.value).slice(0, 1000)) : v.value,
         }));
+      }
+
+      // Same URL contract as the client and server configs: middleware-level
+      // routes can carry signed tokens in the query string.
+      if (event.request?.url) {
+        event.request.url = scrubUrl(event.request.url);
       }
 
       return event;

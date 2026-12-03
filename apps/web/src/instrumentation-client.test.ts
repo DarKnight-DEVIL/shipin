@@ -127,6 +127,43 @@ describe("sentry.client.config", () => {
     ).toBeUndefined();
   });
 
+  it("redacts credential-bearing query parameters in URLs before sending", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+
+    await import("@/instrumentation-client");
+
+    const beforeSend = mocks.sentry.init.mock.calls[0][0].beforeSend;
+    // The verify-email page carries Firebase's oobCode in the query string;
+    // a client event for it must not carry the live credential.
+    const event = {
+      // beforeSend only processes exception events (transactions have their
+      // own hook), so the fixture carries one.
+      exception: { values: [{ type: "Error", value: "boom" }] },
+      request: {
+        url: "https://shipin.test/verify-email?oobCode=live-secret-1&mode=verify",
+      },
+      breadcrumbs: [
+        {
+          category: "navigation",
+          data: {
+            from: "/login?token=stale-cred",
+            to: "/verify-email?oobCode=live-secret-2",
+          },
+        },
+      ],
+    };
+
+    const result = beforeSend(event as never);
+
+    const url = (result as typeof event).request.url;
+    expect(url).not.toContain("live-secret-1");
+    expect(url).toContain("oobCode=%5Bredacted%5D");
+    expect(url).toContain("mode=verify");
+    const crumb = (result as typeof event).breadcrumbs[0].data;
+    expect(crumb.from).not.toContain("stale-cred");
+    expect(crumb.to).not.toContain("live-secret-2");
+  });
+
   it("exports onRouterTransitionStart so navigations are instrumented", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://public@sentry.test/1");
     const mod = await import("@/instrumentation-client");
