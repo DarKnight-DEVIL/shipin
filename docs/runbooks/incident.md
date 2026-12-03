@@ -34,3 +34,7 @@ reachable from a second device.
 Write what happened and what changed into the relevant
 [OPERATIONS.md](../OPERATIONS.md) section (dated, like the existing entries),
 and file the follow-up as an issue. If Sentry caught it, link the issue id.
+
+Then fill in the [postmortem template](postmortem-template.md) — copy it to
+`docs/postmortems/YYYY-MM-DD-<short-name>.md` within a week. Impact numbers,
+detection gap, root cause, and follow-ups with owners; blameless by rule.
