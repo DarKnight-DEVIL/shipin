@@ -6,7 +6,11 @@
 
 ```bash
 git config core.hooksPath .githooks
+git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
+
+The second line keeps `git blame` from attributing every formatted line to the
+repo-wide formatting commit.
 
 The pre-commit hook (`.githooks/pre-commit`, dependency-free) then checks
 every staged file before a commit is created:
