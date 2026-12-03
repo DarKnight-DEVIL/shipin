@@ -75,6 +75,12 @@ describe("sentry.client.config", () => {
 
     const opts = mocks.sentry.init.mock.calls[0][0];
     expect(opts.integrations).toEqual([{ name: "Replay" }]);
+    // The replay must never copy API payloads: networkCaptureBodies would put
+    // request/response bodies (names, addresses, order data) into the replay's
+    // network panel, bypassing the DOM masking that makes replays privacy-safe.
+    expect(mocks.sentry.replayIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ networkCaptureBodies: false })
+    );
     // Validation phase: every session is recorded so the operator's own
     // visits reliably produce a replay. Lower to 0.1 once confirmed.
     expect(opts.replaysSessionSampleRate).toBe(1.0);

@@ -54,15 +54,16 @@ if (!dsn) {
     // Session Replay: records the DOM so an error can be replayed as a video-
     // like session. Sentry's defaults keep this privacy-safe — all text and
     // inputs are masked and all media blocked — which matters here because
-    // customer pages carry addresses and order details. Session sampling
-    // follows the same environment split as traces (1.0 locally so a
-    // verification replay always arrives, 0.1 in production); a session with
-    // an error is always captured so the replay lands next to the issue.
+    // customer pages carry addresses and order details. One default is NOT
+    // safe and is turned off explicitly: networkCaptureBodies would copy API
+    // request/response payloads (names, addresses, order data) into the
+    // replay's network panel, bypassing the DOM masking entirely. The replay
+    // exists to see what the page looked like, not what the API said.
     // Session sampling: 1.0 in production during the validation window so the
     // operator's own visits reliably produce a replay (Sentry's guidance while
     // testing). Lower to 0.1 once replays are confirmed and the volume is
     // understood. A session with an error is always captured.
-    integrations: [Sentry.replayIntegration()],
+    integrations: [Sentry.replayIntegration({ networkCaptureBodies: false })],
     replaysSessionSampleRate: 1.0,
     replaysOnErrorSampleRate: 1.0,
     // Do not include the full request payload — the server-side handler already

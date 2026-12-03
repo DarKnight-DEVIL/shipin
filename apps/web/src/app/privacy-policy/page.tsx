@@ -236,6 +236,15 @@ export default function PrivacyPolicyPage() {
                       Recipient name, address, phone
                     </td>
                   </tr>
+                  <tr>
+                    <td className="px-4 py-3">Sentry (error monitoring)</td>
+                    <td className="px-4 py-3">Diagnose and fix errors</td>
+                    <td className="px-4 py-3">
+                      Technical error data (error message, stack trace, page
+                      URL, browser type). Text, form inputs and media are masked
+                      or blocked; see Analytics.
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -316,21 +325,23 @@ export default function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3">
-                      Error monitoring and aggregate analytics
+                      Error monitoring, aggregate analytics and privacy-masked
+                      session replay
                     </td>
                     <td className="px-4 py-3">
                       Legitimate interests — Art. 6(1)(f)
                     </td>
                     <td className="px-4 py-3">
-                      Cookieless and aggregated; no advertising profile.
+                      Cookieless and aggregated; no advertising profile. Replays
+                      carry no readable content (see Analytics).
                     </td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p>
-              We do not make automated decisions that produce legal effects about
-              you, and we do not sell personal data.
+              We do not make automated decisions that produce legal effects
+              about you, and we do not sell personal data.
             </p>
           </section>
 
@@ -345,6 +356,20 @@ export default function PrivacyPolicyPage() {
               such as page views, device type, and performance metrics. No
               personally identifiable information is shared with these services.
             </p>
+            <p className="mb-4">
+              <strong>Session replay.</strong> To diagnose and fix errors, we
+              use the session-replay feature of our error-monitoring provider
+              (Sentry). A replay is a screen-like reconstruction of a page as
+              you use it — its layout and structure, and your interactions with
+              it, such as clicks, scrolls and page changes. It does not capture
+              your content: all text, form inputs and media are masked or
+              blocked before anything is recorded, and the data your browser
+              exchanges with our servers is not recorded. A session in which an
+              error occurs is always recorded; other sessions may be recorded
+              from time to time for quality checks. Replays are stored by Sentry
+              under its standard retention period and used only to reproduce and
+              fix errors.
+            </p>
           </section>
 
           <section id="cookies" className="mb-12">
@@ -358,8 +383,8 @@ export default function PrivacyPolicyPage() {
               <code>shipin_admin_mfa</code>), issued only after an administrator
               completes a security-check challenge. It is set with{" "}
               <code>HttpOnly</code>, <code>Secure</code>, and{" "}
-              <code>SameSite=Strict</code> flags and expires after 12 hours.
-              All other requests are authenticated with a bearer token in the
+              <code>SameSite=Strict</code> flags and expires after 12 hours. All
+              other requests are authenticated with a bearer token in the
               request header, never with an ambient cookie.
             </p>
           </section>
@@ -388,8 +413,12 @@ export default function PrivacyPolicyPage() {
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3">Orders, invoices and payment records</td>
-                    <td className="px-4 py-3">8 years (tax and accounting law)</td>
+                    <td className="px-4 py-3">
+                      Orders, invoices and payment records
+                    </td>
+                    <td className="px-4 py-3">
+                      8 years (tax and accounting law)
+                    </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Inspection and packing photos</td>
@@ -397,7 +426,9 @@ export default function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Support conversations</td>
-                    <td className="px-4 py-3">24 months after the ticket closes</td>
+                    <td className="px-4 py-3">
+                      24 months after the ticket closes
+                    </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Error and security logs</td>
@@ -416,17 +447,18 @@ export default function PrivacyPolicyPage() {
               We retain your personal data for as long as your account is active
               and as needed to fulfill your orders. Order and payment records
               are retained for legal and tax compliance purposes. You may
-              request deletion of your account data at any time (see Section 10).
+              request deletion of your account data at any time (see Section
+              10).
             </p>
             <p className="mb-4">
               Two of these periods are enforced by an automated daily job rather
               than left to routine cleanup: photos are deleted from storage once
-              their 24-month post-delivery window closes, and a support ticket is
-              deleted with its messages once it has been resolved for two years. The
-              job deliberately does not touch orders, invoices or payment
-              records, which the eight-year legal period requires us to keep. Log
-              and backup retention is configured at the providers listed in
-              Section 16.
+              their 24-month post-delivery window closes, and a support ticket
+              is deleted with its messages once it has been resolved for two
+              years. The job deliberately does not touch orders, invoices or
+              payment records, which the eight-year legal period requires us to
+              keep. Log and backup retention is configured at the providers
+              listed in Section 16.
             </p>
           </section>
 
@@ -569,12 +601,13 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className="mb-4">
               ShipIN is established in India and processes data there, on Google
-              Cloud (Firestore) infrastructure. PayPal, Resend and Vercel process
-              payment, email and hosting data in their own regions under their
-              own terms. If you are in the EEA or the UK and need the transfer
-              mechanism that applies to your order, and the contact details of
-              any representative appointed for your jurisdiction, ask us in
-              writing before you order and we will confirm what is in place.
+              Cloud (Firestore) infrastructure. PayPal, Resend and Vercel
+              process payment, email and hosting data in their own regions under
+              their own terms. If you are in the EEA or the UK and need the
+              transfer mechanism that applies to your order, and the contact
+              details of any representative appointed for your jurisdiction, ask
+              us in writing before you order and we will confirm what is in
+              place.
             </p>
           </section>
 
@@ -592,8 +625,8 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong>Email</strong> is on by default because it carries order
                 status. Every message has a one-click unsubscribe link and
-                <code>List-Unsubscribe</code> headers; unsubscribing switches the
-                channel off until you turn it back on in Settings.
+                <code>List-Unsubscribe</code> headers; unsubscribing switches
+                the channel off until you turn it back on in Settings.
               </li>
               <li>
                 <strong>WhatsApp</strong> updates are never on by default. They
@@ -613,19 +646,26 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className="mb-4">
               The current sub-processor list is published in the
-              <a href="/cookie-policy" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+              <a
+                href="/cookie-policy"
+                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+              >
                 Cookie Policy
               </a>
               : Google Firebase, PayPal, Cloudflare, Resend, Vercel, Upstash,
-              the WhatsApp Business API (Meta) and the carrier that handles
-              your shipment. Each is engaged for a specific purpose and
-              receives only the data that purpose needs.
+              the WhatsApp Business API (Meta) and the carrier that handles your
+              shipment. Each is engaged for a specific purpose and receives only
+              the data that purpose needs.
             </p>
             <p className="mb-4">
               Each provider is used under the data processing terms it publishes
-              for its service. If you need the current list, the processing terms
-              on file, or a signed agreement for your own compliance file, email
-              <a href="mailto:support@shipin.co" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+              for its service. If you need the current list, the processing
+              terms on file, or a signed agreement for your own compliance file,
+              email
+              <a
+                href="mailto:support@shipin.co"
+                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+              >
                 support@shipin.co
               </a>
               and we will send it.
@@ -646,7 +686,10 @@ export default function PrivacyPolicyPage() {
             </p>
             <p>
               To report a suspected vulnerability or incident, email
-              <a href="mailto:support@shipin.co" className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300">
+              <a
+                href="mailto:support@shipin.co"
+                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
+              >
                 support@shipin.co
               </a>
               .

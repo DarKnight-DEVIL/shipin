@@ -13,6 +13,7 @@ how we use it, how we share it, and the choices you have regarding your data.
 ## 2. Information We Collect
 
 ### 2.1 Account Information
+
 When you sign in (with Google or email/password), we collect and store:
 
 - **Name** (display name)
@@ -21,6 +22,7 @@ When you sign in (with Google or email/password), we collect and store:
 - **Profile photo** (from Google, if you use Google sign-in)
 
 ### 2.2 Shipping & Purchase Information
+
 To fulfill your forwarding requests, we collect:
 
 - **Shipping address** (name, address, phone, postal code, country)
@@ -29,14 +31,17 @@ To fulfill your forwarding requests, we collect:
 - **Payment details**: PayPal order/capture IDs, amounts paid, currency
 
 ### 2.3 Payment Information
+
 Payments are processed by **PayPal**. We do not store your PayPal credentials.
 We store only the transaction identifiers and amounts needed to reconcile your
 order and issue refunds.
 
 ### 2.4 Support Communications
+
 Messages you send through our support system are stored so our team can respond.
 
 ### 2.5 Authentication Security
+
 For account protection, we may store multi-factor authentication configuration
 (TOTP secrets and backup codes) if you enable it. Backup codes are stored hashed.
 The authenticator app is the only second factor we offer today; security keys and
@@ -55,13 +60,14 @@ SMS codes are not available.
 
 We do **not** sell your personal data. We share data only with:
 
-| Recipient | Purpose | Data shared |
-|-----------|---------|-------------|
-| **PayPal** | Payment processing | Order IDs, amounts, email |
-| **Email provider (Gmail SMTP)** | Send order confirmations, verification emails | Recipient email, message content |
-| **WhatsApp Business API** | Send order status updates (opt-in) | Phone number, message content |
-| **Vercel** | Hosting and analytics | Anonymous, aggregated usage metrics |
-| **Carrier services** | Generate shipping labels | Recipient name, address, phone |
+| Recipient                       | Purpose                                       | Data shared                                                                                                                  |
+| ------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **PayPal**                      | Payment processing                            | Order IDs, amounts, email                                                                                                    |
+| **Email provider (Gmail SMTP)** | Send order confirmations, verification emails | Recipient email, message content                                                                                             |
+| **WhatsApp Business API**       | Send order status updates (opt-in)            | Phone number, message content                                                                                                |
+| **Vercel**                      | Hosting and analytics                         | Anonymous, aggregated usage metrics                                                                                          |
+| **Carrier services**            | Generate shipping labels                      | Recipient name, address, phone                                                                                               |
+| **Sentry** (error monitoring)   | Diagnose and fix errors                       | Technical error data (error message, stack trace, page URL, browser type); text, form inputs and media are masked or blocked |
 
 ## 5. Legal Basis for Processing
 
@@ -69,15 +75,15 @@ Where data protection law requires a legal basis (the GDPR in the EEA and UK,
 and India's Digital Personal Data Protection Act, 2023), this is what we rely on
 for each purpose.
 
-| Purpose | Legal basis | Why |
-|---------|-------------|-----|
-| Account and sign-in | Contract — Art. 6(1)(b) | There is no service without an account. |
-| Buying, inspecting, shipping | Contract — Art. 6(1)(b) | Includes sharing the delivery address with the carrier. |
-| Payments, refunds, invoices | Contract + legal obligation — Art. 6(1)(b), (c) | Tax and accounting law requires the records. |
-| Fraud prevention, rate limiting, security logs | Legitimate interests — Art. 6(1)(f) | Keeping the platform and payments safe for everyone. |
-| Order and status email | Contract — Art. 6(1)(b) | You can turn the channel off from any email. |
-| WhatsApp status updates | Consent — Art. 6(1)(a) | Opt-in only, timestamped, revocable in Settings. |
-| Error monitoring and aggregate analytics | Legitimate interests — Art. 6(1)(f) | Cookieless and aggregated; no advertising profile. |
+| Purpose                                                                 | Legal basis                                     | Why                                                                                                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Account and sign-in                                                     | Contract — Art. 6(1)(b)                         | There is no service without an account.                                                               |
+| Buying, inspecting, shipping                                            | Contract — Art. 6(1)(b)                         | Includes sharing the delivery address with the carrier.                                               |
+| Payments, refunds, invoices                                             | Contract + legal obligation — Art. 6(1)(b), (c) | Tax and accounting law requires the records.                                                          |
+| Fraud prevention, rate limiting, security logs                          | Legitimate interests — Art. 6(1)(f)             | Keeping the platform and payments safe for everyone.                                                  |
+| Order and status email                                                  | Contract — Art. 6(1)(b)                         | You can turn the channel off from any email.                                                          |
+| WhatsApp status updates                                                 | Consent — Art. 6(1)(a)                          | Opt-in only, timestamped, revocable in Settings.                                                      |
+| Error monitoring, aggregate analytics and privacy-masked session replay | Legitimate interests — Art. 6(1)(f)             | Cookieless and aggregated; no advertising profile. Replays carry no readable content (see Analytics). |
 
 We do not make automated decisions that produce legal effects about you, and we
 do not sell personal data.
@@ -88,6 +94,17 @@ We use **Vercel Analytics** and **Vercel Speed Insights** to understand how our
 service is used. These services collect anonymous, aggregated data such as
 page views, device type, and performance metrics. No personally identifiable
 information is shared with these services.
+
+**Session replay.** To diagnose and fix errors, we use the session-replay
+feature of our error-monitoring provider (Sentry). A replay is a screen-like
+reconstruction of a page as you use it - its layout and structure, and your
+interactions with it, such as clicks, scrolls and page changes. It does not
+capture your content: all text, form inputs and media are masked or blocked
+before anything is recorded, and the data your browser exchanges with our
+servers is not recorded. A session in which an error occurs is always
+recorded; other sessions may be recorded from time to time for quality
+checks. Replays are stored by Sentry under its standard retention period and
+used only to reproduce and fix errors.
 
 ## 7. Cookies
 
