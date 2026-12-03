@@ -26,7 +26,7 @@ until the budget recovers.
 | Signal | Threshold | Channel | Runbook |
 |---|---|---|---|
 | Health probe | 2 consecutive failures, or `status !== "healthy"` | uptime monitor | [runbooks/incident.md](runbooks/incident.md) |
-| Cron job red run | any failed run | `ALERT_WEBHOOK_URL` + job summary | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
+| Cron job red run | any failed run | `ALERT_WEBHOOK_URL` (Discord, configured 2026-12-03) + job summary | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
 | Cron job skipped | job stale past interval (health degrades) | uptime monitor on health | [OPERATIONS.md §4](../OPERATIONS.md#4-monitoring-and-alerting) |
 | App Check rejection spike | spike vs baseline | Discord webhook (`appCheckMetrics`) | [OPERATIONS.md §4b](../OPERATIONS.md#4b-app-attestation-failed-is-usually-the-bot-not-the-config-2026-11-28) |
 | Uncaught errors / unhandled route errors | any (Sentry issue, High-ranked ones notify) | Sentry email | [OPERATIONS.md §12](../OPERATIONS.md#12-error-tracking-with-sentry-2026-12-28) |

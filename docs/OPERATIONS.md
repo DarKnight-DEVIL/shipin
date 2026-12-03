@@ -459,6 +459,10 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 
+`ALERT_WEBHOOK_URL` is configured (Discord, 2026-12-03; delivery verified
+with a test post) — failed runs reach the operator instead of only reddening
+here.
+
 GitHub schedules are best-effort: a run can be delayed or skipped under load, so
 `expired: 0` from one run is not proof the sweep is broken — check the run
 history. The sweep drains itself (each expired quote leaves the query), so a

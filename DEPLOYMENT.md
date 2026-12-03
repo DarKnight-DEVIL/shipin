@@ -81,11 +81,11 @@ does not hold. Run them before promoting a deploy.
    `FIREBASE_ADMIN_PRIVATE_KEY` and confirm the canonical host appears. The
    script mints a Google access token from that service account, which is why it
    is a pre-deploy step rather than a workflow.
-3. **Cron alerting.** Once an alert webhook is configured (now required, see
-   the env table), a failed
-   hourly quote-expiry run only writes a job summary. The workflow now also
-   emits an `::error::` annotation in that case, so configure the repository
-   secret if anyone is expected to react to a missed sweep.
+3. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
+   configured (Discord, 2026-12-03; delivery verified with a test post): a
+   failed scheduled job posts there and writes a job summary. A run with the
+   secret unset still emits an `::error::` annotation, so the gap is visible
+   if the secret is ever removed.
 4. **Provider contract secrets.** `provider-contract-daily.yml` runs the suites
    in `apps/web/tests/contract/` once a day against the real providers. Both
    jobs *fail* rather than skip when their secrets are missing, because a green
