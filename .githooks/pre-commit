@@ -51,6 +51,7 @@ tr '\0' '\n' < "$tmp/staged.z" > "$tmp/staged"
 mkdir -p "$tmp/blobs"
 : > "$tmp/map"
 : > "$tmp/pretty"
+: > "$tmp/pretty.map"
 : > "$tmp/lint.map"
 i=0
 while IFS= read -r f; do
@@ -67,7 +68,18 @@ while IFS= read -r f; do
   # Blob names carry no spaces, so xargs can split this list on whitespace;
   # the real paths, which may have spaces, are only in the maps.
   case "$f" in
-    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css) printf '%s\n' "$tmp/blobs/$key" >> "$tmp/pretty" ;;
+    *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.css)
+      # Prettier special-cases some basenames, not extensions: an identical
+      # JSON blob formatted as `f12.json` and as `package.json` can differ
+      # (prettier keeps npm-managed fields like `workspaces` expanded under
+      # the real name). The staged copy therefore keeps the real basename
+      # under a unique per-file directory, so parser inference AND those
+      # basename rules see what the working file's name says.
+      mkdir -p "$tmp/pcopy/$i"
+      cp "$tmp/blobs/$key" "$tmp/pcopy/$i/${f##*/}"
+      printf '%s\n' "$tmp/pcopy/$i/${f##*/}" >> "$tmp/pretty"
+      printf '%s\t%s\n' "$i" "$f" >> "$tmp/pretty.map"
+      ;;
   esac
   case "$f" in
     apps/web/src/*|apps/web/scripts/*|apps/web/tests/*)
@@ -120,8 +132,14 @@ if [ -s "$tmp/pretty" ]; then
        < "$tmp/pretty" > "$tmp/pretty.log" 2>&1; then
     sed -n 's/^\[warn\] //p' "$tmp/pretty.log" | tr -d '\r' | while IFS= read -r p; do
       case "$p" in *'Code style issues'*) continue ;; esac
-      key="${p##*/}"
-      real=$(awk -F '\t' -v k="$key" '$1 == k { print $2 }' "$tmp/map")
+      # Prettier prints the copy's path with the host separator (backslash
+      # on Windows), so strip up to the `pcopy` marker, then any leading
+      # separator, then take the per-file directory number as the key into
+      # pretty.map.
+      rel=${p#*pcopy}
+      rel=${rel#[/\\]}
+      i=${rel%%[/\\]*}
+      real=$(awk -F '\t' -v k="$i" '$1 == k { print $2 }' "$tmp/pretty.map")
       echo "pre-commit:   ${real:-$p}" >&2
     done
     fail "prettier --check failed on the staged files listed above"
