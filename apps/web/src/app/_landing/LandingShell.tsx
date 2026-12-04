@@ -282,7 +282,7 @@ export default function Home() {
         );
       }
       const card = (event.target as HTMLElement).closest<HTMLElement>(
-        ".step, .plan, .metric, .telemetry"
+        ".step, .plan, .telemetry"
       );
       if (card !== last) {
         resetTilt(last);

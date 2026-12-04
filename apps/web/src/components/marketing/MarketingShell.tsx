@@ -27,11 +27,14 @@ export default function MarketingShell({
   title,
   description,
   updated,
+  updatedLabel = "Checked",
   children,
 }: {
   title: string;
   description: string;
   updated?: string;
+  /** What `updated` means on this page: reviewed facts vs verified lane data. */
+  updatedLabel?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -52,7 +55,7 @@ export default function MarketingShell({
           </p>
           {updated ? (
             <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
-              Checked {updated}
+              {updatedLabel} {updated}
             </p>
           ) : null}
         </div>

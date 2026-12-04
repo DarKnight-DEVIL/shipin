@@ -30,6 +30,12 @@ export interface Corridor {
   angle: string;
   /** What the dispatch cadence means when planning a batch. */
   cadence: string;
+  /**
+   * ISO date these transit and cut-off figures were last set. They are the
+   * schedule we publish — no ops sign-off is recorded against them, so the
+   * page must not call them "verified".
+   */
+  scheduleAsOf: string;
 }
 
 export const CORRIDORS: readonly Corridor[] = [
@@ -45,6 +51,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "Two dispatch windows a week with a five-to-seven-day transit: the default lane for UK-bound orders.",
     cadence:
       "Manifests close on Tuesday and Friday, so a cut-off is the deadline to aim for: a parcel packed after a window goes on a later manifest. Holding a second order for the same manifest only pays off if it is already on its way to the hub.",
+    scheduleAsOf: "2026-12-04",
   },
   {
     slug: "ship-from-india-to-uae",
@@ -58,6 +65,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "The shortest lane we publish, and the only one with a daily cut-off: three to four days door to door.",
     cadence:
       "A daily cut-off means there is no weekly batch to wait for. Consolidation pays off only if the second order reaches the hub within about a day of the first; otherwise ship the first parcel on its own.",
+    scheduleAsOf: "2026-12-04",
   },
   {
     slug: "ship-from-india-to-singapore",
@@ -71,6 +79,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "Three departures a week and a three-to-five-day transit: the most frequent schedule on the network.",
     cadence:
       "The windows are at most two days apart, which makes holding a second order a poor trade: the storage time usually costs more than the freight it saves.",
+    scheduleAsOf: "2026-12-04",
   },
   {
     slug: "ship-from-india-to-germany",
@@ -84,6 +93,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "Mid-week and weekend departures with a six-to-eight-day transit, for orders that need to land in the EU.",
     cadence:
       "Two windows a week: plan to be ready before Wednesday or Saturday, and a parcel that misses a window joins the next manifest. With that gap, holding a second order for the same manifest is practical.",
+    scheduleAsOf: "2026-12-04",
   },
   {
     slug: "ship-from-india-to-usa",
@@ -97,6 +107,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "Two departures a week to New York, on the lane where the 2025 US import changes matter most.",
     cadence:
       "Tuesday and Thursday windows pair with a seven-to-nine-day transit. Duty is settled before dispatch, so the receiver is not asked to pay it on arrival.",
+    scheduleAsOf: "2026-12-04",
   },
   {
     slug: "ship-from-india-to-canada",
@@ -110,6 +121,7 @@ export const CORRIDORS: readonly Corridor[] = [
       "Our longest published transit — eight to ten days — with a single weekly departure.",
     cadence:
       "One window a week makes consolidation the default: aim to have orders at the hub before Thursday rather than paying a first-kilo rate per parcel. The hold option's free storage window is long enough to collect a batch.",
+    scheduleAsOf: "2026-12-04",
   },
 ];
 

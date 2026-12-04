@@ -36,6 +36,8 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
       <MarketingShell
         title={title}
         description={`Buy from Indian stores and ship to ${corridor.city} on a published lane: ${corridor.transit} door to door, dispatch cut-offs ${corridor.cutoff}.`}
+        updated={corridor.scheduleAsOf}
+        updatedLabel="Schedule as of"
       >
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -61,7 +63,9 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
           A cut-off is when a manifest closes for that lane; dispatch is
           confirmed on the request once the carrier has the parcel. Transit
           excludes customs holds, and freight is quoted per consolidated
-          manifest after repacking, not per parcel.
+          manifest after repacking, not per parcel. These figures are the
+          schedule we publish, so confirm the cut-off for your shipment before
+          booking.
         </p>
 
         <section className="mt-12 space-y-3">

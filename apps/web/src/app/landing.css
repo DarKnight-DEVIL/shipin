@@ -863,51 +863,6 @@ h3 {
   color: var(--fg-soft);
 }
 
-.proof__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-}
-
-.metric {
-  padding: 24px;
-  border-top: 1px solid var(--border-strong);
-}
-
-.metric:nth-child(odd) {
-  padding-left: 0;
-  border-right: 1px solid var(--border-strong);
-}
-
-.metric:nth-child(even) {
-  padding-right: 0;
-}
-
-.metric__value {
-  display: block;
-  font-family: var(--font-sans);
-  font-size: clamp(2.25rem, 3.4vw, 3.25rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--primary);
-}
-
-.metric__label {
-  display: block;
-  margin-top: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.metric__detail {
-  margin-top: 8px;
-  font-size: 0.85rem;
-  line-height: 1.55;
-  color: var(--fg-soft);
-}
-
 /* Network */
 
 .network {
@@ -1888,23 +1843,6 @@ h3 {
     font-size: 1.85rem;
   }
 
-  .proof__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .metric {
-    padding: 20px 0 22px;
-    border-right: 0;
-  }
-
-  .metric:nth-child(odd) {
-    border-right: 0;
-  }
-
-  .metric__value {
-    font-size: 2.25rem;
-  }
-
   .corridors__table tbody th {
     width: 52%;
     font-size: 0.85rem;
@@ -2078,7 +2016,6 @@ h3 {
 .shipin h2,
 .shipin h3,
 .shipin .stat__value,
-.shipin .metric__value,
 .shipin .plan__price,
 .shipin .step__number,
 .shipin .brand__name {
@@ -2305,7 +2242,6 @@ h3 {
 /* Tilt + cursor spotlight cards */
 .shipin .step,
 .shipin .plan,
-.shipin .metric,
 .shipin .telemetry {
   position: relative;
   transform: perspective(900px) rotateX(var(--tx, 0deg))
@@ -2317,7 +2253,6 @@ h3 {
 }
 .shipin .step::before,
 .shipin .plan::before,
-.shipin .metric::before,
 .shipin .telemetry::before {
   content: "";
   position: absolute;
@@ -2334,7 +2269,6 @@ h3 {
 }
 .shipin .step:hover::before,
 .shipin .plan:hover::before,
-.shipin .metric:hover::before,
 .shipin .telemetry:hover::before {
   opacity: 1;
 }
@@ -2383,12 +2317,6 @@ h3 {
 .shipin .step__meta {
   margin-top: auto;
   align-self: flex-start;
-}
-.shipin .metric__value {
-  color: transparent;
-  background-image: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
 }
 
 /* Network, telemetry, pricing, CTA */
@@ -2476,7 +2404,6 @@ h3 {
   }
   .shipin .step,
   .shipin .plan,
-  .shipin .metric,
   .shipin .telemetry,
   .shipin .scene__card {
     transition: none;
