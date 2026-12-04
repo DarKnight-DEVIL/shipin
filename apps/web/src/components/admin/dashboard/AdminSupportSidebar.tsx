@@ -16,8 +16,8 @@ import { toast } from "sonner";
 
 import { adminApi } from "@/lib/adminApiClient";
 
+import { subscribeToAllSupportTickets } from "@/features/admin/client/support";
 import {
-  subscribeToAllSupportTickets,
   subscribeToSupportMessages,
   subscribeToRequest,
   markSupportTicketRead,

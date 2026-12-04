@@ -3,8 +3,6 @@
  */
 
 export {
-  createShipment,
-  addRequestToShipment,
   getShipment,
   getShipmentRequests,
   getUserShipments,

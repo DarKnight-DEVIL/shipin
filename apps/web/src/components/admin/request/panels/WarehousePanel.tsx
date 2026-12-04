@@ -16,7 +16,7 @@ import {
   saveWarehouseInspection,
   updateWarehouseChecklist,
   startStorageTimer,
-} from "@/features/requests/client/warehouse";
+} from "@/features/admin/client/warehouse";
 
 interface Props {
   request: Request;
@@ -121,12 +121,10 @@ export default function WarehousePanel({ request }: Props) {
         value &&
         shippingPreference === "approval"
       ) {
-        await startStorageTimer(request.id, {
-          shippingPreference,
-          storageType:
-            (request.warehouse as { storageType?: string } | undefined)
-              ?.storageType ?? null,
-        });
+        // The route derives the grace window from the stored request's
+        // shipping preference and box size — the server's read is the
+        // authority, not this page's copy.
+        await startStorageTimer(request.id);
       }
 
       /*

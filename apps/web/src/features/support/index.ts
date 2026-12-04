@@ -15,7 +15,6 @@ export {
   subscribeToSupportMessages,
   subscribeToSupportTickets,
   subscribeToCustomerSupportTickets,
-  subscribeToAllSupportTickets,
 } from "./client/index";
 
 export { canCreateSupportTicket } from "./services/supportRules";

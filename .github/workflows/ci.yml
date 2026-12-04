@@ -102,6 +102,13 @@ jobs:
       - name: Verify no orphan source modules
         run: npm run check:orphan-modules
 
+      # The 2026-12-03 split moved every admin operation out of customer
+      # client modules; this holds the line. Customer code must not import
+      # admin modules, and admin code must not import customer-only modules
+      # (shared ones are declared in the script).
+      - name: Client/admin boundary
+        run: npm run check:client-admin-boundary
+
       - name: Verify Firestore list caps are declared
         run: npm run check:firestore-list-caps
 

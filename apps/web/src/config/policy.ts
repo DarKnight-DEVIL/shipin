@@ -338,6 +338,11 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "self",
   },
   {
+    path: "/api/requests/[requestId]/approve-international",
+    audience: "customer",
+    ownership: "self",
+  },
+  {
     path: "/api/requests/[requestId]/partial-refund",
     audience: "customer",
     ownership: "self",

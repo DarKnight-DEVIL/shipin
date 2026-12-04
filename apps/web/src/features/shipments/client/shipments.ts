@@ -1,7 +1,5 @@
 import {
-  addDoc,
   arrayRemove,
-  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -47,69 +45,6 @@ function withDocumentId<T extends { id: string }>(): FirestoreDataConverter<T> {
 
 const shipmentConverter = withDocumentId<Shipment>();
 const requestConverter = withDocumentId<Request>();
-
-export async function createShipment(userId: string) {
-  const ref = await addDoc(collection(db, "shipments"), {
-    userId,
-
-    requestIds: [],
-
-    status: "building",
-
-    tracking: "",
-
-    courier: "",
-
-    weight: 0,
-
-    length: 0,
-
-    width: 0,
-
-    height: 0,
-
-    createdAt: serverTimestamp(),
-
-    updatedAt: serverTimestamp(),
-  });
-
-  return ref.id;
-}
-
-export async function addRequestToShipment(
-  shipmentId: string,
-  requestId: string
-) {
-  const shipmentRef = doc(db, "shipments", shipmentId);
-
-  const requestRef = doc(db, "requests", requestId);
-
-  // Both writes describe one fact, so they commit together: a shipment that
-  // lists a request the request does not point back to is a corrupt pair.
-  await runTransaction(db, async (transaction) => {
-    const shipmentSnap = await transaction.get(shipmentRef);
-
-    if (!shipmentSnap.exists()) {
-      throw new Error("Shipment not found.");
-    }
-
-    transaction.update(shipmentRef, {
-      requestIds: arrayUnion(requestId),
-
-      updatedAt: serverTimestamp(),
-    });
-
-    transaction.update(requestRef, {
-      consolidation: {
-        enabled: true,
-
-        shipmentId,
-
-        consolidatedAt: serverTimestamp(),
-      },
-    });
-  });
-}
 
 export async function getShipment(
   shipmentId: string
@@ -229,23 +164,8 @@ export async function getUserShipments(
 /**
  * Every shipment for a customer, read page by page.
  *
- * For callers that genuinely need the whole set (consolidation picks any open
- * shipment). It still never issues one unbounded query.
+ * It still never issues one unbounded query.
  */
-export async function getAllUserShipments(userId: string): Promise<Shipment[]> {
-  const all: Shipment[] = [];
-  let after: QueryDocumentSnapshot | null = null;
-
-  do {
-    const page = await getUserShipmentsPage(userId, { after });
-
-    all.push(...page.shipments);
-    after = page.nextPageAfter;
-  } while (after);
-
-  return all;
-}
-
 export async function markShipmentShipped(shipmentId: string) {
   await updateDoc(doc(db, "shipments", shipmentId), {
     status: "shipped",

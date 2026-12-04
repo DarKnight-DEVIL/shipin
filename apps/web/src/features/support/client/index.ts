@@ -232,25 +232,6 @@ export function subscribeToCustomerSupportTickets(
   });
 }
 
-export function subscribeToAllSupportTickets(
-  callback: (tickets: SupportTicket[]) => void
-): () => void {
-  const q = query(
-    collection(db, "supportTickets"),
-    orderBy("createdAt", "desc"),
-    // firestore-list: internal — the admin sidebar shows the newest queue.
-    limit(SUPPORT_TICKET_LIMIT)
-  );
-  return onSnapshot(q, (snapshot) => {
-    callback(
-      snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...(doc.data() as Omit<SupportTicket, "id">),
-      }))
-    );
-  });
-}
-
 // Same queries as the request service. They used to be duplicated here, which
 // meant the bound/error handling added there could silently be missing for the
 // support screens; re-export the single implementation instead.

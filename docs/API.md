@@ -149,6 +149,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/requests` | customer |
 | `/api/requests/[requestId]/additional-items` | customer |
 | `/api/requests/[requestId]/approve-quote` | customer |
+| `/api/requests/[requestId]/approve-international` | customer |
 | `/api/requests/[requestId]/partial-refund` | customer |
 | `/api/requests/[requestId]/quote` | admin |
 | `/api/requests/[requestId]/refund` | customer |

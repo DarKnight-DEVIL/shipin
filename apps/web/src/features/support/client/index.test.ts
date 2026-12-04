@@ -39,7 +39,6 @@ import {
   getSupportTicketsByRequest,
   markSupportTicketRead,
   resolveSupportTicket,
-  subscribeToAllSupportTickets,
   subscribeToCustomerSupportTickets,
   subscribeToRequest,
   subscribeToRequests,
@@ -257,16 +256,6 @@ describe("support subscriptions", () => {
         { id: "t-2", ticketId: "t-2" },
       ],
     ]);
-  });
-
-  it("streams every ticket for the admin queue", () => {
-    const { emit } = capture();
-    const received: unknown[] = [];
-
-    subscribeToAllSupportTickets((items) => received.push(items));
-    emit(docs("t-1"));
-
-    expect(received).toHaveLength(1);
   });
 
   it("streams a single request", () => {

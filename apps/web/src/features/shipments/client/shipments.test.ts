@@ -47,10 +47,7 @@ const firestore = await import("firebase/firestore");
 type QueryDocumentSnapshot = import("firebase/firestore").QueryDocumentSnapshot;
 
 import {
-  addRequestToShipment,
-  createShipment,
   finalizeShipment,
-  getAllUserShipments,
   getShipment,
   getShipmentRequests,
   getUserShipments,
@@ -81,61 +78,6 @@ beforeEach(() => {
       async (_db: unknown, callback: (tx: unknown) => unknown) =>
         callback({ get: mocks.getDoc, update: mocks.updateDoc, set: vi.fn() })
     );
-});
-
-describe("createShipment", () => {
-  it("starts an empty shipment in building state", async () => {
-    await expect(createShipment("user-1")).resolves.toBe("ship-1");
-
-    expect(mocks.addDoc.mock.calls[0][1]).toMatchObject({
-      userId: "user-1",
-      requestIds: [],
-      status: "building",
-      tracking: "",
-      courier: "",
-      weight: 0,
-      createdAt: "__SERVER_TS__",
-    });
-  });
-});
-
-describe("addRequestToShipment", () => {
-  it("links the request both ways", async () => {
-    await addRequestToShipment("ship-1", "req-1");
-
-    expect(mocks.updateDoc.mock.calls[0]).toEqual([
-      { path: "shipments/ship-1" },
-      { requestIds: { __union: "req-1" }, updatedAt: "__SERVER_TS__" },
-    ]);
-    expect(mocks.updateDoc.mock.calls[1]).toEqual([
-      { path: "requests/req-1" },
-      {
-        consolidation: {
-          enabled: true,
-          shipmentId: "ship-1",
-          consolidatedAt: "__SERVER_TS__",
-        },
-      },
-    ]);
-  });
-
-  it("writes both documents inside one transaction", async () => {
-    await addRequestToShipment("ship-1", "req-1");
-
-    expect(mocks.runTransaction).toHaveBeenCalledTimes(1);
-    // Both updates go through the transaction handle, so they commit or roll
-    // back together.
-    expect(mocks.updateDoc).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects an unknown shipment", async () => {
-    mocks.getDoc.mockResolvedValue(documentSnapshot(undefined));
-
-    await expect(addRequestToShipment("ship-1", "req-1")).rejects.toThrow(
-      "Shipment not found."
-    );
-    expect(mocks.updateDoc).not.toHaveBeenCalled();
-  });
 });
 
 describe("getShipment", () => {
@@ -283,26 +225,6 @@ describe("getUserShipments", () => {
 
     expect(firestore.startAfter).toHaveBeenCalledWith(cursor);
   });
-
-  it("walks every page for callers that need the whole set", async () => {
-    const firstPage = Array.from(
-      { length: SHIPMENTS_PAGE_SIZE },
-      (_unused, index) => ({
-        id: `a-${index}`,
-        data: () => ({ id: `a-${index}` }),
-      })
-    );
-    const secondPage = [{ id: "b-1", data: () => ({ id: "b-1" }) }];
-
-    mocks.getDocs
-      .mockResolvedValueOnce({ docs: firstPage })
-      .mockResolvedValueOnce({ docs: secondPage });
-
-    const all = await getAllUserShipments("user-1");
-
-    expect(all).toHaveLength(SHIPMENTS_PAGE_SIZE + 1);
-    expect(mocks.getDocs).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe("shipment status updates", () => {
@@ -384,15 +306,6 @@ describe("finalizeShipment", () => {
         updatedAt: "__SERVER_TS__",
       }
     );
-  });
-
-  it("writes both documents inside one transaction", async () => {
-    await addRequestToShipment("ship-1", "req-1");
-
-    expect(mocks.runTransaction).toHaveBeenCalledTimes(1);
-    // Both updates go through the transaction handle, so they commit or roll
-    // back together.
-    expect(mocks.updateDoc).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an unknown shipment", async () => {

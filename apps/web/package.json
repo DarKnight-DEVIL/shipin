@@ -49,6 +49,7 @@
     "check:firestore-list-caps": "node scripts/check-firestore-list-caps.mjs",
     "check:env-inlining": "node scripts/check-env-inlining.mjs",
     "check:orphan-modules": "node scripts/check-orphan-modules.mjs",
+    "check:client-admin-boundary": "node scripts/check-client-admin-boundary.mjs",
     "check:user-profile-reads": "node scripts/check-user-profile-direct-reads.mjs",
     "check:production-env": "node --experimental-strip-types scripts/check-production-env.ts",
     "check:licenses": "node scripts/check-licenses.mjs"

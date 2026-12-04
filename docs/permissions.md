@@ -107,6 +107,7 @@ still rate-limits them.
 | `/api/r2/view` | customer | customer | self-or-staff | owner reads their photos; a staff read takes the admin gate |
 | `/api/requests` | customer | customer | self |  |
 | `/api/requests/[requestId]/additional-items` | customer | customer | self |  |
+| `/api/requests/[requestId]/approve-international` | customer | customer | self |  |
 | `/api/requests/[requestId]/approve-quote` | customer | customer | self |  |
 | `/api/requests/[requestId]/partial-refund` | customer | customer | self |  |
 | `/api/requests/[requestId]/quote` | admin | admin | any | admin action on the customer prefix; routeAuth classifies it admin via an exact entry |

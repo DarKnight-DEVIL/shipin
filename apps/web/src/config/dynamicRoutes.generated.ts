@@ -54,6 +54,7 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/robots.txt",
   "/settings",
   "/sitemap.xml",
+  "/subprocessors",
   "/support",
   "/terms",
   "/thank-you",
