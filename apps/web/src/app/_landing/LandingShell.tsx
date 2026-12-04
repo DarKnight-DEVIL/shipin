@@ -1009,7 +1009,9 @@ export default function Home() {
               </span>
               <span>
                 Above {formatUsd(PRICING.PERCENTAGE_LIMIT)} of products we quote
-                by hand. Cancel free before procurement starts — see the{" "}
+                by hand. The full fee list is on the{" "}
+                <Link href="/pricing">pricing page</Link>. Cancel free before
+                procurement starts — see the{" "}
                 <a href="/refund-policy">Refund Policy</a>.
               </span>
             </div>
@@ -1129,10 +1131,24 @@ export default function Home() {
                   <a href="#pricing">Pricing</a>
                 </li>
                 <li>
+                  <Link href="/pricing">Full fee list</Link>
+                </li>
+                <li>
+                  <Link href="/calculator">Cost calculator</Link>
+                </li>
+                <li>
                   <a href="#faq">FAQ</a>
                 </li>
                 <li>
                   <Link href="/track">Track a shipment</Link>
+                </li>
+                <li>
+                  <Link href="/shoppre-alternative">Compare ShoppRe</Link>
+                </li>
+                <li>
+                  <Link href="/shopindiase-alternative">
+                    Compare ShopIndiaSe
+                  </Link>
                 </li>
               </ul>
             </div>

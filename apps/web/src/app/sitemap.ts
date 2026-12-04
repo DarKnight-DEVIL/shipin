@@ -64,6 +64,26 @@ const ROUTE_META: Record<
     priority: 0.8,
     lastModified: "2026-12-04",
   },
+  "/pricing": {
+    changeFrequency: "monthly",
+    priority: 0.9,
+    lastModified: "2026-12-04",
+  },
+  "/calculator": {
+    changeFrequency: "monthly",
+    priority: 0.9,
+    lastModified: "2026-12-04",
+  },
+  "/shoppre-alternative": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/shopindiase-alternative": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
 };
 
 /**

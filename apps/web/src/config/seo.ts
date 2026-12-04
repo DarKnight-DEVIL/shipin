@@ -31,6 +31,10 @@ export const INDEXABLE_ROUTES = [
   "/subprocessors",
   "/dhl-vs-forwarder",
   "/customs-duties",
+  "/pricing",
+  "/calculator",
+  "/shoppre-alternative",
+  "/shopindiase-alternative",
 ] as const;
 
 export type IndexableRoute = (typeof INDEXABLE_ROUTES)[number];

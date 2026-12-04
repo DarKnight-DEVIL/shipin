@@ -51,6 +51,8 @@ Next.js web app with Firebase Auth and Firestore. PayPal integration for payment
 - Internal tracking ID system with carrier integration
 - Customer support ticket system
 - Admin dashboard for request management, purchasing workflow, warehouse operations, and financial tracking
+- Public pricing page (`/pricing`) and fee calculator (`/calculator`) that estimate ShipIN's own charges (service fee, inspection, hold, storage) only; international freight and duties remain itemised in the per-order quote
+- Sourced, date-stamped comparison pages against ShoppRe and ShopIndiaSe (`/shoppre-alternative`, `/shopindiase-alternative`)
 
 **Constraints:**
 - Source limited to Indian online stores

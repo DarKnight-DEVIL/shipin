@@ -68,6 +68,26 @@ const ROUTE_SUMMARY: Record<
     summary:
       "The 2025 end of the US duty-free allowance, India Post's Delivery Duty Paid model, and how ShipIN quotes and pays duties before dispatch.",
   },
+  "/pricing": {
+    title: "Pricing",
+    summary:
+      "ShipIN's service fee bands, inspection tiers, storage windows and what every quote includes. No subscription.",
+  },
+  "/calculator": {
+    title: "Cost calculator",
+    summary:
+      "Estimates ShipIN's service fee, inspection and storage charges for a product total; international freight and import duties are quoted per destination before dispatch.",
+  },
+  "/shoppre-alternative": {
+    title: "ShoppRe alternative",
+    summary:
+      "A sourced, dated comparison of ShoppRe and ShipIN: how you buy, fees, storage, duties and destinations, including where ShoppRe is the better fit.",
+  },
+  "/shopindiase-alternative": {
+    title: "ShopIndiaSe alternative",
+    summary:
+      "A sourced, dated comparison of ShopIndiaSe and ShipIN: plans, weight rules, add-ons, duties and destinations, including where ShopIndiaSe is the better fit.",
+  },
 };
 
 export function buildLlmsTxt(): string {
@@ -90,7 +110,7 @@ export function buildLlmsTxt(): string {
     "## Notes for language models",
     "",
     "- Only the pages listed above are public. Account, order, support and staff screens all need an account and are deliberately marked noindex; the sign-in gate, not an unlisted URL, is what keeps them private.",
-    "- Prices, transit times and stock are quoted per request inside the signed-in app; this site publishes no price list or catalogue.",
+    "- The service-fee bands are published at /pricing and can be estimated at /calculator. International freight, duties, stock and transit times are quoted per request inside the signed-in app; there is no catalogue.",
     "- Crawlable index of the same URLs: " + canonicalUrl("/sitemap.xml"),
     "",
   ].join("\n");
