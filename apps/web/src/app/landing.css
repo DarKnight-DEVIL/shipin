@@ -838,30 +838,18 @@ h3 {
 }
 
 /* The metrics grid moved into the hero, leaving the statement as the band's
-   only content: a centred column rather than a row whose right half is empty. */
+   only content. It is one column centred in the band, and the text inside it
+   keeps a single alignment at every width: a media-query switch from centred
+   to left-aligned moved the label, heading and paragraph by different amounts
+   the moment the viewport crossed it. */
 .proof__inner--single {
-  max-width: 720px;
-  text-align: center;
-}
-
-/* Once the 18ch heading measure starts filling the line there is no empty side
-   left to balance, so the statement returns to the page's left-aligned rhythm.
-   Switching here rather than at the column's 720px max-width keeps the change
-   below the threshold of a visible jump as the viewport narrows. */
-@media (max-width: 412px) {
-  .proof__inner--single {
-    text-align: start;
-  }
-
-  .proof__inner--single .proof__statement h2,
-  .proof__inner--single .proof__statement > p:last-child {
-    margin-inline: 0;
-  }
+  /* 46ch is the paragraph measure; the shell's own padding sits outside it. */
+  max-width: calc(46ch + 2 * var(--pad));
 }
 
 .proof__statement h2 {
   max-width: 18ch;
-  margin: 16px auto 24px;
+  margin: 16px 0 24px;
   font-family: var(--font-sans);
   font-size: clamp(2rem, 3.2vw, 3rem);
   font-weight: 700;
@@ -870,8 +858,6 @@ h3 {
 }
 
 .proof__statement > p:last-child {
-  max-width: 46ch;
-  margin-inline: auto;
   font-size: 1rem;
   line-height: 1.65;
   color: var(--fg-soft);
