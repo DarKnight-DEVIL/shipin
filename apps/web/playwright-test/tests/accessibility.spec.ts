@@ -48,6 +48,8 @@ const PUBLIC_PAGES = [
   "/customs-duties",
   "/shop-from-india",
   "/inspection",
+  "/how-it-works",
+  "/fees",
 ];
 
 interface AxeViolation {

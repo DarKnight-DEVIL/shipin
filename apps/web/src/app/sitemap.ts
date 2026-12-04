@@ -89,6 +89,16 @@ const ROUTE_META: Record<
     priority: 0.8,
     lastModified: "2026-12-04",
   },
+  "/how-it-works": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
+  "/fees": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
   "/shopindiase-alternative": {
     changeFrequency: "monthly",
     priority: 0.7,

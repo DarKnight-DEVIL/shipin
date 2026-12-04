@@ -93,6 +93,16 @@ const ROUTE_SUMMARY: Record<
     summary:
       "Every parcel is opened, inspected against your order, photographed and measured before it ships; consolidation combines several stores' orders into one box.",
   },
+  "/how-it-works": {
+    title: "How ShipIN Works",
+    summary:
+      "The eight steps from product link to doorstep: quote, buy, inspect, consolidate, approve, ship DDP, track.",
+  },
+  "/fees": {
+    title: "Every Fee, Itemised",
+    summary:
+      "The complete fee list: service-fee bands, inspection options, storage terms, and how freight and duties are quoted before you approve.",
+  },
   "/shopindiase-alternative": {
     title: "ShopIndiaSe alternative",
     summary:

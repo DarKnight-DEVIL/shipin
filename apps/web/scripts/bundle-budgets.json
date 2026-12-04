@@ -1,5 +1,5 @@
 {
-  "/": 347,
+  "/": 348,
   "/_global-error": 269,
   "/_not-found": 269,
   "/addresses": 543,
@@ -21,6 +21,8 @@
   "/customs-duties": 337,
   "/dashboard": 548,
   "/dhl-vs-forwarder": 337,
+  "/fees": 337,
+  "/how-it-works": 337,
   "/inspection": 337,
   "/licences": 337,
   "/login": 390,
@@ -48,7 +50,7 @@
   "/support": 545,
   "/terms": 337,
   "/thank-you": 337,
-  "/track": 338,
+  "/track": 339,
   "/track/[trackingId]": 269,
   "/verify-email": 385,
   "/wallet": 543

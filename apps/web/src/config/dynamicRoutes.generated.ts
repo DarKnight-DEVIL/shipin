@@ -46,6 +46,8 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/dashboard",
   "/dhl-vs-forwarder",
   "/favicon.ico",
+  "/fees",
+  "/how-it-works",
   "/inspection",
   "/licences",
   "/llms.txt",

@@ -81,8 +81,17 @@ export const metadata: Metadata = {
     ],
   },
   manifest: "/manifest.json",
-  // Search-engine verification tokens go here once the real values exist, e.g.
-  // verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION },
+  // Google Search Console verification. Set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+  // to the `google-site-verification=<token>` value from the Search Console
+  // meta-tag method; absent, the property is simply omitted and DNS or HTML-
+  // file verification methods are unaffected.
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? {
+        verification: {
+          google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+        },
+      }
+    : {}),
 };
 
 export const viewport: Viewport = {

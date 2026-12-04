@@ -775,6 +775,18 @@ export default function Home() {
             <a href="/customs-duties" className="footer__link">
               Customs &amp; Duties
             </a>
+            <a href="/shop-from-india" className="footer__link">
+              Shop From India
+            </a>
+            <a href="/inspection" className="footer__link">
+              Inspection
+            </a>
+            <a href="/how-it-works" className="footer__link">
+              How It Works
+            </a>
+            <a href="/fees" className="footer__link">
+              Fees
+            </a>
             <CookieSettingsButton className="footer__link" />
           </div>
         </div>

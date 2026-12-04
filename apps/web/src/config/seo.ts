@@ -36,6 +36,8 @@ export const INDEXABLE_ROUTES = [
   "/shoppre-alternative",
   "/shop-from-india",
   "/inspection",
+  "/how-it-works",
+  "/fees",
   "/shopindiase-alternative",
   "/ship-from-india-to-uk",
   "/ship-from-india-to-uae",
