@@ -844,9 +844,11 @@ h3 {
   text-align: center;
 }
 
-/* Below the column's own width there is nothing to balance, so the statement
-   returns to the page's left-aligned rhythm. */
-@media (max-width: 720px) {
+/* Once the 18ch heading measure starts filling the line there is no empty side
+   left to balance, so the statement returns to the page's left-aligned rhythm.
+   Switching here rather than at the column's 720px max-width keeps the change
+   below the threshold of a visible jump as the viewport narrows. */
+@media (max-width: 412px) {
   .proof__inner--single {
     text-align: start;
   }
