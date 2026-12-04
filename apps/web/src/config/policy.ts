@@ -166,6 +166,26 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "any",
   },
   {
+    path: "/api/admin/shipments",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
+    path: "/api/admin/shipments/[shipmentId]/requests",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
+    path: "/api/admin/support/[ticketId]/read",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
+    path: "/api/admin/support/[ticketId]/resolve",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
     path: "/api/admin/requests/[requestId]/tracking/refresh",
     audience: "admin",
     ownership: "any",

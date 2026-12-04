@@ -41,7 +41,25 @@ const SHARED_CLIENT_MODULES = [
   {
     match: /^@\/features\/support\/client(\/.*)?$/,
     reason:
-      "support reads and writes are scoped per caller by the Firestore rules; admin-only views live in features/admin/client",
+      "support reads and the one customer write are scoped per caller by the Firestore rules; admin-only views and admin writes live in features/admin/client",
+  },
+  {
+    match: /^@\/features\/shipments\/client\/shipments$/,
+    reason:
+      "read-only since the 2026-12-04 purification moved the admin writes behind /api/admin routes",
+  },
+];
+
+/**
+ * Individual files that serve both audiences despite living in a customer
+ * territory, with the reason. Anything not listed here or in the shared
+ * module list above is customer-only.
+ */
+const SHARED_FILES = [
+  {
+    match: /^hooks\/useSupport\.tsx?$/,
+    reason:
+      "dual-role support hook; its admin branch goes through /api/admin/support routes, which enforce requireAdmin server-side",
   },
 ];
 
@@ -124,6 +142,7 @@ const violations = [];
 for (const territory of CUSTOMER_TERRITORIES) {
   for (const file of listFiles(path.join(src, territory))) {
     if (rel(file).startsWith("components/admin/")) continue;
+    if (SHARED_FILES.some((s) => s.match.test(rel(file)))) continue;
     for (const v of violationsIn(file, "customer")) {
       violations.push({ file: rel(file), ...v });
     }

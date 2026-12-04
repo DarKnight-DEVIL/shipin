@@ -1,28 +1,30 @@
 /**
  * Tests for the admin-side shipments client.
  *
- * createShipment, addRequestToShipment and getAllUserShipments moved here
- * from the customer shipments client (they are admin consolidation
- * operations); their tests moved with them, including the Firestore mock
- * harness they were written against.
+ * createShipment and addRequestToShipment are admin writes behind their
+ * API routes now (they used to be direct browser-side Firestore writes in
+ * the customer shipments client); the tests pin the route, method and
+ * body. getAllUserShipments stays a client-side read through the
+ * read-only customer shipments module and keeps the Firestore paging
+ * harness for it.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  addDoc: vi.fn(),
-  getDoc: vi.fn(),
+  customerApi: vi.fn(),
   getDocs: vi.fn(),
-  updateDoc: vi.fn(),
-  runTransaction: vi.fn(),
-  arrayUnion: vi.fn((value: unknown) => ({ __union: value })),
-  arrayRemove: vi.fn((value: unknown) => ({ __remove: value })),
 }));
+
+vi.mock("@/lib/customerApiClient", () => ({
+  customerApi: mocks.customerApi,
+}));
+
+vi.mock("@/lib/firebaseDb", () => ({ db: {} }));
 
 vi.mock("firebase/firestore", () => {
   // Refs are plain objects here; `withConverter` records the converter and
-  // keeps the same path so assertions on paths stay readable.
-  // Non-enumerable so refs still deep-equal plain `{ path }` in assertions.
+  // keeps the same path so the paging read under test keeps working.
   const refWithConverter = (path: string) =>
     Object.defineProperty({ path }, "withConverter", {
       value: vi.fn((converter: unknown) => ({ path, converter })),
@@ -31,110 +33,62 @@ vi.mock("firebase/firestore", () => {
 
   return {
     collection: vi.fn((_db: unknown, name: string) => refWithConverter(name)),
-    doc: vi.fn((_db: unknown, col: string, id: string) =>
-      refWithConverter(`${col}/${id}`)
-    ),
-    query: vi.fn((ref: unknown) => ({ ref })),
+    query: vi.fn((ref: unknown) => ref),
     where: vi.fn(() => ({})),
     orderBy: vi.fn(() => ({})),
     limit: vi.fn(() => ({})),
     startAfter: vi.fn(() => ({})),
-    addDoc: mocks.addDoc,
-    getDoc: mocks.getDoc,
     getDocs: mocks.getDocs,
-    updateDoc: mocks.updateDoc,
-    runTransaction: mocks.runTransaction,
-    serverTimestamp: vi.fn(() => "__SERVER_TS__"),
-    arrayUnion: mocks.arrayUnion,
-    arrayRemove: mocks.arrayRemove,
   };
 });
-vi.mock("@/lib/firebaseDb", () => ({ db: {} }));
-
-// The module mock is asserted directly (limit/startAfter arguments).
-const firestore = await import("firebase/firestore");
-type QueryDocumentSnapshot = import("firebase/firestore").QueryDocumentSnapshot;
 
 import {
-  addRequestToShipment,
   createShipment,
+  addRequestToShipment,
   getAllUserShipments,
 } from "./shipments";
 import { SHIPMENTS_PAGE_SIZE } from "@/features/shipments/client/shipments";
 
-const documentSnapshot = (data?: Record<string, unknown>) => ({
-  id: data?.id ?? "doc-1",
-  exists: () => data !== undefined,
-  data: () => data,
-});
-
 beforeEach(() => {
-  mocks.addDoc.mockReset().mockResolvedValue({ id: "ship-1" });
-  mocks.getDoc.mockReset().mockResolvedValue(documentSnapshot({}));
-  mocks.getDocs.mockReset().mockResolvedValue({ docs: [] });
-  mocks.updateDoc.mockReset().mockResolvedValue(undefined);
-  // The transaction hands its own handle to the callback; routing it at the
-  // same spies keeps the assertions about what is written, not how.
-  mocks.runTransaction
+  mocks.customerApi
     .mockReset()
-    .mockImplementation(
-      async (_db: unknown, callback: (tx: unknown) => unknown) =>
-        callback({ get: mocks.getDoc, update: mocks.updateDoc, set: vi.fn() })
-    );
+    .mockResolvedValue({ success: true, shipmentId: "ship-1" });
+  mocks.getDocs.mockReset().mockResolvedValue({ docs: [] });
 });
 
 describe("createShipment", () => {
-  it("starts an empty shipment in building state", async () => {
+  it("starts the shipment through its route", async () => {
     await expect(createShipment("user-1")).resolves.toBe("ship-1");
 
-    expect(mocks.addDoc.mock.calls[0][1]).toMatchObject({
-      userId: "user-1",
-      requestIds: [],
-      status: "building",
-      tracking: "",
-      courier: "",
-      weight: 0,
-      createdAt: "__SERVER_TS__",
+    expect(mocks.customerApi).toHaveBeenCalledWith("/api/admin/shipments", {
+      method: "POST",
+      body: { userId: "user-1" },
     });
+  });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(createShipment("user-1")).rejects.toThrow();
   });
 });
 
 describe("addRequestToShipment", () => {
-  it("links the request both ways", async () => {
+  it("links the request through its route", async () => {
     await addRequestToShipment("ship-1", "req-1");
 
-    expect(mocks.updateDoc.mock.calls[0]).toEqual([
-      { path: "shipments/ship-1" },
-      { requestIds: { __union: "req-1" }, updatedAt: "__SERVER_TS__" },
-    ]);
-    expect(mocks.updateDoc.mock.calls[1]).toEqual([
-      { path: "requests/req-1" },
-      {
-        consolidation: {
-          enabled: true,
-          shipmentId: "ship-1",
-          consolidatedAt: "__SERVER_TS__",
-        },
-      },
-    ]);
+    expect(mocks.customerApi).toHaveBeenCalledWith(
+      "/api/admin/shipments/ship-1/requests",
+      { method: "POST", body: { requestId: "req-1" } }
+    );
   });
 
-  it("writes both documents inside one transaction", async () => {
-    await addRequestToShipment("ship-1", "req-1");
-
-    expect(mocks.runTransaction).toHaveBeenCalledTimes(1);
-    // Both updates go through the transaction handle, so they commit or roll
-    // back together.
-    expect(mocks.updateDoc).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects an unknown shipment", async () => {
-    mocks.getDoc.mockResolvedValue(documentSnapshot(undefined));
+  it("surfaces a missing shipment as a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("Shipment not found."));
 
     await expect(addRequestToShipment("ship-1", "req-1")).rejects.toThrow(
       "Shipment not found."
     );
-    expect(mocks.updateDoc).not.toHaveBeenCalled();
   });
 });
 

@@ -2,98 +2,53 @@
  * Admin-side client for shipment consolidation.
  *
  * These functions were admin operations living in the customer shipments
- * client; they moved here so the boundary check
- * (`npm run check:client-admin-boundary`) can hold the line: customer code
- * never imports admin modules, and admin code imports customer modules only
- * through the declared shared allowlist.
+ * client, writing Firestore directly from the browser. They now call the
+ * admin API routes that own the semantics (validation, existence checks,
+ * audit rows); the reads stay client-side because reads need no audit and
+ * the rules already scope them.
  *
- * They still write through the browser SDK — the Firestore rules allow
- * administrators, so the enforcement lives in the rules. Moving these
- * behind `/api/admin` routes (with audit rows) is the follow-up
- * purification; this module is the boundary fix.
+ * Customer-side code must not import this module — the boundary check
+ * (`npm run check:client-admin-boundary`) fails the build on it.
  */
 
-import {
-  addDoc,
-  arrayUnion,
-  collection,
-  doc,
-  runTransaction,
-  serverTimestamp,
-} from "firebase/firestore";
-
-import { db } from "@/lib/firebaseDb";
+import { customerApi } from "@/lib/customerApiClient";
+import { toShipINError } from "@/utils/errors";
 import { getUserShipmentsPage } from "@/features/shipments/client/shipments";
 import type { Shipment } from "@/types/shipment";
 
-export async function createShipment(userId: string) {
-  const ref = await addDoc(collection(db, "shipments"), {
-    userId,
+export async function createShipment(userId: string): Promise<string> {
+  try {
+    const result = await customerApi<{ success: boolean; shipmentId: string }>(
+      "/api/admin/shipments",
+      { method: "POST", body: { userId } }
+    );
 
-    requestIds: [],
-
-    status: "building",
-
-    tracking: "",
-
-    courier: "",
-
-    weight: 0,
-
-    length: 0,
-
-    width: 0,
-
-    height: 0,
-
-    createdAt: serverTimestamp(),
-
-    updatedAt: serverTimestamp(),
-  });
-
-  return ref.id;
+    return result.shipmentId;
+  } catch (error) {
+    throw toShipINError(error);
+  }
 }
 
 export async function addRequestToShipment(
   shipmentId: string,
   requestId: string
-) {
-  const shipmentRef = doc(db, "shipments", shipmentId);
-
-  const requestRef = doc(db, "requests", requestId);
-
-  // Both writes describe one fact, so they commit together: a shipment that
-  // lists a request the request does not point back to is a corrupt pair.
-  await runTransaction(db, async (transaction) => {
-    const shipmentSnap = await transaction.get(shipmentRef);
-
-    if (!shipmentSnap.exists()) {
-      throw new Error("Shipment not found.");
-    }
-
-    transaction.update(shipmentRef, {
-      requestIds: arrayUnion(requestId),
-
-      updatedAt: serverTimestamp(),
-    });
-
-    transaction.update(requestRef, {
-      consolidation: {
-        enabled: true,
-
-        shipmentId,
-
-        consolidatedAt: serverTimestamp(),
-      },
-    });
-  });
+): Promise<void> {
+  try {
+    await customerApi(
+      `/api/admin/shipments/${encodeURIComponent(shipmentId)}/requests`,
+      { method: "POST", body: { requestId } }
+    );
+  } catch (error) {
+    throw toShipINError(error);
+  }
 }
 
 /**
  * Every shipment for a customer, read page by page.
  *
  * For consolidation, which picks any open shipment. It still never issues
- * one unbounded query — the paging primitive is the customer module's.
+ * one unbounded query — the paging primitive is the customer module's,
+ * which is a read-only module (see the boundary check's shared list).
  */
 export async function getAllUserShipments(userId: string): Promise<Shipment[]> {
   const all: Shipment[] = [];

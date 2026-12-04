@@ -38,6 +38,10 @@ export type AdminAuditAction =
   | "request.warehouse_storage_timer"
   | "request.additional_items_updated"
   | "shipment.updated"
+  | "shipment.created"
+  | "shipment.request_added"
+  | "support.ticket_resolved"
+  | "support.ticket_marked_read"
   // Bypasses a security control, so the reason is mandatory and stored in detail.
   | "user.email.verify_override"
   // Irreversible: the reason and the address typed to confirm go into detail.
@@ -50,7 +54,7 @@ export interface AdminAuditEvent {
   actorEmail?: string | null;
   action: AdminAuditAction;
   /** What `targetId` names; `system` is a scheduled job's own state record. */
-  targetType: "request" | "user" | "system";
+  targetType: "request" | "user" | "shipment" | "supportTicket" | "system";
   targetId: string;
   /** Optional structured context (amounts, payment split, reason). */
   detail?: Record<string, unknown>;

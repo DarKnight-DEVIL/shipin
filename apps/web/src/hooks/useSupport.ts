@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 
 import {
   createSupportTicket,
-  resolveSupportTicket,
   subscribeToSupportMessages,
   subscribeToSupportTickets,
   markSupportTicketRead,
 } from "@/features/support/client";
+
+import {
+  markSupportTicketRead as markSupportTicketReadAdmin,
+  resolveSupportTicket as resolveSupportTicketAdmin,
+} from "@/features/admin/client/support";
 
 import { SupportMessage, SupportTicket } from "@/types/support";
 import { customerApi } from "@/lib/customerApiClient";
@@ -53,8 +57,13 @@ export default function useSupport(
       return;
     }
 
-    const role = isAdmin ? "admin" : "customer";
-    markSupportTicketRead(selectedTicket.id, role);
+    // The admin-side unread flag is an admin write behind its route; the
+    // customer-side flag is the one customer write the rules allow.
+    if (isAdmin) {
+      void markSupportTicketReadAdmin(selectedTicket.id);
+    } else {
+      void markSupportTicketRead(selectedTicket.id);
+    }
 
     const unsubscribe = subscribeToSupportMessages(
       selectedTicket.id,
@@ -101,6 +110,8 @@ export default function useSupport(
       });
     },
 
-    resolveTicket: resolveSupportTicket,
+    // Resolving is an admin action behind its route; the shared client's
+    // copy is gone because the rules never allowed a customer to resolve.
+    resolveTicket: isAdmin ? resolveSupportTicketAdmin : async () => undefined,
   };
 }

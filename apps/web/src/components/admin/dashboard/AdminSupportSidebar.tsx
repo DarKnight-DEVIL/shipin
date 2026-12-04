@@ -16,12 +16,14 @@ import { toast } from "sonner";
 
 import { adminApi } from "@/lib/adminApiClient";
 
-import { subscribeToAllSupportTickets } from "@/features/admin/client/support";
+import {
+  subscribeToAllSupportTickets,
+  markSupportTicketRead,
+  resolveSupportTicket,
+} from "@/features/admin/client/support";
 import {
   subscribeToSupportMessages,
   subscribeToRequest,
-  markSupportTicketRead,
-  resolveSupportTicket,
 } from "@/features/support/client";
 
 interface SupportTicket {
@@ -121,7 +123,7 @@ export default function AdminSupportSidebar() {
   useEffect(() => {
     if (!selectedTicket) return;
 
-    markSupportTicketRead(selectedTicket.id, "admin");
+    markSupportTicketRead(selectedTicket.id);
 
     const unsubscribe = subscribeToSupportMessages(
       selectedTicket.id,

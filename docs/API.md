@@ -111,6 +111,10 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin |
 | `/api/admin/requests/quotes/expire` | public |
 | `/api/admin/shipments/[shipmentId]` | admin |
+| `/api/admin/shipments` | admin |
+| `/api/admin/shipments/[shipmentId]/requests` | admin |
+| `/api/admin/support/[ticketId]/read` | admin |
+| `/api/admin/support/[ticketId]/resolve` | admin |
 | `/api/admin/users` | admin |
 | `/api/admin/users/[uid]/block` | admin |
 | `/api/admin/users/[uid]/delete` | admin |

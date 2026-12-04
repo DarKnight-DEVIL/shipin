@@ -69,7 +69,11 @@ still rate-limits them.
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin | admin | any |  |
 | `/api/admin/requests/quotes/expire` | machine | public | none | cron HMAC |
+| `/api/admin/shipments` | admin | admin | any |  |
 | `/api/admin/shipments/[shipmentId]` | admin | admin | any |  |
+| `/api/admin/shipments/[shipmentId]/requests` | admin | admin | any |  |
+| `/api/admin/support/[ticketId]/read` | admin | admin | any |  |
+| `/api/admin/support/[ticketId]/resolve` | admin | admin | any |  |
 | `/api/admin/users` | admin | admin | any |  |
 | `/api/admin/users/[uid]/block` | admin | admin | any |  |
 | `/api/admin/users/[uid]/delete` | admin | admin | any |  |

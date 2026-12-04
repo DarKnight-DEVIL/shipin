@@ -38,7 +38,6 @@ import {
   getSupportTicketsByCustomer,
   getSupportTicketsByRequest,
   markSupportTicketRead,
-  resolveSupportTicket,
   subscribeToCustomerSupportTickets,
   subscribeToRequest,
   subscribeToRequests,
@@ -140,38 +139,22 @@ describe("ticket mutations", () => {
     });
   });
 
-  it("resolves a ticket", async () => {
-    await resolveSupportTicket("t-1");
+  it("clears the customer's unread flag", async () => {
+    await markSupportTicketRead("t-1");
 
     expect(mocks.updateDoc).toHaveBeenCalledWith(
       { path: "supportTickets/t-1" },
       {
-        status: "resolved",
-        resolvedAt: "__SERVER_TS__",
+        customerUnread: false,
         updatedAt: "__SERVER_TS__",
       }
     );
   });
 
-  it("clears the unread flag for the given role", async () => {
-    await markSupportTicketRead("t-1", "customer");
-    await markSupportTicketRead("t-1", "admin");
-
-    expect(mocks.updateDoc.mock.calls[0][1]).toMatchObject({
-      customerUnread: false,
-    });
-    expect(mocks.updateDoc.mock.calls[1][1]).toMatchObject({
-      adminUnread: false,
-    });
-  });
-
   it("wraps update failures", async () => {
     mocks.updateDoc.mockRejectedValue(new Error("offline"));
 
-    await expect(resolveSupportTicket("t-1")).rejects.toBeInstanceOf(Error);
-    await expect(markSupportTicketRead("t-1", "admin")).rejects.toBeInstanceOf(
-      Error
-    );
+    await expect(markSupportTicketRead("t-1")).rejects.toBeInstanceOf(Error);
   });
 });
 

@@ -23,7 +23,19 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("@/lib/firebaseDb", () => ({ db: {} }));
 
-import { subscribeToAllSupportTickets } from "./support";
+import {
+  subscribeToAllSupportTickets,
+  resolveSupportTicket,
+  markSupportTicketRead,
+} from "./support";
+
+const mocks2 = vi.hoisted(() => ({
+  customerApi: vi.fn(),
+}));
+
+vi.mock("@/lib/customerApiClient", () => ({
+  customerApi: mocks2.customerApi,
+}));
 
 const capture = () => {
   let callback: (snapshot: unknown) => void = () => {};
@@ -69,5 +81,36 @@ describe("subscribeToAllSupportTickets", () => {
     emit(docs({ id: "t-1" }));
     // After unsubscribing the callback no longer fires.
     expect(received).toHaveLength(1);
+  });
+});
+
+describe("admin support writes", () => {
+  beforeEach(() => {
+    mocks2.customerApi.mockReset().mockResolvedValue({ success: true });
+  });
+
+  it("resolves through its route", async () => {
+    await resolveSupportTicket("t-1");
+
+    expect(mocks2.customerApi).toHaveBeenCalledWith(
+      "/api/admin/support/t-1/resolve",
+      { method: "POST" }
+    );
+  });
+
+  it("marks read through its route", async () => {
+    await markSupportTicketRead("t-1");
+
+    expect(mocks2.customerApi).toHaveBeenCalledWith(
+      "/api/admin/support/t-1/read",
+      { method: "POST" }
+    );
+  });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks2.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(resolveSupportTicket("t-1")).rejects.toThrow();
+    await expect(markSupportTicketRead("t-1")).rejects.toThrow();
   });
 });

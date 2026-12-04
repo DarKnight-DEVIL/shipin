@@ -78,26 +78,14 @@ export async function addSupportMessage(
   }
 }
 
-export async function resolveSupportTicket(ticketId: string): Promise<void> {
+// The admin-side unread flag is an admin write and lives behind
+// /api/admin/support/[ticketId]/read (see features/admin/client/support);
+// this is the one customer write the rules allow, scoped to exactly these
+// two keys.
+export async function markSupportTicketRead(ticketId: string): Promise<void> {
   try {
     await updateDoc(doc(db, "supportTickets", ticketId), {
-      status: "resolved",
-      resolvedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    throw toShipINError(error);
-  }
-}
-
-export async function markSupportTicketRead(
-  ticketId: string,
-  role: "customer" | "admin"
-): Promise<void> {
-  try {
-    const field = role === "customer" ? "customerUnread" : "adminUnread";
-    await updateDoc(doc(db, "supportTickets", ticketId), {
-      [field]: false,
+      customerUnread: false,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

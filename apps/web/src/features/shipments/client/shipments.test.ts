@@ -47,16 +47,11 @@ const firestore = await import("firebase/firestore");
 type QueryDocumentSnapshot = import("firebase/firestore").QueryDocumentSnapshot;
 
 import {
-  finalizeShipment,
   getShipment,
   getShipmentRequests,
   getUserShipments,
   getUserShipmentsPage,
   SHIPMENTS_PAGE_SIZE,
-  markShipmentDelivered,
-  markShipmentShipped,
-  removeRequestFromShipment,
-  saveConsolidatedPackage,
 } from "./shipments";
 
 const documentSnapshot = (data?: Record<string, unknown>) => ({
@@ -224,118 +219,5 @@ describe("getUserShipments", () => {
     await getUserShipmentsPage("user-1", { after: cursor });
 
     expect(firestore.startAfter).toHaveBeenCalledWith(cursor);
-  });
-});
-
-describe("shipment status updates", () => {
-  it("marks a shipment shipped", async () => {
-    await markShipmentShipped("ship-1");
-
-    expect(mocks.updateDoc).toHaveBeenCalledWith(
-      { path: "shipments/ship-1" },
-      {
-        status: "shipped",
-        shippedAt: "__SERVER_TS__",
-        updatedAt: "__SERVER_TS__",
-      }
-    );
-  });
-
-  it("marks a shipment delivered", async () => {
-    await markShipmentDelivered("ship-1");
-
-    expect(mocks.updateDoc).toHaveBeenCalledWith(
-      { path: "shipments/ship-1" },
-      {
-        status: "delivered",
-        deliveredAt: "__SERVER_TS__",
-        updatedAt: "__SERVER_TS__",
-      }
-    );
-  });
-});
-
-describe("removeRequestFromShipment", () => {
-  it("unlinks the request both ways", async () => {
-    await removeRequestFromShipment("ship-1", "req-1");
-
-    expect(mocks.updateDoc.mock.calls[0][1]).toMatchObject({
-      requestIds: { __remove: "req-1" },
-    });
-    expect(mocks.updateDoc.mock.calls[1][1]).toEqual({
-      consolidation: { enabled: false, shipmentId: null, consolidatedAt: null },
-    });
-  });
-});
-
-describe("saveConsolidatedPackage", () => {
-  it("stores the package measurements", async () => {
-    await saveConsolidatedPackage("ship-1", {
-      weight: 5,
-      length: 10,
-      width: 8,
-      height: 4,
-    });
-
-    expect(mocks.updateDoc).toHaveBeenCalledWith(
-      { path: "shipments/ship-1" },
-      { weight: 5, length: 10, width: 8, height: 4, updatedAt: "__SERVER_TS__" }
-    );
-  });
-});
-
-describe("finalizeShipment", () => {
-  const complete = {
-    requestIds: ["req-1"],
-    weight: 5,
-    length: 10,
-    width: 8,
-    height: 4,
-  };
-
-  it("marks a complete shipment ready", async () => {
-    mocks.getDoc.mockResolvedValue(documentSnapshot(complete));
-
-    await finalizeShipment("ship-1");
-
-    expect(mocks.updateDoc).toHaveBeenCalledWith(
-      { path: "shipments/ship-1" },
-      {
-        status: "ready",
-        finalizedAt: "__SERVER_TS__",
-        updatedAt: "__SERVER_TS__",
-      }
-    );
-  });
-
-  it("rejects an unknown shipment", async () => {
-    mocks.getDoc.mockResolvedValue(documentSnapshot(undefined));
-
-    await expect(finalizeShipment("ship-1")).rejects.toThrow(
-      "Shipment not found."
-    );
-  });
-
-  it("rejects an empty shipment", async () => {
-    mocks.getDoc.mockResolvedValue(
-      documentSnapshot({ ...complete, requestIds: [] })
-    );
-
-    await expect(finalizeShipment("ship-1")).rejects.toThrow(
-      "Cannot finalize an empty shipment."
-    );
-  });
-
-  it("requires every measurement", async () => {
-    for (const field of ["weight", "length", "width", "height"]) {
-      mocks.getDoc.mockResolvedValue(
-        documentSnapshot({ ...complete, [field]: 0 })
-      );
-
-      await expect(finalizeShipment("ship-1")).rejects.toThrow(
-        "Enter the final package weight and dimensions before finalizing."
-      );
-    }
-    expect(mocks.updateDoc).not.toHaveBeenCalled();
   });
 });

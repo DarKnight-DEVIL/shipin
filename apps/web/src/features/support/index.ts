@@ -7,7 +7,6 @@ export type { SupportTicket, SupportMessage } from "./types";
 export {
   createSupportTicket,
   addSupportMessage,
-  resolveSupportTicket,
   markSupportTicketRead,
   getSupportTicketsByRequest,
   getSupportTicketsByCustomer,

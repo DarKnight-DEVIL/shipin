@@ -1,5 +1,4 @@
 import {
-  arrayRemove,
   collection,
   doc,
   getDoc,
@@ -7,10 +6,7 @@ import {
   limit,
   orderBy,
   query,
-  runTransaction,
-  serverTimestamp,
   startAfter,
-  updateDoc,
   where,
   type DocumentData,
   type FirestoreDataConverter,
@@ -166,96 +162,3 @@ export async function getUserShipments(
  *
  * It still never issues one unbounded query.
  */
-export async function markShipmentShipped(shipmentId: string) {
-  await updateDoc(doc(db, "shipments", shipmentId), {
-    status: "shipped",
-    shippedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function markShipmentDelivered(shipmentId: string) {
-  await updateDoc(doc(db, "shipments", shipmentId), {
-    status: "delivered",
-    deliveredAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function removeRequestFromShipment(
-  shipmentId: string,
-  requestId: string
-) {
-  const shipmentRef = doc(db, "shipments", shipmentId);
-
-  const requestRef = doc(db, "requests", requestId);
-
-  await runTransaction(db, async (transaction) => {
-    transaction.update(shipmentRef, {
-      requestIds: arrayRemove(requestId),
-      updatedAt: serverTimestamp(),
-    });
-
-    transaction.update(requestRef, {
-      consolidation: {
-        enabled: false,
-        shipmentId: null,
-        consolidatedAt: null,
-      },
-    });
-  });
-}
-
-export async function saveConsolidatedPackage(
-  shipmentId: string,
-  packageData: {
-    weight: number;
-    length: number;
-    width: number;
-    height: number;
-  }
-) {
-  const shipmentRef = doc(db, "shipments", shipmentId);
-
-  await updateDoc(shipmentRef, {
-    weight: packageData.weight,
-    length: packageData.length,
-    width: packageData.width,
-    height: packageData.height,
-
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function finalizeShipment(shipmentId: string) {
-  const shipmentRef = doc(db, "shipments", shipmentId);
-
-  const shipmentSnap = await getDoc(shipmentRef);
-
-  if (!shipmentSnap.exists()) {
-    throw new Error("Shipment not found.");
-  }
-
-  const shipment = shipmentSnap.data();
-
-  if (!shipment.requestIds || shipment.requestIds.length === 0) {
-    throw new Error("Cannot finalize an empty shipment.");
-  }
-
-  if (
-    !shipment.weight ||
-    !shipment.length ||
-    !shipment.width ||
-    !shipment.height
-  ) {
-    throw new Error(
-      "Enter the final package weight and dimensions before finalizing."
-    );
-  }
-
-  await updateDoc(shipmentRef, {
-    status: "ready",
-    finalizedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}

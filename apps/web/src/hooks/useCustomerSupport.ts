@@ -138,7 +138,7 @@ export default function useCustomerSupport(customerId: string) {
       return;
     }
 
-    markSupportTicketRead(selectedTicket.id, "customer");
+    markSupportTicketRead(selectedTicket.id);
 
     const unsubscribe = subscribeToSupportMessages(
       selectedTicket.id,
