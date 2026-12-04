@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { CORRIDORS, corridorHref } from "@/config/corridors";
+
 /**
  * Shared chrome for the public marketing pages that are not legal policies
  * (`/pricing`, `/calculator`, the comparison pages).
@@ -73,6 +75,20 @@ export default function MarketingShell({
                 className="text-sm text-gray-700 underline decoration-gray-400 underline-offset-2 hover:decoration-gray-700 dark:text-gray-300 dark:decoration-gray-600 dark:hover:decoration-gray-300"
               >
                 {link.label}
+              </Link>
+            ))}
+          </nav>
+          <nav
+            aria-label="Published corridors"
+            className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2"
+          >
+            {CORRIDORS.map((corridor) => (
+              <Link
+                key={corridor.slug}
+                href={corridorHref(corridor)}
+                className="text-xs text-gray-600 underline decoration-gray-300 underline-offset-2 hover:decoration-gray-600 dark:text-gray-400 dark:decoration-gray-700 dark:hover:decoration-gray-400"
+              >
+                India to {corridor.countryName}
               </Link>
             ))}
           </nav>

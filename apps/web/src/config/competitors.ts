@@ -29,8 +29,6 @@ const HOLD_DAYS = getStorageParams("hold").freeStorageDays;
 export const OUR_TERMS = {
   howYouBuy:
     "Buy-for-me: you send product links, we buy from the Indian store, receive the parcel in Mumbai, inspect it and forward it. No Indian card, UPI or local address needed.",
-  payment:
-    "PayPal or ShipIN wallet balance. Nothing is charged before you approve the itemised quote.",
   serviceFee: `Free up to ${formatUsd(PRICING.FREE_SERVICE_LIMIT)} of products; ${formatUsd(PRICING.FLAT_FEE)} up to ${formatUsd(PRICING.FLAT_FEE_LIMIT)}; ${PRICING.PERCENTAGE * 100}% of product value above that (${formatUsd(PRICING.MIN_PERCENTAGE_FEE)} minimum). Above ${formatUsd(PRICING.PERCENTAGE_LIMIT)} we quote by hand.`,
   membership:
     "No subscription and no membership tier: pay per request, nothing auto-renews.",
@@ -44,8 +42,6 @@ export const OUR_TERMS = {
     "Six published corridors from Mumbai (London, Dubai, Singapore, Berlin, New York, Toronto), each with its own transit and cut-off days.",
   tracking:
     "Public tracking by tracking ID, with the shipment shown at customs while clearance runs.",
-  support:
-    "Email and WhatsApp with the Mumbai team, plus tickets inside the account.",
 } as const;
 
 export interface ComparisonRow {

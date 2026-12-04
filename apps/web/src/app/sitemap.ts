@@ -84,6 +84,36 @@ const ROUTE_META: Record<
     priority: 0.7,
     lastModified: "2026-12-04",
   },
+  "/ship-from-india-to-uk": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/ship-from-india-to-uae": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/ship-from-india-to-singapore": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/ship-from-india-to-germany": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/ship-from-india-to-usa": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
+  "/ship-from-india-to-canada": {
+    changeFrequency: "monthly",
+    priority: 0.7,
+    lastModified: "2026-12-04",
+  },
 };
 
 /**

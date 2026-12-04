@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
 import { PRICING } from "@/config/pricing";
@@ -174,7 +175,14 @@ export default function CalculatorForm() {
         <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
           International freight and import duties are not estimated here: they
           depend on the destination and the packed weight, and are itemised in
-          your quote before dispatch.
+          your quote before dispatch. The{" "}
+          <Link
+            href="/customs-duties"
+            className="font-medium underline underline-offset-2"
+          >
+            customs and duties guide
+          </Link>{" "}
+          explains the duty line.
         </p>
       </div>
     </div>

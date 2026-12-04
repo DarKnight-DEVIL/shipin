@@ -88,6 +88,36 @@ const ROUTE_SUMMARY: Record<
     summary:
       "A sourced, dated comparison of ShopIndiaSe and ShipIN: plans, weight rules, add-ons, duties and destinations, including where ShopIndiaSe is the better fit.",
   },
+  "/ship-from-india-to-uk": {
+    title: "Shipping from India to the UK",
+    summary:
+      "The Mumbai to London lane: 5 to 7 days door to door, dispatch cut-offs Tue and Fri, duties quoted before dispatch.",
+  },
+  "/ship-from-india-to-uae": {
+    title: "Shipping from India to the UAE",
+    summary:
+      "The Mumbai to Dubai lane: 3 to 4 days door to door, daily dispatch cut-off, duties quoted before dispatch.",
+  },
+  "/ship-from-india-to-singapore": {
+    title: "Shipping from India to Singapore",
+    summary:
+      "The Mumbai to Singapore lane: 3 to 5 days door to door, dispatch cut-offs Mon, Wed and Fri, duties quoted before dispatch.",
+  },
+  "/ship-from-india-to-germany": {
+    title: "Shipping from India to Germany",
+    summary:
+      "The Mumbai to Berlin lane: 6 to 8 days door to door, dispatch cut-offs Wed and Sat, duties quoted before dispatch.",
+  },
+  "/ship-from-india-to-usa": {
+    title: "Shipping from India to the USA",
+    summary:
+      "The Mumbai to New York lane: 7 to 9 days door to door, dispatch cut-offs Tue and Thu, and the 2025 end of the US duty-free allowance.",
+  },
+  "/ship-from-india-to-canada": {
+    title: "Shipping from India to Canada",
+    summary:
+      "The Mumbai to Toronto lane: 8 to 10 days door to door, Thursday dispatch cut-off, duties quoted before dispatch.",
+  },
 };
 
 export function buildLlmsTxt(): string {

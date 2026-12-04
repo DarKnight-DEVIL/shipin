@@ -841,6 +841,11 @@ h3 {
   align-items: start;
 }
 
+/* The metrics grid moved into the hero; the statement now spans the row. */
+.proof__inner--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .proof__statement h2 {
   max-width: 18ch;
   margin: 16px 0 24px;

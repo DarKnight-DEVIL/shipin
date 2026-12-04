@@ -7,9 +7,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bricolage_Grotesque } from "next/font/google";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { PRICING } from "@/config/pricing";
 import type { ServiceBand } from "@/config/serviceBands";
-import { formatUsd, SERVICE_BANDS } from "@/config/serviceBands";
+import { ArrowUpRight, Check } from "@/components/marketing/landing/icons";
+import CtaSection from "@/components/marketing/landing/CtaSection";
+import FaqSection from "@/components/marketing/landing/FaqSection";
+import NetworkSection from "@/components/marketing/landing/NetworkSection";
+import PlatformSection from "@/components/marketing/landing/PlatformSection";
+import PricingSection from "@/components/marketing/landing/PricingSection";
+import ProofSection, {
+  metrics,
+} from "@/components/marketing/landing/ProofSection";
 import type Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import "../landing.css";
@@ -38,19 +45,6 @@ const display = Bricolage_Grotesque({
   display: "swap",
 });
 
-const corridors = [
-  { route: "Mumbai to London", transit: "5 to 7 days", cutoff: "Tue, Fri" },
-  { route: "Mumbai to Dubai", transit: "3 to 4 days", cutoff: "Daily" },
-  {
-    route: "Mumbai to Singapore",
-    transit: "3 to 5 days",
-    cutoff: "Mon, Wed, Fri",
-  },
-  { route: "Mumbai to Berlin", transit: "6 to 8 days", cutoff: "Wed, Sat" },
-  { route: "Mumbai to New York", transit: "7 to 9 days", cutoff: "Tue, Thu" },
-  { route: "Mumbai to Toronto", transit: "8 to 10 days", cutoff: "Thu" },
-];
-
 const marketTicker = [
   "London",
   "Dubai",
@@ -63,135 +57,6 @@ const marketTicker = [
   "Tokyo",
   "São Paulo",
 ];
-
-/*
- * These were invented statistics ("42 corridors" against six published lanes,
- * "6.2 day median", "40% freight saved", "99.2% manifest accuracy", each
- * stamped "last quarter") with nothing behind them. A dashboard cannot show
- * four measured numbers nobody measured, so these state what the page itself
- * can prove: the lanes it lists, their published transit, and the pricing rules.
- */
-const metrics = [
-  {
-    value: "6",
-    label: "Published corridors",
-    detail: "Mumbai lanes listed below, each with its own cut-off days.",
-  },
-  {
-    value: "3–10",
-    label: "Transit, in days",
-    detail: "Door to door per published lane, excluding customs holds.",
-  },
-  {
-    value: "1",
-    label: "Quote before purchase",
-    detail:
-      "Product, freight, service fee and duties itemised before you approve.",
-  },
-  {
-    value: "0",
-    label: "Subscriptions",
-    detail: "Pay per request. Nothing recurring, nothing auto-renewed.",
-  },
-];
-
-const steps = [
-  {
-    number: "01",
-    title: "Send the link",
-    body: "Paste a product URL from any Indian retailer. We confirm the seller, variant and live price before anything is charged.",
-    meta: "Any Indian marketplace",
-  },
-  {
-    number: "02",
-    title: "We inspect it",
-    body: "Every parcel stops at the Mumbai hub. Quantity, condition and serial numbers are checked against your order and photographed.",
-    meta: "Photo QA on arrival",
-  },
-  {
-    number: "03",
-    title: "We pack as one",
-    body: "Orders from different stores become a single manifest. Repacking cuts volumetric weight and one export filing covers the batch.",
-    meta: "One manifest per batch",
-  },
-  {
-    number: "04",
-    title: "It moves",
-    body: "Duties are quoted before dispatch, paperwork is pre-cleared, and the last mile is tracked to the address you gave us.",
-    meta: "DDP on every lane",
-  },
-];
-
-const faqs = [
-  {
-    question: "What can I order?",
-    answer:
-      "Anything sold by an Indian retailer that can be legally exported. Send the product URL. If the seller will not ship domestically, we arrange pickup from their store.",
-  },
-  {
-    question: "How does payment work?",
-    answer:
-      "We quote in your billing currency and you approve once. ShipIN settles with the seller in INR, then invoices the consolidated total with freight and duties itemised line by line.",
-  },
-  {
-    question: "Can I combine orders from different stores?",
-    answer:
-      "Yes. Orders that reach the hub inside the free storage window ship as one manifest, so several stores can arrive as a single parcel.",
-  },
-  {
-    question: "What happens if an item arrives damaged?",
-    answer:
-      "Nothing leaves the hub without a photo set. If an item is wrong or damaged on arrival, we hold the shipment, send you the images, and replace or refund it before dispatch.",
-  },
-  {
-    question: "Do you handle customs and duties?",
-    answer:
-      "We file export documents from India and quote import duties before dispatch. DDP delivery is available on all corridors. If you use your own broker, choose DDU at checkout.",
-  },
-  {
-    question: "How long does a request take?",
-    answer:
-      "Published lane transit is 3 to 10 days door to door; the corridor table above lists each lane, and customs holds add time on top. A quote is usually back within one business day, and inspection happens the day your parcel reaches the hub.",
-  },
-];
-
-function ArrowUpRight({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4.5 11.5L11.5 4.5" />
-      <path d="M5.5 4.5h6v6" />
-    </svg>
-  );
-}
-
-function Check() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M2.5 7.5l3 3 6-7" />
-    </svg>
-  );
-}
 
 export default function Home() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -768,304 +633,17 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section" id="platform">
-          <div className="shell">
-            <div className="section-head">
-              <div>
-                <p className="eyebrow">01 / The pipeline</p>
-                <h2>One request. Four checkpoints.</h2>
-              </div>
-              <p className="lede">
-                You do not need a seller, a freight desk and a customs broker on
-                separate threads. The same team owns the parcel from checkout to
-                doorstep.
-              </p>
-            </div>
+        <PlatformSection />
 
-            <ol className="steps">
-              {steps.map((step) => (
-                <li className="step" key={step.number}>
-                  <span className="step__number">{step.number}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                  <span className="step__meta">{step.meta}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <ProofSection />
 
-        <section className="proof">
-          <div className="shell proof__inner">
-            <div className="proof__statement">
-              <p className="eyebrow">Track record</p>
-              <h2>One accountable partner, from checkout to customs.</h2>
-              <p>
-                Most cross border orders fail in the handoffs. ShipIN keeps
-                purchasing, warehousing, export filing and delivery inside one
-                operating team, so a missing parcel has one place to go.
-              </p>
-            </div>
+        <NetworkSection />
 
-            <div className="proof__grid">
-              {metrics.map((metric) => (
-                <div className="metric" key={metric.label}>
-                  <span className="metric__value">{metric.value}</span>
-                  <span className="metric__label">{metric.label}</span>
-                  <p className="metric__detail">{metric.detail}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PricingSection onSelectPlan={setActivePlan} />
 
-        <section className="network" id="network">
-          <div className="shell">
-            <div className="section-head section-head--dark">
-              <div>
-                <p className="eyebrow">02 / Live network</p>
-                <h2>The route is visible while it happens.</h2>
-              </div>
-              <p className="lede">
-                Every request gets a manifest ID and an event log. Watch the
-                parcel move from the seller&apos;s counter to your address
-                without emailing an account manager for an update.
-              </p>
-            </div>
+        <FaqSection startHref={startHref} />
 
-            <div className="network__grid">
-              <div className="corridors">
-                <table className="corridors__table">
-                  <caption className="sr-only">
-                    Active shipping corridors from Mumbai
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Corridor</th>
-                      <th scope="col">Transit</th>
-                      <th scope="col">Cut off</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {corridors.map((corridor) => (
-                      <tr key={corridor.route}>
-                        <th scope="row" className="corridors__route">
-                          {corridor.route}
-                        </th>
-                        <td>{corridor.transit}</td>
-                        <td className="corridors__cutoff">{corridor.cutoff}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="corridors__note">
-                  Transit excludes customs holds. Freight is quoted per
-                  consolidated manifest, not per parcel.
-                </p>
-              </div>
-
-              <div className="telemetry">
-                <div className="telemetry__head">
-                  <div>
-                    <span className="micro-label">Manifest</span>
-                    <strong className="telemetry__id">SH-2048</strong>
-                  </div>
-                  <span className="chip chip--rust">In transit</span>
-                </div>
-
-                <div className="telemetry__route">
-                  <div>
-                    <span className="micro-label">From</span>
-                    <strong>Mumbai</strong>
-                  </div>
-                  <span className="telemetry__arrow" aria-hidden="true">
-                    →
-                  </span>
-                  <div>
-                    <span className="micro-label">To</span>
-                    <strong>Berlin</strong>
-                  </div>
-                  <span className="telemetry__eta">ETA 20 Oct</span>
-                </div>
-
-                <ol className="timeline">
-                  <li className="timeline__item timeline__item--done">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <p className="timeline__title">Seller pickup</p>
-                      <p className="timeline__meta">12 Oct, 09:40 · Jaipur</p>
-                    </div>
-                  </li>
-                  <li className="timeline__item timeline__item--done">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <p className="timeline__title">Checked at hub</p>
-                      <p className="timeline__meta">14 Oct, 16:05 · Mumbai</p>
-                      <p className="timeline__detail">
-                        4 of 4 units matched. Photo set attached.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="timeline__item timeline__item--done">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <p className="timeline__title">Export cleared</p>
-                      <p className="timeline__meta">15 Oct, 11:20 · Mumbai</p>
-                    </div>
-                  </li>
-                  <li className="timeline__item timeline__item--current">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <p className="timeline__title">In transit</p>
-                      <p className="timeline__meta">
-                        17 Oct, 22:10 · Frankfurt
-                      </p>
-                      <p className="timeline__detail">
-                        Handed to the last mile partner. Duties prepaid.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="timeline__item timeline__item--next">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <p className="timeline__title">Delivery</p>
-                      <p className="timeline__meta">Expected 20 Oct · Berlin</p>
-                    </div>
-                  </li>
-                </ol>
-
-                <p className="telemetry__foot">
-                  <span>Illustrative example</span>
-                  <span>Not a live shipment</span>
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="section pricing" id="pricing">
-          <div className="shell">
-            <div className="section-head">
-              <div>
-                <p className="eyebrow">03 / Access</p>
-                <h2>Pricing that follows the work.</h2>
-              </div>
-              <p className="lede">
-                No subscription and no tiers: the service fee is the one the
-                quote charges, based on the value of what you are buying.
-              </p>
-            </div>
-
-            <div className="pricing__grid">
-              {SERVICE_BANDS.map((plan) => (
-                <article
-                  key={plan.id}
-                  className={plan.featured ? "plan plan--featured" : "plan"}
-                >
-                  <div className="plan__head">
-                    <span className="plan__code">{plan.code}</span>
-                    {plan.featured && (
-                      <span className="chip chip--outline">Most orders</span>
-                    )}
-                  </div>
-                  <h3 className="plan__name">{plan.name}</h3>
-                  <p className="plan__price">
-                    {plan.price}
-                    <span>{plan.unit}</span>
-                  </p>
-                  <p className="plan__description">{plan.description}</p>
-
-                  <ul className="plan__features">
-                    {plan.features.map((feature) => (
-                      <li key={feature}>
-                        <span className="plan__check" aria-hidden="true">
-                          <Check />
-                        </span>
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <button
-                    type="button"
-                    className={
-                      plan.featured
-                        ? "btn btn--accent plan__cta"
-                        : "btn btn--ghost plan__cta"
-                    }
-                    onClick={() => setActivePlan(plan)}
-                  >
-                    {plan.cta}
-                  </button>
-                </article>
-              ))}
-            </div>
-
-            <div className="pricing__note">
-              <span>
-                Every quote itemises product cost, domestic shipping,
-                international freight, the service fee and duties before you
-                approve.
-              </span>
-              <span>
-                Above {formatUsd(PRICING.PERCENTAGE_LIMIT)} of products we quote
-                by hand. The full fee list is on the{" "}
-                <Link href="/pricing">pricing page</Link>. Cancel free before
-                procurement starts — see the{" "}
-                <a href="/refund-policy">Refund Policy</a>.
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="section faq" id="faq">
-          <div className="shell faq__grid">
-            <div className="faq__intro">
-              <p className="eyebrow">04 / Details</p>
-              <h2 className="faq__title">Questions buyers ask first.</h2>
-              <p className="faq__lede">
-                Still unsure about a seller or a restricted item? Send the link
-                and we will tell you before you commit.
-              </p>
-              <Link href={startHref} className="text-link text-link--arrow">
-                Ask about your first order
-                <ArrowUpRight />
-              </Link>
-            </div>
-
-            <div className="faq__list">
-              {faqs.map((faq) => (
-                <details key={faq.question}>
-                  <summary>{faq.question}</summary>
-                  <p>{faq.answer}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="cta">
-          <div className="shell">
-            <div className="cta__panel">
-              <div>
-                <h2>Send the link. We handle the rest.</h2>
-                <p>
-                  Start with one order, then add stores, SKUs and delivery
-                  addresses as you grow.
-                </p>
-              </div>
-              <div className="cta__action">
-                <Link href={startHref} className="btn btn--ink">
-                  Start a request
-                  <ArrowUpRight />
-                </Link>
-                <p className="mono-note cta__note">
-                  No account needed for a quote
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+        <CtaSection startHref={startHref} />
       </main>
 
       <footer className="site-footer">

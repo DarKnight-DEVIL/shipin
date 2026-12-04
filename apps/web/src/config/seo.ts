@@ -35,6 +35,12 @@ export const INDEXABLE_ROUTES = [
   "/calculator",
   "/shoppre-alternative",
   "/shopindiase-alternative",
+  "/ship-from-india-to-uk",
+  "/ship-from-india-to-uae",
+  "/ship-from-india-to-singapore",
+  "/ship-from-india-to-germany",
+  "/ship-from-india-to-usa",
+  "/ship-from-india-to-canada",
 ] as const;
 
 export type IndexableRoute = (typeof INDEXABLE_ROUTES)[number];
