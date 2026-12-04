@@ -64,9 +64,17 @@ beforeEach(() => {
   mocks.getAdminAuthError
     .mockReset()
     .mockReturnValue({ error: "Unauthorized", status: 401 });
-  mocks.transactionGet.mockReset().mockResolvedValue({
-    exists: true,
-    data: () => ({ requestIds: [] }),
+  mocks.transactionGet.mockReset().mockImplementation(async (ref: unknown) => {
+    // The two reads hit different collections; the mock keys off the path
+    // the route's doc() helper produced. Simpler: the shipment read sees
+    // its document, the request read sees its own.
+    return {
+      exists: true,
+      data: () =>
+        (ref as { path?: string })?.path?.startsWith("requests")
+          ? { userId: "user-1" }
+          : { userId: "user-1", requestIds: [] },
+    };
   });
   mocks.update.mockReset().mockResolvedValue(undefined);
   mocks.runTransaction
@@ -112,18 +120,34 @@ describe("POST /api/admin/shipments/[shipmentId]/requests", () => {
   });
 
   it("answers 404 when the request document is gone", async () => {
-    // The shipment exists; the transaction's update of the request side is
-    // what fails. transaction.update is synchronous in the SDK — failures
-    // surface at the call, not as a rejected promise.
-    mocks.update.mockImplementation(() => {
-      throw new Error(
-        "No document to update: projects/test/databases/(default)/documents/requests/req-1"
-      );
-    });
+    mocks.transactionGet
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ userId: "user-1", requestIds: [] }),
+      })
+      .mockResolvedValueOnce({ exists: false, data: () => undefined });
 
     const response = await POST(route(), withParams());
 
     expect(response.status).toBe(404);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when the request belongs to a different customer", async () => {
+    mocks.transactionGet
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ userId: "user-1", requestIds: [] }),
+      })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ userId: "user-2" }),
+      });
+
+    const response = await POST(route(), withParams());
+
+    expect(response.status).toBe(409);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("answers 400 for a malformed shipment id", async () => {
