@@ -29,3 +29,4 @@ that was accepted.
 | [0009](0009-no-api-version-prefix.md) | No API version prefix until a second independent consumer | Accepted |
 | [0010](0010-keep-firebase-auth-over-ciam.md) | Keep Firebase Auth; do not adopt a CIAM platform yet | Accepted |
 | [0011](0011-vercel-exit-cloudflare-ruled-out-oracle-path.md) | Vercel exit: Cloudflare ruled out by spike; Oracle free tier is the path | Accepted |
+| [0012](0012-client-admin-boundary-and-admin-write-routes.md) | Client/admin boundary: no cross-audience imports; admin writes behind /api/admin routes | Accepted |

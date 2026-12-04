@@ -45,7 +45,7 @@ questions that the 15 layers are too coarse to answer.
 | Layer | Status | ShipIN evidence | Main gap or owner decision |
 | --- | --- | --- | --- |
 | 1. System design | Addressed | `PRODUCT.md`, `docs/SYSTEM-DESIGN-MAP.md`, `docs/ARCHITECTURE.md` | Keep year-one load and non-goals current as the product grows. |
-| 2. System architecture | Addressed | Modular Next.js monolith, `src/features/*`, Firestore, R2, PayPal, Upstash, GitHub Actions | Record larger architecture decisions as ADRs instead of only prose docs. |
+| 2. System architecture | Addressed | Modular Next.js monolith, `src/features/*`, Firestore, R2, PayPal, Upstash, GitHub Actions; client/admin boundary enforced by `check:client-admin-boundary` in CI (ADR 0012) | Record larger architecture decisions as ADRs instead of only prose docs. |
 | 3. Databases & storage | Addressed | Firestore, R2, `firestore.indexes.json`, list caps, migrations, nightly backup | Money minor-unit cutover still needs the documented dry-run → apply → flip sequence. |
 | 4. Auth & permissions | Addressed | Firebase Auth, Admin SDK, `requireAuth`, `requireAdmin`, MFA, Firestore rules tests, role × route matrix in `docs/permissions.md` backed by `src/config/policy.ts` and a cross-user suite | Handlers still enforce per route; the matrix is the oracle, so a new route must land in it (the tests fail otherwise). |
 | 5. APIs & backend logic | Addressed | `docs/API.md`, route classification, Zod validation, `withErrorHandler`, idempotent PayPal paths | Keep route classification, validation, and money-path markers in lockstep with new endpoints. |
