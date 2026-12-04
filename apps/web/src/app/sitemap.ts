@@ -54,6 +54,16 @@ const ROUTE_META: Record<
     priority: 0.6,
     lastModified: "2026-12-03",
   },
+  "/dhl-vs-forwarder": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
+  "/customs-duties": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
 };
 
 /**

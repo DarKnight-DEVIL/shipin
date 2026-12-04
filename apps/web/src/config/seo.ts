@@ -29,6 +29,8 @@ export const INDEXABLE_ROUTES = [
   "/cookie-policy",
   "/licences",
   "/subprocessors",
+  "/dhl-vs-forwarder",
+  "/customs-duties",
 ] as const;
 
 export type IndexableRoute = (typeof INDEXABLE_ROUTES)[number];

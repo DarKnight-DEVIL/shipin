@@ -44,6 +44,8 @@ const PUBLIC_PAGES = [
   "/cookie-policy",
   "/licences",
   "/subprocessors",
+  "/dhl-vs-forwarder",
+  "/customs-duties",
 ];
 
 interface AxeViolation {

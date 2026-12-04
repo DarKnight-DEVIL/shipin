@@ -1175,6 +1175,12 @@ export default function Home() {
             <a href="/licences" className="footer__link">
               Licences
             </a>
+            <a href="/dhl-vs-forwarder" className="footer__link">
+              Courier vs Forwarder
+            </a>
+            <a href="/customs-duties" className="footer__link">
+              Customs &amp; Duties
+            </a>
             <CookieSettingsButton className="footer__link" />
           </div>
         </div>

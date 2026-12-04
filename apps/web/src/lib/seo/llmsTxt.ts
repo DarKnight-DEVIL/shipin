@@ -58,6 +58,16 @@ const ROUTE_SUMMARY: Record<
     summary:
       "The companies ShipIN uses to operate the service, what each one handles, where the data goes, and the terms that govern it.",
   },
+  "/dhl-vs-forwarder": {
+    title: "DHL, India Post or a Forwarder",
+    summary:
+      "An honest comparison of express courier, India Post's duty-paid model and a forwarder for shipping from India to the USA, including when a forwarder is not the right answer.",
+  },
+  "/customs-duties": {
+    title: "Customs & Duties When Shipping From India",
+    summary:
+      "The 2025 end of the US duty-free allowance, India Post's Delivery Duty Paid model, and how ShipIN quotes and pays duties before dispatch.",
+  },
 };
 
 export function buildLlmsTxt(): string {
