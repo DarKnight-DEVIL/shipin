@@ -1,3 +1,5 @@
+import { siteConfig } from "@/config/site";
+
 type EmailType =
   | "quote"
   | "payment"
@@ -27,6 +29,11 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, "&#039;");
 }
 
+// Emails must not hardcode a domain: the canonical base is NEXT_PUBLIC_APP_URL
+// (shipin.co is a dead 410 domain), and the footer links are absolute because
+// mail clients have no base URL.
+const EMAIL_BASE_URL = siteConfig.url.replace(/\/+$/, "");
+
 const baseTemplate = (title: string, body: string) => `
 <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;background:#ffffff;border-radius:12px;border:1px solid #e5e7eb;overflow:hidden">
 
@@ -48,6 +55,16 @@ ${body}
 Thank you for choosing ShipIN ❤️
 </p>
 
+</div>
+
+<div style="padding:16px 32px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.6">
+You are receiving this email because of an order on your ShipIN account.
+Manage which emails we send in your
+<a href="${EMAIL_BASE_URL}/settings" style="color:#6b7280;text-decoration:underline">account settings</a>
+&middot;
+<a href="${EMAIL_BASE_URL}/privacy-policy" style="color:#6b7280;text-decoration:underline">Privacy Policy</a>
+<br />
+ShipIN &middot; 4th Floor, Trade Center, Andheri East, Mumbai 400069, India
 </div>
 
 </div>

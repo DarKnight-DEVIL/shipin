@@ -105,6 +105,21 @@ export default function NewTicketModal({ open, onClose, onCreate }: Props) {
             />
           </div>
 
+          {/* CONSENT — what the ticket is used for and where the policies
+              live. Every form that collects user content states this; the
+              request form does the same before its submit button. */}
+          <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+            Your message is stored to handle this ticket and visible to the
+            support team. See our{" "}
+            <a
+              href="/privacy-policy"
+              className="text-purple-600 underline underline-offset-2 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
+            >
+              Privacy Policy
+            </a>
+            .
+          </p>
+
           {/* ACTIONS */}
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
             <button

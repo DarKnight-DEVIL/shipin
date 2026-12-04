@@ -8,6 +8,27 @@ import { generateEmail } from "./emailTemplates";
 
 const requestId = "abcdef123456";
 
+describe("email compliance footer", () => {
+  it("every template carries the postal address and a preferences link", () => {
+    const { html } = generateEmail("quote", {
+      requestId,
+      amount: 100,
+    });
+
+    // The footer is how the mail complies: a physical postal address and a
+    // path to change what we send. The per-user unsubscribe lives on the
+    // notification path (notificationService); these admin-triggered
+    // transactional templates point at the settings page instead.
+    expect(html).toContain("Mumbai 400069, India");
+    expect(html).toContain("/settings");
+    expect(html).toContain("/privacy-policy");
+    // Links are absolute — mail clients have no base URL — and must not
+    // point at the dead shipin.co domain.
+    expect(html).not.toContain("https://shipin.co");
+    expect(html).toMatch(/href="https:\/\/[^/]+\/settings"/);
+  });
+});
+
 describe("generateEmail", () => {
   it("renders a quote with truncated request id and amount", () => {
     const { subject, html } = generateEmail("quote", {
