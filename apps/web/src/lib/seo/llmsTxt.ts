@@ -83,6 +83,16 @@ const ROUTE_SUMMARY: Record<
     summary:
       "A sourced, dated comparison of ShoppRe and ShipIN: how you buy, fees, storage, duties and destinations, including where ShoppRe is the better fit.",
   },
+  "/shop-from-india": {
+    title: "Ordering From Indian Stores That Don't Ship Abroad",
+    summary:
+      "Why Amazon.in, Flipkart, Myntra and Meesho don't deliver internationally, the three workarounds, and how ShipIN buys on your behalf and ships to your door.",
+  },
+  "/inspection": {
+    title: "What Happens at the Mumbai Hub",
+    summary:
+      "Every parcel is opened, inspected against your order, photographed and measured before it ships; consolidation combines several stores' orders into one box.",
+  },
   "/shopindiase-alternative": {
     title: "ShopIndiaSe alternative",
     summary:

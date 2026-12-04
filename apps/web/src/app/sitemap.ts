@@ -79,6 +79,16 @@ const ROUTE_META: Record<
     priority: 0.7,
     lastModified: "2026-12-04",
   },
+  "/shop-from-india": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
+  "/inspection": {
+    changeFrequency: "monthly",
+    priority: 0.8,
+    lastModified: "2026-12-04",
+  },
   "/shopindiase-alternative": {
     changeFrequency: "monthly",
     priority: 0.7,

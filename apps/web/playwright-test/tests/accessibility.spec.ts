@@ -46,6 +46,8 @@ const PUBLIC_PAGES = [
   "/subprocessors",
   "/dhl-vs-forwarder",
   "/customs-duties",
+  "/shop-from-india",
+  "/inspection",
 ];
 
 interface AxeViolation {
