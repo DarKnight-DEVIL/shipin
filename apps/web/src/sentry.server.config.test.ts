@@ -166,4 +166,22 @@ describe("sentry.server.config", () => {
     expect(url).toContain("token=%5Bredacted%5D");
     expect(url).toContain("mode=email");
   });
+
+  it("pins the v10-equivalent dataCollection block (v11 defaults are permissive)", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://key@sentry.io/1");
+    await import("./sentry.server.config");
+
+    const options = mocks.sentry.init.mock.calls.at(-1)?.[0] as
+      { dataCollection?: Record<string, unknown> } | undefined;
+
+    expect(options?.dataCollection).toBeDefined();
+    const dc = options!.dataCollection!;
+    // The categories v11 would otherwise start collecting:
+    expect(dc.userInfo).toBe(false);
+    expect(dc.cookies).toBe(false);
+    expect(dc.httpBodies).toEqual([]);
+    expect(dc.databaseQueryData).toBe(false);
+    expect(dc.queues).toBe(false);
+    expect(dc.genAI).toEqual({ inputs: false, outputs: false });
+  });
 });

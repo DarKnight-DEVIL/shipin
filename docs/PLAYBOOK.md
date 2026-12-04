@@ -73,6 +73,9 @@ Use the playbook’s pre-launch checklist as the release gate:
 - staging/production separation is understood, including emulators vs real projects,
 - backups exist and a restore has been exercised,
 - security review and dependency audit are current,
+- the app runtime uses the least-privilege service account
+  (docs/runbooks/least-privilege-service-account.md — not the App Engine
+  default / Editor-role account),
 - rate limits are active on auth and expensive endpoints,
 - tenant/user data is not cached at a shared layer,
 - errors and logs are structured, redacted, and reachable,

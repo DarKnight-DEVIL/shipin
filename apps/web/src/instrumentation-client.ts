@@ -65,6 +65,26 @@ if (!dsn) {
     // (replays confirmed working on the 2026-12-02/03 deploys, including a
     // full source-map upload), so steady-state sampling applies. A session
     // with an error is always captured regardless of this rate.
+    // Sentry v11 flipped the data-collection defaults to permissive: without
+    // this block the SDK would start copying HTTP request/response bodies,
+    // cookies, user info and database query text into events — contradicting
+    // the privacy policy and the replay posture. This is the migration
+    // guide's exact "preserve the v10 default" block; do not trim it without
+    // re-reading the policy wording.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      },
+      httpBodies: [],
+      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    },
     integrations: [Sentry.replayIntegration({ networkCaptureBodies: false })],
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,

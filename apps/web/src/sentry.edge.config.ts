@@ -15,6 +15,26 @@ const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 if (dsn) {
   Sentry.init({
     dsn,
+    // Sentry v11 flipped the data-collection defaults to permissive: without
+    // this block the SDK would start copying HTTP request/response bodies,
+    // cookies, user info and database query text into events — contradicting
+    // the privacy policy and the replay posture. This is the migration
+    // guide's exact "preserve the v10 default" block; do not trim it without
+    // re-reading the policy wording.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      },
+      httpBodies: [],
+      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    },
     environment:
       process.env.VERCEL_ENV === "production"
         ? "production"

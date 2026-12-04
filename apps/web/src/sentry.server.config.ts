@@ -72,11 +72,32 @@ if (!dsn) {
     // no wrapping) and creates an incoming-request span per request. Passing
     // it explicitly also documents why it is here; Sentry dedupes by name if
     // a default ever re-includes it.
+    // Sentry v11 flipped the data-collection defaults to permissive: without
+    // this block the SDK would start copying HTTP request/response bodies,
+    // cookies, user info and database query text into events — contradicting
+    // the privacy policy and the replay posture. This is the migration
+    // guide's exact "preserve the v10 default" block; do not trim it without
+    // re-reading the policy wording.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      },
+      httpBodies: [],
+      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    },
     integrations: [Sentry.httpIntegration()],
-    // Skip profiling until someone measures its cost. Next's Turbopack trace
-    // passes through it anyway; the CPU overhead of sampling at 10% on every
-    // Lambda invocation is worth deferring until we have a baseline.
-    profilesSampleRate: 0,
+    // Profiling stays off. Sentry v11 removed `profilesSampleRate`; session
+    // profiling now defaults to `profileSessionSampleRate: 0` and needs the
+    // profiler integration installed, which it is not. Skip it until someone
+    // measures its cost — the CPU overhead of profiling on every Lambda
+    // invocation is worth deferring until we have a baseline.
     beforeSend(event) {
       if (!event) return null;
 

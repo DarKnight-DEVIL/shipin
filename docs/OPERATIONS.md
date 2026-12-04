@@ -1019,6 +1019,11 @@ with no date is reported as unrecorded and does not fail the job; only a listed
 | CRON_SECRET | Cron workflows (quote expiry, PayPal reconcile, sweeps, retention purge) | 90 days | 2026-11-14 | 2027-02-12 |
 | FIREBASE_ADMIN_PRIVATE_KEY | Firebase Admin SDK and staging E2E | 90 days | Not recorded | — |
 
+The Admin SDK key's *account* matters as much as its age: it must belong to
+the least-privilege runtime account, not the App Engine default or an
+Editor-role account — see docs/runbooks/least-privilege-service-account.md
+for the target role set and the cutover procedure.
+
 ## Payment reconciliation — running it by hand
 
 The nightly cron (`paypal-reconcile-cron.yml`, 03:10 UTC) is the normal path.

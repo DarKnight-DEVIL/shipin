@@ -174,4 +174,22 @@ describe("sentry.client.config", () => {
       mocks.sentry.captureRouterTransitionStart
     );
   });
+
+  it("pins the v10-equivalent dataCollection block (v11 defaults are permissive)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
+    await import("./instrumentation-client");
+
+    const options = mocks.sentry.init.mock.calls[0][0] as
+      { dataCollection?: Record<string, unknown> } | undefined;
+
+    expect(options?.dataCollection).toBeDefined();
+    const dc = options!.dataCollection!;
+    // The categories v11 would otherwise start collecting:
+    expect(dc.userInfo).toBe(false);
+    expect(dc.cookies).toBe(false);
+    expect(dc.httpBodies).toEqual([]);
+    expect(dc.databaseQueryData).toBe(false);
+    expect(dc.queues).toBe(false);
+    expect(dc.genAI).toEqual({ inputs: false, outputs: false });
+  });
 });
