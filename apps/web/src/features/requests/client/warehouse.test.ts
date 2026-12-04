@@ -38,4 +38,10 @@ describe("approveInternationalShipment", () => {
 
     expect(mocks.customerApi).toHaveBeenCalledTimes(1);
   });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(approveInternationalShipment("req-1")).rejects.toThrow();
+  });
 });

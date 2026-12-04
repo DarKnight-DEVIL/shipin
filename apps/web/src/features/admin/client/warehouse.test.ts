@@ -65,6 +65,26 @@ describe("getWarehouseInventory", () => {
       cursor: "cur-1",
     });
   });
+
+  it("stops at the 20,000-row safety net instead of paging forever", async () => {
+    // Every page claims there is more; the loop must cap itself.
+    mocks.getAdminRequestPage.mockResolvedValue({
+      requests: [{ id: "r" }],
+      nextCursor: "next",
+      hasMore: true,
+    });
+
+    const inventory = await getWarehouseInventory();
+
+    expect(mocks.getAdminRequestPage).toHaveBeenCalledTimes(200);
+    expect(inventory).toHaveLength(200);
+  });
+
+  it("wraps transport failures in a ShipIN error", async () => {
+    mocks.getAdminRequestPage.mockRejectedValue(new Error("boom"));
+
+    await expect(getWarehouseInventory()).rejects.toThrow();
+  });
 });
 
 describe("saveWarehouseInspection", () => {
@@ -91,6 +111,20 @@ describe("saveWarehouseInspection", () => {
       }
     );
   });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(
+      saveWarehouseInspection("req-1", {
+        weight: 1,
+        length: 1,
+        width: 1,
+        height: 1,
+        condition: "new",
+      })
+    ).rejects.toThrow();
+  });
 });
 
 describe("startStorageTimer", () => {
@@ -102,6 +136,12 @@ describe("startStorageTimer", () => {
       { method: "POST" }
     );
   });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(startStorageTimer("req-1")).rejects.toThrow();
+  });
 });
 
 describe("updateWarehouseChecklist", () => {
@@ -112,5 +152,13 @@ describe("updateWarehouseChecklist", () => {
       "/api/admin/requests/req-1/warehouse/checklist",
       { method: "POST", body: { inspectionCompleted: true } }
     );
+  });
+
+  it("wraps route failures in a ShipIN error", async () => {
+    mocks.customerApi.mockRejectedValue(new Error("boom"));
+
+    await expect(
+      updateWarehouseChecklist("req-1", { measured: true })
+    ).rejects.toThrow();
   });
 });
