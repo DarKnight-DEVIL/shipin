@@ -7,9 +7,11 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 
-import { computeStaleJobs } from "./cron-watchdog.mjs";
-import { CRON_JOBS } from "../../src/lib/cronJobs.ts";
+import { computeStaleJobs, computeStaleSchedules } from "./cron-watchdog.mjs";
+import { CI_ONLY_SCHEDULES, CRON_JOBS } from "../../src/lib/cronJobs.ts";
 
 const NOW = Date.parse("2026-12-03T07:00:00Z");
 const MINUTE = 60_000;
@@ -78,5 +80,89 @@ describe("computeStaleJobs", () => {
       NOW
     );
     expect(stale.map((entry) => entry.job)).toContain("quoteExpiry");
+  });
+});
+
+describe("computeStaleSchedules", () => {
+  /** A run per workflow that started half a cadence ago. */
+  const allRecent = (now = NOW) =>
+    Object.fromEntries(
+      Object.entries(CI_ONLY_SCHEDULES).map(([workflow, { everyMs }]) => [
+        workflow,
+        { createdAt: new Date(now - everyMs / 2).toISOString() },
+      ])
+    );
+
+  it("flags nothing while every workflow ran inside its window", () => {
+    expect(computeStaleSchedules(allRecent(), NOW)).toEqual([]);
+  });
+
+  it("flags a workflow that has not run inside its window, with its age", () => {
+    const staleAfter = CI_ONLY_SCHEDULES["nightly-shuffle.yml"].staleAfterMs;
+    const runs = {
+      ...allRecent(),
+      "nightly-shuffle.yml": {
+        createdAt: new Date(NOW - (staleAfter + 5 * MINUTE)).toISOString(),
+      },
+    };
+
+    const stale = computeStaleSchedules(runs, NOW);
+    expect(stale).toHaveLength(1);
+    expect(stale[0].workflow).toBe("nightly-shuffle.yml");
+    expect(stale[0].ageMinutes).toBe(
+      Math.floor((staleAfter + 5 * MINUTE) / MINUTE)
+    );
+  });
+
+  it("flags a workflow that has never run", () => {
+    const runs = { ...allRecent(), "restore-drill.yml": null };
+
+    const stale = computeStaleSchedules(runs, NOW);
+    expect(stale).toHaveLength(1);
+    expect(stale[0].workflow).toBe("restore-drill.yml");
+    expect(stale[0].ageMinutes).toBeNull();
+  });
+
+  it("does not judge a workflow whose history could not be read", () => {
+    // `gh` failing is not evidence the schedule starved, and a fifteen-minute
+    // loop that pages on a hiccup is worse than one that waits.
+    const runs = { ...allRecent(), "perf-budget.yml": undefined };
+    expect(computeStaleSchedules(runs, NOW)).toEqual([]);
+  });
+
+  it("gives every mapped workflow a real file and a window wider than its cadence", () => {
+    const workflowsDir = path.resolve(
+      import.meta.dirname,
+      "../../../../.github/workflows"
+    );
+    const files = new Set(readdirSync(workflowsDir));
+
+    for (const [workflow, { everyMs, staleAfterMs }] of Object.entries(
+      CI_ONLY_SCHEDULES
+    )) {
+      // A rename would otherwise leave the watchdog asking about a file that no
+      // longer exists, reading the same "never ran" every cycle.
+      expect(files.has(workflow), `${workflow} does not exist`).toBe(true);
+      expect(staleAfterMs).toBeGreaterThan(everyMs);
+    }
+  });
+
+  it("keeps heartbeat jobs and workflow-only schedules disjoint", () => {
+    // A workflow in both tables would be judged twice and dispatched twice.
+    const heartbeatWorkflows = Object.values({
+      quoteExpiry: "expire-quotes-cron.yml",
+      paypalSweep: "paypal-sweep-cron.yml",
+      notificationOutbox: "notification-outbox-cron.yml",
+      paymentReconcile: "paypal-reconcile-cron.yml",
+      walletInvariants: "wallet-invariants-cron.yml",
+      retentionPurge: "retention-purge.yml",
+      firestoreBackup: "firestore-backup.yml",
+      analyticsDrift: "analytics-drift-cron.yml",
+    });
+
+    expect(Object.keys(CRON_JOBS)).toHaveLength(heartbeatWorkflows.length);
+    for (const workflow of Object.keys(CI_ONLY_SCHEDULES)) {
+      expect(heartbeatWorkflows).not.toContain(workflow);
+    }
   });
 });

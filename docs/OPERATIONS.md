@@ -502,6 +502,18 @@ credentials but restores into the emulator under a fail-closed guard — it is a
 quarterly proof, not a sweep. Adding a heartbeat to any of them starts by
 explaining why it should have production write access.
 
+A skip still has to be visible, so `CI_ONLY_SCHEDULES` (in `src/lib/cronJobs.ts`)
+lists those workflows with their cadence and the cron watchdog judges them from
+the GitHub run history: a schedule with no run inside `staleAfterMs` — two days
+for a daily job, nine for the weekly one, a hundred for the quarterly drill — is
+re-dispatched exactly like a stale heartbeat job. That needs no credential beyond
+the `actions: write` the watchdog already holds. A workflow that has never run
+counts as stale; one whose history could not be read does not, because a `gh`
+hiccup is not evidence that a schedule starved, and the run goes red only when
+*every* lookup failed, so the check cannot be blind without saying so. Renaming or
+deleting one of those workflow files fails
+`scripts/watchdog/cron-watchdog.test.ts`, which asserts each mapped file exists.
+
 GitHub schedules are best-effort: a run can be delayed or skipped under load, so
 `expired: 0` from one run is not proof the sweep is broken — check the run
 history. The sweep drains itself (each expired quote leaves the query), so a
