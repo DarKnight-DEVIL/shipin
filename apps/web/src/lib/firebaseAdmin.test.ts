@@ -70,15 +70,42 @@ beforeEach(() => {
 });
 
 describe("adminDb in emulator mode", () => {
+  /*
+   * These tests blank the service account to prove the emulator branch never
+   * reads one. `serverEnv` is a single object shared by every test in the file,
+   * so the originals are restored — otherwise the following tests inherit a
+   * missing key and fail with a CONFIG_ERROR that has nothing to do with them.
+   */
+  const serverEnv = mocks.serverEnv as Record<string, unknown>;
+  const savedServerEnv = { ...serverEnv };
+
+  const restoreServerEnv = () => {
+    for (const key of Object.keys(serverEnv)) delete serverEnv[key];
+    Object.assign(serverEnv, savedServerEnv);
+  };
+
+  beforeEach(restoreServerEnv);
+
   afterEach(() => {
     delete process.env.FIRESTORE_EMULATOR_HOST;
+    delete process.env.FIREBASE_ADMIN_PROJECT_ID;
+    restoreServerEnv();
   });
 
   it("starts without a service account when the emulator host is set", async () => {
     // Local E2E: the emulator verifies nothing, so there is no service account
     // and `cert()` must not be called with a placeholder key.
     process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-    mocks.serverEnv.FIREBASE_ADMIN_PROJECT_ID = "shipin-e2e";
+    process.env.FIREBASE_ADMIN_PROJECT_ID = "shipin-e2e";
+    /*
+     * And no key or client email at all: reading them used to happen first, so
+     * this branch was unreachable in the state it exists for — an emulator run
+     * has no service account, and the read threw before the emulator was ever
+     * consulted. The emulator branch reads `process.env` directly for the same
+     * reason: `serverEnv` throws on a required value that is absent.
+     */
+    delete serverEnv.FIREBASE_ADMIN_PRIVATE_KEY;
+    delete serverEnv.FIREBASE_ADMIN_CLIENT_EMAIL;
 
     const { adminDb } = await import("./firebaseAdmin");
     void adminDb.collection;
@@ -89,6 +116,17 @@ describe("adminDb in emulator mode", () => {
     expect(mocks.cert).not.toHaveBeenCalled();
     // Importing the Admin SDK can exceed the 5s default on a loaded CI worker;
     // the timeout also used to abort the import and fail the next test.
+  }, 15_000);
+
+  it("needs no project id either, because the emulator has its own", async () => {
+    process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+    const { adminDb } = await import("./firebaseAdmin");
+    void adminDb.collection;
+
+    expect(mocks.initializeApp).toHaveBeenCalledWith({
+      projectId: "demo-shipin",
+    });
   }, 15_000);
 });
 

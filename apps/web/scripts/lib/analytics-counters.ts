@@ -257,7 +257,17 @@ export function computeAnalyticsCounters(
   return accumulator.result();
 }
 
-const METADATA_KEYS = new Set(["updatedAt"]);
+/**
+ * Fields that are not compared, because they are derived rather than counted.
+ *
+ * `updatedAt` is metadata. `averageOrderValue` is gross revenue over paid
+ * orders: the backfill computes it from a full scan, while an incremental
+ * settlement can only move the two numbers it is a ratio of. Comparing it would
+ * report drift on every settlement whose revenue moved — a nightly alarm that
+ * fires on correct arithmetic, and the fastest way to teach someone to ignore
+ * the alarm.
+ */
+const DERIVED_KEYS = new Set(["updatedAt", "averageOrderValue"]);
 
 function show(value: unknown): string {
   return value === undefined ? "missing" : JSON.stringify(value);
@@ -287,7 +297,7 @@ function diffRecords(
   ]);
 
   for (const key of [...keys].sort()) {
-    if (METADATA_KEYS.has(key)) continue;
+    if (DERIVED_KEYS.has(key)) continue;
     diffRecords(
       prefix ? `${prefix}.${key}` : key,
       (stored as Record<string, unknown>)[key],

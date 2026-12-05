@@ -95,8 +95,9 @@ describe("PATCH /api/requests/[requestId]/status", () => {
       ([ref]) => (ref as { id: string }).id === "analytics/current"
     );
     expect(counter?.[1]).toEqual({
-      "byStatus.paid": "__INC_-1__",
-      "byStatus.purchased": "__INC_1__",
+      // Nested, the shape the backfill writes: a dotted key would be stored as
+      // a field whose name contains a dot and read as drift by the nightly check.
+      byStatus: { paid: "__INC_-1__", purchased: "__INC_1__" },
     });
   });
 

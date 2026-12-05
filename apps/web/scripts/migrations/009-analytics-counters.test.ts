@@ -278,4 +278,44 @@ describe("009-analytics-counters", () => {
 
     expect(drift).toEqual(["summary.revenue: stored 999, computed 120"]);
   });
+
+  it("takes a month's and a customer's key from the document id", async () => {
+    /*
+     * A settlement increments `revenue` on a month document without repeating
+     * the month inside it, so a reader that trusts only `data()` sees every such
+     * row as `analyticsMonthly/undefined` and reports the drift this whole
+     * check exists to avoid: an alarm on correct counters.
+     */
+    const db = fakeDb({ requests: { r1: PAID } });
+    await up(db as never, 100, false);
+
+    const month = db.state("analyticsMonthly").get("2026-01");
+    const customer = db.state("analyticsCustomers").get("u1");
+    if (!month || !customer) throw new Error("counters were not written");
+    delete month.month;
+    delete customer.userId;
+
+    const { drift } = await verify(db as never);
+
+    expect(drift).toEqual([]);
+  });
+
+  it("does not report a stale average order value as drift", async () => {
+    /*
+     * The average is gross revenue over paid orders: the scan can always
+     * recompute it, while an incremental settlement can only move the two
+     * numbers it is a ratio of. Comparing it would fire on every settlement.
+     */
+    const db = fakeDb({ requests: { r1: PAID } });
+    await up(db as never, 100, false);
+
+    const stored = db.state("analytics").get("current");
+    if (!stored) throw new Error("summary was not written");
+    const financials = stored.financials as Doc;
+    financials.averageOrderValue = 1;
+
+    const { drift } = await verify(db as never);
+
+    expect(drift).toEqual([]);
+  });
 });

@@ -56,8 +56,18 @@ async function readStored(db: Firestore): Promise<StoredAnalyticsCounters> {
     summary: summary.exists
       ? (summary.data() as StoredAnalyticsCounters["summary"])
       : undefined,
-    monthly: monthly.docs.map((doc) => doc.data() as AnalyticsMonth),
-    customers: customers.docs.map((doc) => doc.data() as AnalyticsCustomer),
+    /*
+     * The document id is the key. A settlement increments `revenue` on a month
+     * document without repeating the month on the document itself, so reading
+     * the field alone made every incrementally-written row look like
+     * `analyticsMonthly/undefined` — drift reported on correct counters.
+     */
+    monthly: monthly.docs.map(
+      (doc) => ({ ...doc.data(), month: doc.id }) as AnalyticsMonth
+    ),
+    customers: customers.docs.map(
+      (doc) => ({ ...doc.data(), userId: doc.id }) as AnalyticsCustomer
+    ),
   };
 }
 
