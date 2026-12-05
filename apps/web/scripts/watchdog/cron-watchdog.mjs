@@ -22,10 +22,11 @@
  * so scripts can share it without pulling `server-only`.
  */
 
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getFirestore } from "firebase-admin/firestore";
 
 import {
+  CI_ONLY_SCHEDULES,
   CRON_HEARTBEAT_COLLECTION,
   CRON_HEARTBEAT_DOC,
   CRON_JOBS,
@@ -68,6 +69,47 @@ export function computeStaleJobs(heartbeats, now = Date.now()) {
       });
     }
   }
+  return stale;
+}
+
+/**
+ * Which scheduled workflows have not produced a run inside their window.
+ *
+ * These jobs have no heartbeat to read (see `CI_ONLY_SCHEDULES`), so the only
+ * evidence they ran is the GitHub run history. `runs` maps a workflow file to
+ * its newest run — `null` when it has never run, `undefined` when the lookup
+ * failed. An unknown is not judged: a `gh` hiccup must not page every fifteen
+ * minutes, and `main` goes red separately when every lookup failed.
+ */
+export function computeStaleSchedules(runs, now = Date.now()) {
+  const stale = [];
+
+  for (const [workflowFile, { staleAfterMs }] of Object.entries(
+    CI_ONLY_SCHEDULES
+  )) {
+    const run = runs[workflowFile];
+    if (run === undefined) continue;
+
+    if (run === null) {
+      stale.push({ workflow: workflowFile, ageMinutes: null, lastRunAt: null });
+      continue;
+    }
+
+    const startedAt = Date.parse(run.createdAt);
+    if (Number.isNaN(startedAt)) {
+      stale.push({ workflow: workflowFile, ageMinutes: null, lastRunAt: null });
+      continue;
+    }
+
+    if (now - startedAt > staleAfterMs) {
+      stale.push({
+        workflow: workflowFile,
+        ageMinutes: Math.floor((now - startedAt) / 60_000),
+        lastRunAt: new Date(startedAt).toISOString(),
+      });
+    }
+  }
+
   return stale;
 }
 
@@ -130,6 +172,56 @@ async function dispatchWorkflow(workflowFile) {
   );
 }
 
+/**
+ * The newest run of a workflow, or `null` when it has never run.
+ *
+ * Throws when `gh` itself fails, so the caller can tell "there is no run" apart
+ * from "the question could not be asked" — the first is what this check is for,
+ * the second must not be reported as staleness.
+ */
+async function readLatestRun(workflowFile) {
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync(
+    "gh",
+    [
+      "run",
+      "list",
+      "--workflow",
+      workflowFile,
+      "--limit",
+      "1",
+      "--json",
+      "createdAt,status",
+    ],
+    { encoding: "utf8" }
+  ).trim();
+
+  const [run] = JSON.parse(out || "[]");
+  return run ? { createdAt: run.createdAt, status: run.status } : null;
+}
+
+/** Latest run per workflow that has no heartbeat, plus how many lookups failed. */
+async function readLatestRuns() {
+  const runs = {};
+  let failures = 0;
+
+  for (const workflowFile of Object.keys(CI_ONLY_SCHEDULES)) {
+    try {
+      runs[workflowFile] = await readLatestRun(workflowFile);
+    } catch (error) {
+      failures += 1;
+      runs[workflowFile] = undefined;
+      console.warn(
+        `could not read the latest run of ${workflowFile}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  return { runs, failures, total: Object.keys(CI_ONLY_SCHEDULES).length };
+}
+
 async function alert({ color, title, detail }) {
   if (!process.env.ALERT_WEBHOOK_URL) {
     console.log(`ALERT_WEBHOOK_URL unset; would alert (${color}): ${title}`);
@@ -181,36 +273,78 @@ async function main() {
 
   if (heartbeats === null) {
     console.log(
-      `no heartbeat document yet at system/${CRON_HEARTBEAT_DOC}; nothing to judge.`
+      `no heartbeat document yet at system/${CRON_HEARTBEAT_DOC}; only the workflows without a heartbeat can be judged.`
     );
+    heartbeats = {};
+  }
+
+  /*
+   * Two sources, because they answer the same question about different jobs. A
+   * heartbeat says a production job last succeeded; the run history says a
+   * workflow that reads no production data at all was scheduled and ran. Both
+   * are re-dispatched the same way, so they are handled as one list.
+   */
+  const { runs, failures, total } = await readLatestRuns();
+
+  if (failures === total) {
+    const detail = `The cron watchdog could not read the run history of any scheduled workflow (${total} checked). A schedule that stopped running is invisible from here, which is the failure this check exists to catch; check that \`gh\` can list workflow runs.`;
+    console.error(detail);
+    await alert({
+      color: "red",
+      title: "Cron watchdog cannot read the schedule history",
+      detail,
+    });
+    process.exitCode = 1;
     return;
   }
 
   const stale = computeStaleJobs(heartbeats);
-  if (stale.length === 0) {
-    console.log("all scheduled jobs are within their freshness windows.");
+  const staleSchedules = computeStaleSchedules(runs);
+
+  const targets = [...stale, ...staleSchedules]
+    .map((entry) =>
+      entry.job
+        ? {
+            label: entry.job,
+            workflowFile: JOB_WORKFLOWS[entry.job],
+            ageMinutes: entry.ageMinutes,
+          }
+        : {
+            label: entry.workflow,
+            workflowFile: entry.workflow,
+            ageMinutes: entry.ageMinutes,
+          }
+    )
+    .filter((target) => {
+      if (target.workflowFile) return true;
+      console.warn(`no workflow mapped for job ${target.label}; skipping`);
+      return false;
+    });
+
+  if (targets.length === 0) {
+    console.log(
+      "all scheduled jobs are within their freshness windows " +
+        `(${Object.keys(CRON_JOBS).length} heartbeat job(s), ${total} workflow(s) without one).`
+    );
     return;
   }
 
   const dispatched = [];
   const skipped = [];
-  for (const entry of stale) {
-    const workflowFile = JOB_WORKFLOWS[entry.job];
-    if (!workflowFile) {
-      console.warn(`no workflow mapped for job ${entry.job}; skipping`);
+  for (const target of targets) {
+    if (!(await workflowIdle(target.workflowFile))) {
+      skipped.push(
+        `${target.label} (${target.workflowFile} already has a live run)`
+      );
       continue;
     }
-    if (!(await workflowIdle(workflowFile))) {
-      skipped.push(`${entry.job} (${workflowFile} already has a live run)`);
-      continue;
-    }
-    dispatchWorkflow(workflowFile);
-    dispatched.push(`${entry.job} -> ${workflowFile}`);
+    dispatchWorkflow(target.workflowFile);
+    dispatched.push(`${target.label} -> ${target.workflowFile}`);
     console.log(
-      `dispatched ${workflowFile} for stale job ${entry.job}` +
-        (entry.ageMinutes === null
+      `dispatched ${target.workflowFile} for stale job ${target.label}` +
+        (target.ageMinutes === null
           ? " (never reported)"
-          : ` (last success ${entry.ageMinutes}m ago)`)
+          : ` (last success ${target.ageMinutes}m ago)`)
     );
   }
 
@@ -230,6 +364,14 @@ async function main() {
   }
 }
 
-// The placeholder above is never used; firebase-admin's default app handle is
-// obtained through initializeApp + Firestore below.
-await main();
+/*
+ * Run only when executed, never on import: the unit suite imports
+ * `computeStaleSchedules` from this file, and a module-level `main()` would send
+ * it to Firestore and `gh` on every import.
+ */
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  await main();
+}

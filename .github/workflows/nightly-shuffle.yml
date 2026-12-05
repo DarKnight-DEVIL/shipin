@@ -82,3 +82,25 @@ jobs:
           UPSTASH_REDIS_REST_URL: ""
           UPSTASH_REDIS_REST_TOKEN: ""
           NODE_ENV: "test"
+
+      # A red shuffle run used to reach nobody: it has no ALERT_WEBHOOK_URL and
+      # GitHub only emails watchers, so ordering leaks sat red for two nights
+      # before anyone looked. The shuffle is the only job that can find this
+      # class of bug, which makes a silent failure the expensive kind.
+      - name: Report a failed run
+        if: failure()
+        run: |
+          {
+            echo "### Nightly shuffled run failed"
+            echo ""
+            echo "A file-order-dependent failure: the same tests pass in CI's fixed"
+            echo "order, so something holds state across files (a module-level cache,"
+            echo "a mock that is not reset, a singleton created once). The seed in the"
+            echo "summary replays this exact order locally."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs               --title "Nightly shuffled test run failed"               --detail "A test file depends on the order files ran in. The job summary names the seed to replay it with."               --color red
+          else
+            echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
+          fi

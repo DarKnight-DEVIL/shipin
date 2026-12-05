@@ -63,4 +63,58 @@ export const CRON_JOBS = {
  * Firestore write access to stay in it. See docs/OPERATIONS.md -> Scheduled jobs.
  */
 
+/**
+ * Scheduled workflows that must never record a heartbeat, and how often each is
+ * supposed to run.
+ *
+ * A skipped run has to be visible, and for these jobs the heartbeat is the wrong
+ * instrument: none of them reads production data, so the document would describe
+ * nothing, and writing it would mean handing Firestore access to a workflow that
+ * deliberately has none. The cron watchdog judges them from the GitHub run
+ * history instead — a schedule with no run inside `staleAfterMs` is re-dispatched
+ * — which needs no credential beyond the `actions: write` the watchdog already
+ * holds.
+ *
+ * `everyMs` is the nominal cadence and `staleAfterMs` allows one missed tick: two
+ * days for a daily job, five for the twice-weekly one, nine for the weekly, and
+ * enough slack on the monthly and quarterly ones that a GitHub delay does not
+ * page.
+ */
+export const CI_ONLY_SCHEDULES = {
+  "nightly-shuffle.yml": {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 48 * 60 * MINUTE,
+  },
+  "provider-contract-daily.yml": {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 48 * 60 * MINUTE,
+  },
+  "dependency-gate.yml": {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 48 * 60 * MINUTE,
+  },
+  "perf-budget.yml": {
+    // Monday and Thursday: the longest gap between two ticks is four days.
+    everyMs: 84 * 60 * MINUTE,
+    staleAfterMs: 5 * 24 * 60 * MINUTE,
+  },
+  "weekly-audits.yml": {
+    everyMs: 7 * 24 * 60 * MINUTE,
+    staleAfterMs: 9 * 24 * 60 * MINUTE,
+  },
+  "credential-rotation-check.yml": {
+    everyMs: 30 * 24 * 60 * MINUTE,
+    staleAfterMs: 35 * 24 * 60 * MINUTE,
+  },
+  "restore-drill.yml": {
+    // Quarterly. It holds production credentials but restores into the
+    // emulator under a fail-closed guard, so it proves the backups rather than
+    // sweeping production data.
+    everyMs: 91 * 24 * 60 * MINUTE,
+    staleAfterMs: 100 * 24 * 60 * MINUTE,
+  },
+} as const;
+
+export type CiOnlyWorkflow = keyof typeof CI_ONLY_SCHEDULES;
+
 export type CronJob = keyof typeof CRON_JOBS;
