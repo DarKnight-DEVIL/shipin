@@ -35,6 +35,9 @@ const h = vi.hoisted(() => {
   });
 
   const adminDb = {
+    // The settlement writes the analytics counters through `adminDb.doc(path)`,
+    // so the double answers it; the reference only ever reaches `set`.
+    doc: (path: string) => makeRef(path),
     collection: (name: string) => ({
       doc: (id?: string) => makeRef(`${name}/${id ?? `auto-${++autoId}`}`),
     }),

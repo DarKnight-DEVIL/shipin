@@ -17,14 +17,11 @@ import crypto from "crypto";
 
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
-  createNotification: vi.fn(),
+  batch: vi.fn(),
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
-  adminDb: { collection: mocks.collection },
-}));
-vi.mock("@/features/notifications/services/server", () => ({
-  createNotification: mocks.createNotification,
+  adminDb: { collection: mocks.collection, batch: mocks.batch },
 }));
 vi.mock("firebase-admin/firestore", () => ({
   FieldValue: { serverTimestamp: () => "__TS__" },
@@ -32,7 +29,7 @@ vi.mock("firebase-admin/firestore", () => ({
 
 import { POST } from "./route";
 
-const CRON_SECRET = "cron-secret-value";
+const CRON_SECRET = "test-cron-secret-value";
 const past = new Date(Date.now() - 60_000).toISOString();
 const future = new Date(Date.now() + 3_600_000).toISOString();
 
@@ -84,8 +81,14 @@ interface FakeQuery {
   orderBy: (field: string, direction: string) => FakeQuery;
   limit: (size: number) => FakeQuery;
   get: () => Promise<{ docs: QuoteDoc[]; size: number }>;
-  /** The freshness heartbeat write that follows a successful run. */
-  doc: () => { set: (value: Record<string, unknown>) => Promise<void> };
+  /**
+   * Two callers reach for a document off a collection: the freshness heartbeat
+   * names its own row, and the sweep builds a notification outbox reference.
+   */
+  doc: (id?: string) => {
+    id?: string;
+    set: (value: Record<string, unknown>) => Promise<void>;
+  };
 }
 
 /** What the route asked Firestore for, per test. */
@@ -95,6 +98,43 @@ const queryCalls = {
   limit: [] as number[],
   reads: 0,
 };
+
+/**
+ * Writes the run queued, in order.
+ *
+ * The batch fake delegates each `update` to the document's own spy, so the
+ * assertions below can keep naming the row they mean while the route does one
+ * commit instead of one write per row.
+ */
+const batchState = {
+  updates: [] as Array<{ id: string; value: Record<string, unknown> }>,
+  sets: [] as Array<{ id: string; value: Record<string, unknown> }>,
+  commits: 0,
+};
+
+function mockBatch() {
+  batchState.updates = [];
+  batchState.sets = [];
+  batchState.commits = 0;
+
+  mocks.batch.mockReturnValue({
+    update: (
+      ref: { id: string; update: (v: Record<string, unknown>) => unknown },
+      value: Record<string, unknown>
+    ) => {
+      batchState.updates.push({ id: ref.id, value });
+      void ref.update(value);
+      return undefined;
+    },
+    set: (ref: { id: string }, value: Record<string, unknown>) => {
+      batchState.sets.push({ id: ref.id, value });
+    },
+    delete: () => undefined,
+    commit: async () => {
+      batchState.commits += 1;
+    },
+  });
+}
 
 /**
  * Fake the single query the sweep builds. One run performs exactly one read:
@@ -124,10 +164,11 @@ function mockRequestQuery(docs: QuoteDoc[]) {
       queryCalls.reads += 1;
       return { docs, size: docs.length };
     },
-    doc: () => ({ set: async () => {} }),
+    doc: (id?: string) => ({ id, set: async () => {} }),
   };
 
   mocks.collection.mockReturnValue(query);
+  mockBatch();
 }
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -135,7 +176,7 @@ let errorSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   vi.stubEnv("CRON_SECRET", CRON_SECRET);
   mocks.collection.mockReset();
-  mocks.createNotification.mockReset().mockResolvedValue(undefined);
+  mocks.batch.mockReset();
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -244,37 +285,53 @@ describe("POST /api/admin/requests/quotes/expire — sweep", () => {
     expect(docs[4].ref.update).not.toHaveBeenCalled();
   });
 
-  it("notifies the customer for each expired quote", async () => {
+  it("writes the notice as a plain in-app row, in the same commit as the status", async () => {
     mockRequestQuery([
       quoteDoc("r1", { userId: "u1", quote: { expiresAt: past } }),
     ]);
 
     await POST(signedCronRequest());
 
-    expect(mocks.createNotification).toHaveBeenCalledWith(
-      "u1",
-      "r1",
-      "Your quote has expired",
-      expect.stringContaining("request #r1"),
-      "quote"
-    );
+    // One commit for the whole page, not one per row.
+    expect(batchState.commits).toBe(1);
+    expect(batchState.updates).toHaveLength(1);
+
+    // The row the customer's notification list reads, written in that commit so
+    // the expiry and the notice cannot disagree.
+    expect(batchState.sets).toHaveLength(1);
+    expect(batchState.sets[0].value).toEqual({
+      userId: "u1",
+      requestId: "r1",
+      title: "Your quote has expired",
+      message: expect.stringContaining("request #r1"),
+      type: "quote",
+      read: false,
+      createdAt: "__TS__",
+    });
   });
 
-  it("keeps the expiry when the notification fails", async () => {
-    const docs = [quoteDoc("r1", { userId: "u1", quote: { expiresAt: past } })];
-    mockRequestQuery(docs);
-    mocks.createNotification.mockRejectedValue(new Error("resend down"));
+  it("notifies regardless of the customer's category preferences", async () => {
+    // The previous implementation wrote this row without consulting preferences,
+    // and it still does: the sweep never reaches `sendNotification`, so turning
+    // the quote category off cannot suppress an expiry notice.
+    mockRequestQuery([
+      quoteDoc("r1", { userId: "u1", quote: { expiresAt: past } }),
+    ]);
 
-    const response = await POST(signedCronRequest());
-    const body = await response.json();
+    await POST(signedCronRequest());
 
-    expect(body.expired).toBe(1);
-    expect(docs[0].ref.update).toHaveBeenCalled();
-    expect(
-      errorSpy.mock.calls.some((call: unknown[]) =>
-        String(call[0]).includes("Failed to send quote-expiry notification")
-      )
-    ).toBe(true);
+    expect(batchState.sets).toHaveLength(1);
+    expect(batchState.sets[0].value).not.toHaveProperty("channels");
+    expect(batchState.sets[0].value).not.toHaveProperty("category");
+  });
+
+  it("commits nothing when no quote has expired", async () => {
+    mockRequestQuery([]);
+
+    await POST(signedCronRequest());
+
+    expect(batchState.commits).toBe(0);
+    expect(batchState.sets).toEqual([]);
   });
 
   it("does not cache the sweep response", async () => {

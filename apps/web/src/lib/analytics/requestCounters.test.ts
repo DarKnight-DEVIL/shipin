@@ -2,15 +2,33 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   set: vi.fn(),
+  getSummary: vi.fn(),
+  captureServerError: vi.fn(),
+  /** Flips the reference builders into the failure the payments once hit. */
+  refFactoryThrows: false,
+  /** What the summary probe finds. */
+  summaryExists: true,
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
-    doc: (path: string) => ({ id: path, set: mocks.set }),
+    doc: (path: string) => {
+      if (mocks.refFactoryThrows)
+        throw new Error("adminDb.doc is not a function");
+      return { id: path, set: mocks.set, get: mocks.getSummary };
+    },
     collection: () => ({
-      doc: (id: string) => ({ id, set: mocks.set }),
+      doc: (id: string) => {
+        if (mocks.refFactoryThrows)
+          throw new Error("adminDb.doc is not a function");
+        return { id, set: mocks.set };
+      },
     }),
   },
+}));
+
+vi.mock("@/lib/errorTracking", () => ({
+  captureServerError: mocks.captureServerError,
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
@@ -59,6 +77,12 @@ const written = (id: string) => {
 
 beforeEach(() => {
   mocks.set.mockReset();
+  mocks.captureServerError.mockReset().mockResolvedValue(undefined);
+  mocks.refFactoryThrows = false;
+  mocks.summaryExists = true;
+  mocks.getSummary
+    .mockReset()
+    .mockImplementation(async () => ({ exists: mocks.summaryExists }));
 });
 
 describe("requestCounterDelta", () => {
@@ -168,5 +192,155 @@ describe("applyRequestCounterDelta", () => {
     applyRequestCounterDelta(writer, requestCounterDelta(paid, { ...paid }));
 
     expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  /*
+   * The counters share a commit with money movement. A reference that cannot be
+   * built used to throw straight through the settlement transaction and turn a
+   * captured PayPal payment into a 500 — which is exactly how 15 payment tests
+   * went red. A counter is a derived view; it must never be able to abort money.
+   */
+  it("returns applied: false instead of throwing when a reference cannot be built", () => {
+    mocks.refFactoryThrows = true;
+
+    const result = applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    expect(result.applied).toBe(false);
+    expect(result.error).toContain("adminDb.doc is not a function");
+  });
+
+  it("reports the drift once, under one fingerprint, without alerting per payment", () => {
+    mocks.refFactoryThrows = true;
+
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    expect(mocks.captureServerError).toHaveBeenCalledTimes(1);
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        category: "payment-drift",
+        code: "ANALYTICS_COUNTER_DRIFT",
+        fingerprint: "analytics-counters:apply",
+      })
+    );
+  });
+
+  it("still applies the delta when nothing fails", () => {
+    const result = applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    expect(result).toEqual({ applied: true });
+    expect(written("analytics/current")).toMatchObject({ revenue: "inc:120" });
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * A project where migration 009 has never run. `analytics/current` is absent, so
+ * increments would create month and customer documents that read as a summary and
+ * are not one — a dev project was found in exactly that state. Each test starts a
+ * fresh module instance because the presence cache lives in module scope.
+ */
+describe("applyRequestCounterDelta — summary document missing", () => {
+  const freshModule = async () => {
+    vi.resetModules();
+    return import("./requestCounters");
+  };
+
+  it("still writes the first delta, because absence is not known yet", async () => {
+    mocks.summaryExists = false;
+    const { applyRequestCounterDelta, requestCounterDelta } =
+      await freshModule();
+
+    const result = applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    // The probe runs off the critical path: a settlement cannot wait for a read.
+    expect(result).toEqual({ applied: true });
+    expect(written("analytics/current")).toMatchObject({ revenue: "inc:120" });
+  });
+
+  it("stops writing once the probe has seen the summary missing", async () => {
+    mocks.summaryExists = false;
+    const { applyRequestCounterDelta, requestCounterDelta } =
+      await freshModule();
+
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+    await vi.waitFor(() => expect(mocks.getSummary).toHaveBeenCalled());
+
+    mocks.set.mockClear();
+
+    const second = applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    // Nothing is written into a half-initialised summary; migration 009 rebuilds
+    // the counters from `requests`, so a skipped increment is recoverable.
+    expect(second).toMatchObject({ applied: false, skipped: true });
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it("reports the missing backfill once, not once per payment", async () => {
+    mocks.summaryExists = false;
+    const { applyRequestCounterDelta, requestCounterDelta } =
+      await freshModule();
+
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+    await vi.waitFor(() => expect(mocks.getSummary).toHaveBeenCalled());
+
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    const backfillReports = mocks.captureServerError.mock.calls.filter(
+      ([, options]) =>
+        (options as { code?: string }).code === "ANALYTICS_NOT_BACKFILLED"
+    );
+
+    expect(backfillReports).toHaveLength(1);
+  });
+
+  it("keeps writing when the summary exists", async () => {
+    mocks.summaryExists = true;
+    const { applyRequestCounterDelta, requestCounterDelta } =
+      await freshModule();
+
+    applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+    await vi.waitFor(() => expect(mocks.getSummary).toHaveBeenCalled());
+
+    mocks.set.mockClear();
+
+    const second = applyRequestCounterDelta(
+      writer,
+      requestCounterDelta(awaitingPayment, paid)
+    );
+
+    expect(second).toEqual({ applied: true });
+    expect(mocks.set).toHaveBeenCalled();
   });
 });

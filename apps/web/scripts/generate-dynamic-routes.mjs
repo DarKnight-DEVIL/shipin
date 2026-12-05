@@ -32,6 +32,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { format, resolveConfig } from "prettier";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const NEXT_DIR = path.join(ROOT, ".next");
@@ -175,6 +176,17 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = ${JSON.stringify(preren
 export const SHARED_INLINE_SCRIPT_HASHES: readonly string[] = ${JSON.stringify(sharedInlineScriptHashes, null, 2)};
 `;
 
+/*
+ * Format before comparing and writing. The output is a checked-in file under
+ * `src`, so prettier owns its formatting (pre-commit formats it). Writing the
+ * unformatted template instead left the working tree dirty after every run and
+ * made the comparison below report a refresh that had not happened.
+ */
+const formatted = await format(file, {
+  ...(await resolveConfig(OUTPUT)),
+  filepath: OUTPUT,
+});
+
 /** Reads one `export const NAME` array back out of the previously written file. */
 function readArray(source, name) {
   const match = source?.match(
@@ -192,7 +204,7 @@ function readArray(source, name) {
 }
 
 const previous = existsSync(OUTPUT) ? readFileSync(OUTPUT, "utf8") : null;
-writeFileSync(OUTPUT, file);
+writeFileSync(OUTPUT, formatted);
 
 const summary = `${routes.length} route(s)${routes.length ? ` (${routes.join(", ")})` : ""}`;
 
@@ -215,7 +227,7 @@ const previousRoutes = readArray(previous, "DYNAMIC_APP_ROUTES");
 const routeDrift =
   previousRoutes !== null &&
   JSON.stringify(previousRoutes) !== JSON.stringify(routes);
-const otherDrift = previous !== null && previous !== file && !routeDrift;
+const otherDrift = previous !== null && previous !== formatted && !routeDrift;
 
 if (routeDrift && !process.env.DYNAMIC_ROUTES_ACCEPT_DRIFT) {
   console.error(

@@ -21,6 +21,13 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
+    // The settlement's counter write goes through `adminDb.doc(path)`; the
+    // reference is only handed to `transaction.set`, so it needs no behaviour.
+    doc: (path: string) => ({
+      path,
+      id: path.split("/").at(-1),
+      __kind: "counter",
+    }),
     collection: (name: string) => ({
       doc: (id?: string) => {
         if (name === "requests")
@@ -77,6 +84,9 @@ vi.mock("firebase-admin/firestore", () => ({
   FieldValue: {
     serverTimestamp: () => "__SERVER_TS__",
     arrayUnion: (value: unknown) => ({ __UNION: value }),
+    // The settlement writes the analytics counters with increments, so the double
+    // has to answer `increment` the way the sibling suites' doubles do.
+    increment: (value: number) => ({ __increment: value }),
   },
   Timestamp: { now: () => 0 },
 }));

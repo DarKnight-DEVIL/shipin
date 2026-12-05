@@ -59,7 +59,7 @@ changed, so the decision is reviewable.
 |---|---|---|---|---|
 | Retention purge | `/api/admin/compliance/retention/purge` (requests, tickets, users, logs) | `PAGE_SIZE` + cursor loop | **internal** | Each run deletes a page and reports counts |
 | Payment reconciliation | `/api/admin/payments/reconcile` | `PAGE_SIZE` × `MAX_PAGES` | **internal** | A full final page sets `scan.truncated`, which the report/alerts carry |
-| Quote expiry cron | `/api/admin/requests/quotes/expire` | `SWEEP_LIMIT` | **internal** | Marks up to N per hourly run; the next run continues the backlog |
+| Quote expiry cron | `/api/admin/requests/quotes/expire` | `SWEEP_LIMIT` | **internal** | Marks up to N per hourly run; the next run continues the backlog. The page is written in one batched commit — the status change and the in-app notification row together — and the notice is written directly to `notifications` rather than through `sendNotification`, so it keeps arriving regardless of the customer's category preferences |
 | Notification outbox drain | `/api/admin/notifications/outbox/drain` | `OUTBOX_DRAIN_LIMIT` (50) | **internal** | A delivered entry is deleted, so each hourly run drains from the head; a failed one keeps its row and is retried after its backoff. One run also stops starting sends once `OUTBOX_DRAIN_BUDGET_MS` is spent - the 60s route ceiling minus one worst-case send - so a large backlog is spread across runs instead of the function being ended mid-send |
 | Tracking lookups | `findRequest` (`features/shipments/services/trackingSync.ts`) | `limit(1)` ×2 | **internal** | Uniqueness probe, not a list |
 | Open rights request check | `retentionOps.ts` | `limit(1)` | **internal** | Existence probe |

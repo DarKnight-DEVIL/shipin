@@ -12,6 +12,39 @@ interface Props {
   onUploadSuccess?: () => void | Promise<void>;
 }
 
+/** How many photos are in flight at once during a batch upload. */
+const UPLOAD_CONCURRENCY = 3;
+
+/**
+ * Runs `task` for every item with at most `limit` running at once.
+ *
+ * Results keep their input order. The first rejection rejects the batch: a
+ * half-uploaded inspection set is reported to the operator, who retries the
+ * whole selection rather than reasoning about which photos landed.
+ */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await task(items[index]);
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => worker())
+  );
+
+  return results;
+}
+
 export default function InspectionPhotos({
   requestId,
   onUploadSuccess,
@@ -38,41 +71,47 @@ export default function InspectionPhotos({
 
       const appCheckToken = await getAppCheckToken();
 
-      const objectKeys: string[] = [];
+      const objectKeys = await mapWithConcurrency(
+        files,
+        UPLOAD_CONCURRENCY,
+        async (file) => {
+          const formData = new FormData();
 
-      for (const file of files) {
-        const formData = new FormData();
+          formData.append("file", file);
+          formData.append("requestId", requestId);
 
-        formData.append("file", file);
-        formData.append("requestId", requestId);
+          const response = await fetch("/api/r2/upload", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              // The route runs the shared auth gate, which verifies App Check
+              // when enforcement is on. Null (App Check unconfigured) sends none.
+              ...(appCheckToken
+                ? { "X-Firebase-AppCheck": appCheckToken }
+                : {}),
+            },
+            body: formData,
+          });
 
-        const response = await fetch("/api/r2/upload", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-            // The route runs the shared auth gate, which verifies App Check
-            // when enforcement is on. Null (App Check unconfigured) sends none.
-            ...(appCheckToken ? { "X-Firebase-AppCheck": appCheckToken } : {}),
-          },
-          body: formData,
-        });
+          const result = await response.json();
 
-        const result = await response.json();
+          if (!response.ok || !result.success || !result.key) {
+            throw new Error(
+              result.error || "Unable to upload inspection photo."
+            );
+          }
 
-        if (!response.ok || !result.success || !result.key) {
-          throw new Error(result.error || "Unable to upload inspection photo.");
+          return result.key as string;
         }
-
-        objectKeys.push(result.key);
-      }
+      );
 
       /*
        * Store the private R2 object keys
        * in the request document.
        * saveInspectionPhoto expects a single photo object with id, url, and optional caption.
        */
-      for (const key of objectKeys) {
-        await adminApi<void>(
+      await mapWithConcurrency(objectKeys, UPLOAD_CONCURRENCY, (key) =>
+        adminApi<void>(
           `/api/admin/requests/${requestId}/warehouse/inspection/photos`,
           {
             method: "POST",
@@ -82,8 +121,8 @@ export default function InspectionPhotos({
               caption: "",
             },
           }
-        );
-      }
+        )
+      );
 
       setFiles([]);
 

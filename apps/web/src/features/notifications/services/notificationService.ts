@@ -2,6 +2,8 @@ import "server-only";
 
 import { childLogger } from "../../../lib/logger";
 
+import { FieldValue } from "firebase-admin/firestore";
+
 import { adminDb } from "@/lib/firebaseAdmin";
 import { sendWhatsAppTemplate, getWhatsAppStatus } from "@/lib/whatsapp";
 import { isKnownWhatsAppTemplate } from "@/features/notifications/templates";
@@ -188,7 +190,16 @@ export async function sendNotification({
 
         read: false,
 
-        createdAt: new Date(),
+        /*
+         * A server timestamp, not `new Date()`.
+         *
+         * The list is ordered on this field, and the process clock is not the
+         * authority on when an event happened: two notifications written in the
+         * same second by different instances could land in the wrong order, and a
+         * skewed instance could file a row in the future. Every other writer of
+         * this collection (`createNotification`) already uses the sentinel.
+         */
+        createdAt: FieldValue.serverTimestamp(),
       });
     } catch (error) {
       console.error("In-app notification failed:", error);
