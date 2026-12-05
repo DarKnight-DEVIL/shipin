@@ -54,4 +54,13 @@ export const CRON_JOBS = {
   },
 } as const;
 
+/*
+ * A scheduled workflow is deliberately absent from this table while it does not
+ * read production data — `nightly-shuffle.yml` (the local suite, with literal
+ * `test` credentials) and `provider-contract-daily.yml` (PayPal sandbox and one
+ * R2 `contract/` object). A heartbeat from a job like that would report the
+ * system healthy on the strength of a passing test, and would mean granting
+ * Firestore write access to stay in it. See docs/OPERATIONS.md -> Scheduled jobs.
+ */
+
 export type CronJob = keyof typeof CRON_JOBS;
