@@ -53,6 +53,13 @@ const ALLOWLIST = [
       "Commercial licence not declared in the published manifest; same subscription as @splinetool/react-spline.",
   },
   {
+    package: "sentry",
+    license: "FSL-1.1-Apache-2.0",
+    expires: "2027-03-31",
+    reason:
+      "Source-available, not OSI-open: FSL forbids competing use and converts to Apache-2.0 after two years. Reached transitively through @sentry/nextjs -> @sentry/bundler-plugins (MIT), so it is build-time tooling only - it is not distributed to clients and not served at runtime, which is the use FSL restricts. Re-confirm when the Sentry SDK is next upgraded.",
+  },
+  {
     package: "limiter",
     license: MISSING,
     expires: "2027-03-31",
