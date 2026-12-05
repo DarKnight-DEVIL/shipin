@@ -26,6 +26,7 @@
     "test:rules": "npm run test:rules --workspace=@shipin/web",
     "test:admin": "npm run test:admin --workspace=@shipin/web",
     "emulators": "npx --yes firebase-tools@15.36.0 --config firebase.json emulators:exec --ui --only firestore,auth \"npm run dev\"",
+    "deploy:firestore": "npx --yes firebase-tools@15.36.0 --config firebase.json deploy --only firestore:indexes,firestore:rules",
     "test:e2e": "npm run test:e2e --workspace=@shipin/web",
     "test:e2e:local": "npm run test:e2e:local --workspace=@shipin/web --",
     "test:e2e:signed-in": "npm run test:e2e:signed-in --workspace=@shipin/web --",

@@ -377,6 +377,26 @@ Note the ordering: if a rollback touches both code and rules, deploy the
 **code first**, because old code may rely on old rules but new code must not
 run against rules that reject its writes.
 
+### Firestore indexes deploy separately
+
+`firestore.indexes.json` is the only place a composite index is declared.
+`npm run check:firestore-indexes` fails CI when a query needs an index that is
+not declared there, and rejects entries Firestore would refuse at deploy time
+(a one-field "composite" index, an index nothing queries). The declarations are
+not shipped by the app deploy: Vercel builds the Next.js app and never touches
+the Firebase project.
+
+A query whose index is missing does not degrade — Firestore rejects it with
+`FAILED_PRECONDITION` and the route returns 500. So the index goes out
+**before** the code that uses it:
+
+```bash
+npm run deploy:firestore          # firestore:indexes + firestore:rules
+```
+
+The CLI waits for index builds to finish, and a build over a large collection is
+not instant, so run this ahead of the deployment window rather than during it.
+
 ### Environment variables
 
 Changing a Vercel env var requires a redeploy to take effect. Record the
