@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   addressGet: vi.fn(),
   profileGet: vi.fn(),
   add: vi.fn(),
+  set: vi.fn(),
+  commit: vi.fn(),
   claimIdempotentRequest: vi.fn(),
   releaseIdempotentClaim: vi.fn(),
   rememberIdempotentResponse: vi.fn(),
@@ -30,11 +32,17 @@ const collections = vi.hoisted(
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: (name: string) => collections[name],
+    // Analytics counters are addressed by path, not through a collection.
+    doc: (path: string) => ({ id: path, set: mocks.set }),
+    batch: () => ({ set: mocks.set, commit: mocks.commit }),
   },
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__SERVER_TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import { POST } from "./route";
@@ -63,7 +71,10 @@ const users = (
 };
 
 const requests = () => {
-  collections["requests"] = { doc: vi.fn(), add: mocks.add };
+  collections["requests"] = {
+    doc: vi.fn(() => ({ id: "req-new" })),
+    add: mocks.add,
+  };
 };
 
 const body = {
@@ -93,7 +104,9 @@ beforeEach(() => {
   });
   mocks.addressGet.mockReset();
   mocks.profileGet.mockReset();
-  mocks.add.mockReset().mockResolvedValue({ id: "req-new" });
+  mocks.set.mockReset();
+  mocks.commit.mockReset().mockResolvedValue(undefined);
+  requests();
   mocks.claimIdempotentRequest
     .mockReset()
     .mockResolvedValue({ kind: "claimed" });
@@ -120,7 +133,7 @@ describe("POST /api/requests", () => {
       requestId: "req-new",
     });
 
-    const created = mocks.add.mock.calls[0][0];
+    const created = mocks.set.mock.calls[0][1];
     expect(created).toMatchObject({
       userId: "user-1",
       email: "user@example.com",
@@ -160,7 +173,7 @@ describe("POST /api/requests", () => {
       requestId: "req-original",
     });
     // The replay must not create anything.
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("refuses a concurrent duplicate while the first is still writing", async () => {
@@ -174,7 +187,7 @@ describe("POST /api/requests", () => {
     await expect(response.json()).resolves.toMatchObject({
       code: "IDEMPOTENCY_IN_PROGRESS",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("releases the claim when the write fails, so the retry is not refused", async () => {
@@ -190,7 +203,7 @@ describe("POST /api/requests", () => {
     mocks.releaseIdempotentClaim.mockImplementation(async () => {
       held = false;
     });
-    mocks.add.mockRejectedValue(new Error("firestore unavailable"));
+    mocks.commit.mockRejectedValue(new Error("firestore unavailable"));
 
     const failed = await POST(
       post(undefined, { "idempotency-key": "intent-key-fail" })
@@ -204,7 +217,8 @@ describe("POST /api/requests", () => {
       token: "claim-1",
     });
 
-    mocks.add.mockResolvedValue({ id: "req-after-retry" });
+    collections["requests"].doc = vi.fn(() => ({ id: "req-after-retry" }));
+    mocks.commit.mockResolvedValue(undefined);
 
     const retry = await POST(
       post(undefined, { "idempotency-key": "intent-key-fail" })
@@ -236,7 +250,7 @@ describe("POST /api/requests", () => {
     expect(response.status).toBe(201);
     expect(mocks.claimIdempotentRequest).not.toHaveBeenCalled();
     expect(mocks.rememberIdempotentResponse).not.toHaveBeenCalled();
-    expect(mocks.add).toHaveBeenCalledTimes(1);
+    expect(mocks.commit).toHaveBeenCalledTimes(1);
   });
 
   it("rejects unauthenticated callers", async () => {
@@ -247,7 +261,7 @@ describe("POST /api/requests", () => {
     const response = await POST(post());
 
     expect(response.status).toBe(401);
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("blocks an under-18 account without parental consent", async () => {
@@ -261,7 +275,7 @@ describe("POST /api/requests", () => {
       error:
         "Users under 18 require verified parental consent per DPDP Act 2023",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("blocks an account with no date of birth on file", async () => {
@@ -274,7 +288,7 @@ describe("POST /api/requests", () => {
       code: "DOB_REQUIRED",
       error: "Add your date of birth to your profile before placing a request.",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("enforces the SKU cap", async () => {
@@ -295,7 +309,7 @@ describe("POST /api/requests", () => {
       code: "INVALID_REQUEST_BODY",
       error: "A request can include up to 3 products.",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("rejects an empty item list", async () => {
@@ -305,7 +319,7 @@ describe("POST /api/requests", () => {
     await expect(response.json()).resolves.toMatchObject({
       error: "Add at least one product.",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a missing address", async () => {
@@ -317,7 +331,7 @@ describe("POST /api/requests", () => {
     await expect(response.json()).resolves.toMatchObject({
       error: "Address not found.",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("reads the address from the caller's own address book", async () => {
@@ -329,7 +343,7 @@ describe("POST /api/requests", () => {
     // uid, so the route cannot be used to read somebody else's address.
     expect(response.status).toBe(404);
     expect(mocks.addressGet).toHaveBeenCalled();
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("rejects a malformed body", async () => {
@@ -339,7 +353,7 @@ describe("POST /api/requests", () => {
     await expect(response.json()).resolves.toMatchObject({
       code: "INVALID_REQUEST_BODY",
     });
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("rejects an unreadable body", async () => {
@@ -351,7 +365,7 @@ describe("POST /api/requests", () => {
     );
 
     expect(response.status).toBe(400);
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.commit).not.toHaveBeenCalled();
   });
 
   it("falls back to the profile email when the token has none", async () => {
@@ -362,7 +376,7 @@ describe("POST /api/requests", () => {
 
     await POST(post());
 
-    expect(mocks.add.mock.calls[0][0].email).toBe("profile@example.com");
+    expect(mocks.set.mock.calls[0][1].email).toBe("profile@example.com");
   });
 
   it("defaults the service selections when the body omits them", async () => {
@@ -370,7 +384,7 @@ describe("POST /api/requests", () => {
 
     await POST(post(withoutServices));
 
-    expect(mocks.add.mock.calls[0][0].serviceSelections).toEqual({
+    expect(mocks.set.mock.calls[0][1].serviceSelections).toEqual({
       inspection: "standard",
       shippingPreference: "approval",
     });

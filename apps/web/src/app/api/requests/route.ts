@@ -12,6 +12,10 @@ import {
   rememberIdempotentResponse,
 } from "@/lib/idempotency";
 import { withErrorHandler } from "@/utils/errors";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -152,7 +156,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   let docRef: { id: string };
 
   try {
-    docRef = await adminDb.collection("requests").add({
+    const requestRef = adminDb.collection("requests").doc();
+    const newRequest = {
       userId: auth.profile.uid,
       email:
         typeof auth.token.email === "string" && auth.token.email
@@ -171,7 +176,26 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       schemaVersion: 1,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
-    });
+    };
+
+    /*
+     * The request and its counters commit together. `createdAt` is a server
+     * timestamp, which the delta cannot read, so the month is taken from the
+     * clock at write time — the same instant, and a month boundary is worth a
+     * page refresh, not a second write.
+     */
+    const batch = adminDb.batch();
+    batch.set(requestRef, newRequest);
+    applyRequestCounterDelta(
+      batch,
+      requestCounterDelta(null, {
+        ...newRequest,
+        createdAt: { toDate: () => new Date() },
+      })
+    );
+    await batch.commit();
+
+    docRef = requestRef;
   } catch (error) {
     if (claimToken) {
       await releaseIdempotentClaim({ ...replayScope, token: claimToken });
