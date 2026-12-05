@@ -41,6 +41,17 @@ export const CRON_JOBS = {
     everyMs: 24 * 60 * MINUTE,
     staleAfterMs: 30 * 60 * MINUTE,
   },
+  /*
+   * The analytics counter check is a scheduled *verifier*: no route of its own,
+   * no writes, so the command that runs it records this heartbeat itself (see
+   * `scripts/migrations/migration-runner.ts --heartbeat`). Without it a skipped
+   * run is invisible, and a check that never ran reads exactly like a check that
+   * found nothing.
+   */
+  analyticsDrift: {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 30 * 60 * MINUTE,
+  },
 } as const;
 
 export type CronJob = keyof typeof CRON_JOBS;

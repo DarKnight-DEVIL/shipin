@@ -40,6 +40,7 @@ const JOB_WORKFLOWS = {
   walletInvariants: "wallet-invariants-cron.yml",
   retentionPurge: "retention-purge.yml",
   firestoreBackup: "firestore-backup.yml",
+  analyticsDrift: "analytics-drift-cron.yml",
 };
 
 /**
