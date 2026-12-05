@@ -179,19 +179,17 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     };
 
     /*
-     * The request and its counters commit together. `createdAt` is a server
-     * timestamp, which the delta cannot read, so the month is taken from the
-     * clock at write time — the same instant, and a month boundary is worth a
-     * page refresh, not a second write.
+     * The request and its counters commit together. The delta never needs the
+     * date here: a request is created as `submitted`, and the counters only
+     * read `createdAt` for a paid status, so the server-timestamp sentinel is
+     * dropped rather than faked. If creation ever writes a paid status, derive
+     * the month from the clock at write time and add it back.
      */
     const batch = adminDb.batch();
     batch.set(requestRef, newRequest);
     applyRequestCounterDelta(
       batch,
-      requestCounterDelta(null, {
-        ...newRequest,
-        createdAt: { toDate: () => new Date() },
-      })
+      requestCounterDelta(null, { ...newRequest, createdAt: undefined })
     );
     await batch.commit();
 
