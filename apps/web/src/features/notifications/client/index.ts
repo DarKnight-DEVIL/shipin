@@ -4,6 +4,7 @@ import {
   where,
   limit,
   startAfter,
+  getCountFromServer,
   getDocs,
   orderBy,
   onSnapshot,
@@ -60,21 +61,55 @@ export interface NotificationPage {
   hasMore: boolean;
 }
 
+export type NotificationFilter =
+  "all" | "unread" | "orders" | "payments" | "shipping" | "support";
+
+/**
+ * The notification types behind each chip.
+ *
+ * These live beside the query because they are now a query constraint: a chip
+ * selects a page of matching notifications rather than hiding rows that were
+ * downloaded anyway. The lists must stay within Firestore's `in` cap.
+ */
+const FILTER_TYPES: Record<
+  Exclude<NotificationFilter, "all" | "unread">,
+  readonly string[]
+> = {
+  orders: ["order", "request", "quote", "purchase"],
+  payments: ["payment"],
+  shipping: ["shipment", "shipped", "tracking", "warehouse", "delivered"],
+  support: ["support"],
+};
+
+function filterConstraint(filter: NotificationFilter) {
+  if (filter === "all") return null;
+  if (filter === "unread") return where("read", "==", false);
+
+  return where("type", "in", [...FILTER_TYPES[filter]]);
+}
+
 /**
  * One page of the customer's notification history, newest first.
  *
  * Asks for one document more than it returns: `hasMore` is then knowable
  * without a second query, and the last returned document is the cursor for the
- * next page.
+ * next page. `filter` is part of the query, so a filtered page holds matching
+ * notifications rather than whichever matches happen to be loaded.
  */
 export async function getNotificationPage(
   userId: string,
-  cursor: QueryDocumentSnapshot | null = null
+  {
+    filter = "all",
+    cursor = null,
+  }: { filter?: NotificationFilter; cursor?: QueryDocumentSnapshot | null } = {}
 ): Promise<NotificationPage> {
   try {
+    const constraint = filterConstraint(filter);
+
     const q = query(
       collection(db, "notifications"),
       where("userId", "==", userId),
+      ...(constraint ? [constraint] : []),
       orderBy("createdAt", "desc"),
       ...(cursor ? [startAfter(cursor)] : []),
       // firestore-list: pagination — `hasMore` and `nextCursor` continue the history.
@@ -90,6 +125,30 @@ export async function getNotificationPage(
       nextCursor: hasMore ? (page.at(-1) ?? null) : null,
       hasMore,
     };
+  } catch (error) {
+    throw toShipINError(error);
+  }
+}
+
+/**
+ * How many notifications are unread, counted by Firestore.
+ *
+ * The page's list is filtered by the active chip, so it cannot count unread rows
+ * for the header or decide whether "Mark all read" applies. A count aggregate
+ * answers that without downloading the rows; a filter with no ordering needs no
+ * composite index.
+ */
+export async function getUnreadCount(userId: string): Promise<number> {
+  try {
+    const snapshot = await getCountFromServer(
+      query(
+        collection(db, "notifications"),
+        where("userId", "==", userId),
+        where("read", "==", false)
+      )
+    );
+
+    return snapshot.data().count;
   } catch (error) {
     throw toShipINError(error);
   }

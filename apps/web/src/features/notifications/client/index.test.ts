@@ -4,6 +4,7 @@ import type { QueryDocumentSnapshot } from "firebase/firestore";
 const mocks = vi.hoisted(() => ({
   getDocs: vi.fn(),
   getDoc: vi.fn(),
+  getCountFromServer: vi.fn(),
   onSnapshot: vi.fn(),
   customerApi: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("firebase/firestore", () => ({
   startAfter: vi.fn(() => ({})),
   getDocs: mocks.getDocs,
   getDoc: mocks.getDoc,
+  getCountFromServer: mocks.getCountFromServer,
   onSnapshot: mocks.onSnapshot,
 }));
 vi.mock("@/lib/firebaseDb", () => ({ db: {} }));
@@ -31,6 +33,7 @@ import {
   deleteNotification,
   getNotificationPage,
   getNotificationPreferences,
+  getUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
   NOTIFICATION_FEED_LIMIT,
@@ -51,8 +54,10 @@ const ids = (count: number) =>
   Array.from({ length: count }, (_, index) => `n-${index + 1}`);
 
 beforeEach(() => {
+  vi.clearAllMocks();
   mocks.getDocs.mockReset();
   mocks.getDoc.mockReset();
+  mocks.getCountFromServer.mockReset();
   mocks.onSnapshot.mockReset();
   mocks.customerApi.mockReset().mockResolvedValue({ success: true });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -123,10 +128,9 @@ describe("getNotificationPage", () => {
     mocks.getDocs.mockResolvedValue(docs("n-3"));
     const firestore = await import("firebase/firestore");
 
-    await getNotificationPage(
-      "user-1",
-      cursor as unknown as QueryDocumentSnapshot
-    );
+    await getNotificationPage("user-1", {
+      cursor: cursor as unknown as QueryDocumentSnapshot,
+    });
 
     expect(firestore.startAfter).toHaveBeenCalledWith(cursor);
   });
@@ -135,6 +139,45 @@ describe("getNotificationPage", () => {
     mocks.getDocs.mockRejectedValue(new Error("offline"));
 
     await expect(getNotificationPage("user-1")).rejects.toBeInstanceOf(Error);
+  });
+
+  it("puts a type chip into the query", async () => {
+    mocks.getDocs.mockResolvedValue(docs("n-1"));
+    const firestore = await import("firebase/firestore");
+
+    await getNotificationPage("user-1", { filter: "orders" });
+
+    expect(firestore.where).toHaveBeenCalledWith("type", "in", [
+      "order",
+      "request",
+      "quote",
+      "purchase",
+    ]);
+  });
+
+  it("asks for unread rows instead of filtering them after the fact", async () => {
+    mocks.getDocs.mockResolvedValue(docs("n-1"));
+    const firestore = await import("firebase/firestore");
+
+    await getNotificationPage("user-1", { filter: "unread" });
+
+    expect(firestore.where).toHaveBeenCalledWith("read", "==", false);
+  });
+});
+
+describe("getUnreadCount", () => {
+  it("returns the aggregate count", async () => {
+    mocks.getCountFromServer.mockResolvedValue({
+      data: () => ({ count: 7 }),
+    });
+
+    await expect(getUnreadCount("user-1")).resolves.toBe(7);
+  });
+
+  it("wraps count failures", async () => {
+    mocks.getCountFromServer.mockRejectedValue(new Error("offline"));
+
+    await expect(getUnreadCount("user-1")).rejects.toBeInstanceOf(Error);
   });
 });
 

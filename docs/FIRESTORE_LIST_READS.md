@@ -30,7 +30,8 @@ changed, so the decision is reviewable.
 | Requests paged helper | `getRequests` (same file) | `limit(pageSize + 1)` + `startAfter` | **pagination** | Returns `hasMore` and `lastDoc` |
 | Shipments | `getShipmentPage` (`features/shipments/services/shipments.ts`) | `limit(pageSize)` + cursor | **pagination** | Returns `nextPageAfter` |
 | Wallet activity | `getWalletTransactions` (`features/wallet/services/wallet.ts`) | `limit(100 + 1)` | **visible** | Header shows `100+`; notice says older activity is not loaded |
-| Notifications page | `getNotificationPage` (`features/notifications/client/index.ts`) | `limit(NOTIFICATION_PAGE_SIZE + 1)` + `startAfter` | **pagination** | Fetches one document past the page so `hasMore` is exact and returns `nextCursor`; the list appends the next 20 on "Load older". Filters remain client-side over the pages already loaded — see the note below. |
+| Notifications page | `getNotificationPage` (`features/notifications/client/index.ts`) | `limit(NOTIFICATION_PAGE_SIZE + 1)` + `startAfter` | **pagination** | Fetches one document past the page so `hasMore` is exact and returns `nextCursor`; the list appends the next 20 on "Load older". The active chip is part of the query, so a filtered page holds matches rather than whichever matches were loaded; switching chips resets the cursor. Needs the two filtered indexes described below. |
+| Unread count | `getUnreadCount` (`features/notifications/client/index.ts`) | `getCountFromServer` — an aggregate count, no documents | **internal** | Exists because the list is filtered: counting unread rows from an Orders page would undercount. Filter-only, so no composite index. Refreshed after mark-read, mark-all-read and delete. |
 | Unread badge | `subscribeToNotifications` | `limit(30)` | **internal** | Badge window, not a list. Saturation at 30 is documented in `useUnreadNotifications`. |
 | Support thread | `subscribeToSupportMessages`, `getSupportMessages` | none | **unbounded** | A conversation must be complete; association-bounded by ticket |
 | Tickets for a request/customer | `getSupportTicketsByRequest`, `getSupportTicketsByCustomer` | none | **unbounded** | Association-bounded; a customer's ticket count is small |
@@ -80,14 +81,23 @@ changed, so the decision is reviewable.
 5. **Cron scans must state truncation.** If a sweep stops at a page limit, the
    response/alert must say so (`scan.truncated`).
 
-## Known limit of the notifications pagination
+## Filters are queries, and need their own indexes
 
-The page's filters (Unread, Orders, Payments, Shipping, Support) run in the
-browser over the pages already loaded. Paging therefore changes what a filter
-covers: "Unread" with two pages loaded tells you about those two pages, not the
-whole account. The chips and the page subtitle say so — while older pages are
-unloaded their numbers carry a `+` (`20+ unread`), and an empty filtered view
-reads "no unread so far" rather than "none".
+The chips are query constraints: Unread asks for `read == false` and the type
+chips ask for `type in [...]`, each ordered by `createdAt desc`. Two composite
+indexes carry them — `notifications (userId, type, createdAt desc)` and
+`notifications (userId, read, createdAt desc)`. Without them Firestore answers
+FAILED_PRECONDITION and the page renders empty, so the indexes deploy before the
+code that needs them.
+
+`scripts/check-firestore-indexes.mjs` cannot derive these: `filterConstraint`
+picks the filter at runtime, so the checker never sees a literal `where` beside
+the collection anchor, and it reports no requirement for them. They are declared
+by hand, which makes the deploy the only step that would notice one missing.
+
+The header's unread number is a `getCountFromServer` aggregate over `userId ==`
+plus `read == false`. It cannot come from the list, because the list only holds
+the active chip's page.
 Making a filter authoritative means moving it into the query (type and read
 state would need composite indexes on the filtered fields plus `createdAt`),
 which is a product decision rather than a pagination detail.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { BellOff, MoreHorizontal } from "lucide-react";
@@ -13,13 +13,15 @@ import PageHeader from "@/components/ui/PageHeader";
 
 import {
   getNotificationPage,
+  getUnreadCount,
   markNotificationRead,
   deleteNotification,
   markAllNotificationsRead,
   clearReadNotifications,
+  type NotificationFilter,
 } from "@/features/notifications/client";
 
-type Filter = "all" | "unread" | "orders" | "payments" | "shipping" | "support";
+type Filter = NotificationFilter;
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -85,32 +87,72 @@ export default function NotificationsPage() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
+    return auth.onAuthStateChanged((user) => {
+      setUserId(user?.uid ?? null);
       if (!user) {
         setNotifications([]);
+        setCursor(null);
+        setHasMore(false);
         setLoading(false);
-        return;
       }
+    });
+  }, []);
+
+  // One query per chip: the filter is a constraint, and a different filter is a
+  // different history, so the cursor resets with it.
+  useEffect(() => {
+    if (!userId) return;
+    const uid = userId;
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setCursor(null);
 
       try {
-        const page = await getNotificationPage(user.uid);
+        const page = await getNotificationPage(uid, { filter });
+        if (cancelled) return;
+
         setNotifications(page.notifications);
         setCursor(page.nextCursor);
         setHasMore(page.hasMore);
       } catch (error) {
-        console.error("Failed to load notifications:", error);
+        if (!cancelled) console.error("Failed to load notifications:", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    });
+    }
 
-    return () => unsubscribe();
-  }, []);
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, filter]);
+
+  // The list is filtered, so the header's unread count cannot come from it.
+  useEffect(() => {
+    if (!userId) return;
+
+    getUnreadCount(userId)
+      .then(setUnreadCount)
+      .catch((error) => console.error("Failed to count unread:", error));
+  }, [userId]);
+
+  function refreshUnreadCount() {
+    if (!userId) return;
+
+    getUnreadCount(userId)
+      .then(setUnreadCount)
+      .catch((error) => console.error("Failed to count unread:", error));
+  }
 
   // Close menu on outside click
   useEffect(() => {
@@ -124,42 +166,20 @@ export default function NotificationsPage() {
     return () => document.removeEventListener("click", onDoc);
   }, [openMenu]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
   const hasRead = notifications.some((n) => n.read);
-  // With older pages still unloaded, both numbers are lower bounds, not totals.
-  const countsArePartial = hasMore;
-
-  const filteredNotifications = useMemo(() => {
-    return notifications.filter((n) => {
-      if (filter === "all") return true;
-      if (filter === "unread") return !n.read;
-      if (filter === "payments") return n.type === "payment";
-      if (filter === "support") return (n.type as string) === "support";
-      if (filter === "shipping") {
-        return [
-          "shipment",
-          "shipped",
-          "tracking",
-          "warehouse",
-          "delivered",
-        ].includes(n.type);
-      }
-      if (filter === "orders") {
-        return ["order", "request", "quote", "purchase"].includes(n.type);
-      }
-      return true;
-    });
-  }, [notifications, filter]);
 
   async function handleMarkRead(notification: Notification) {
     if (notification.read) return;
     try {
       await markNotificationRead(notification.id);
       setNotifications((current) =>
-        current.map((item) =>
-          item.id === notification.id ? { ...item, read: true } : item
-        )
+        filter === "unread"
+          ? current.filter((item) => item.id !== notification.id)
+          : current.map((item) =>
+              item.id === notification.id ? { ...item, read: true } : item
+            )
       );
+      refreshUnreadCount();
     } catch (error) {
       console.error("Failed to mark notification read:", error);
     }
@@ -172,6 +192,7 @@ export default function NotificationsPage() {
         current.filter((item) => item.id !== notificationId)
       );
       setOpenMenu(null);
+      refreshUnreadCount();
     } catch (error) {
       console.error("Failed to delete notification:", error);
     }
@@ -182,7 +203,10 @@ export default function NotificationsPage() {
     if (!user) return;
     try {
       await markAllNotificationsRead(user.uid);
-      setNotifications((current) => current.map((n) => ({ ...n, read: true })));
+      setUnreadCount(0);
+      setNotifications((current) =>
+        filter === "unread" ? [] : current.map((n) => ({ ...n, read: true }))
+      );
     } catch (error) {
       console.error("Failed to mark all notifications read:", error);
     }
@@ -202,7 +226,7 @@ export default function NotificationsPage() {
 
     setLoadingMore(true);
     try {
-      const page = await getNotificationPage(user.uid, cursor);
+      const page = await getNotificationPage(user.uid, { filter, cursor });
       setNotifications((current) => [...current, ...page.notifications]);
       setCursor(page.nextCursor);
       setHasMore(page.hasMore);
@@ -213,38 +237,16 @@ export default function NotificationsPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="app-page">
-        <div className="mb-6 h-6 w-40 animate-pulse rounded bg-[var(--surface-3)]" />
-        <div className="mb-4 flex gap-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-7 w-16 animate-pulse rounded-full bg-[var(--surface-3)]"
-            />
-          ))}
-        </div>
-        <div className="app-panel app-panel-flush">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-16 animate-pulse border-t border-[var(--border)] first:border-t-0"
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="app-page">
       <PageHeader
         title="Notifications"
         subtitle={
-          unreadCount > 0
-            ? `${unreadCount}${countsArePartial ? "+" : ""} unread`
-            : "You're up to date"
+          !userId
+            ? ""
+            : unreadCount > 0
+              ? `${unreadCount} unread`
+              : "You're up to date"
         }
         actions={
           <>
@@ -274,12 +276,6 @@ export default function NotificationsPage() {
       <div className="mb-4 flex flex-wrap gap-1.5">
         {FILTERS.map((f) => {
           const active = filter === f.id;
-          const count =
-            f.id === "all"
-              ? notifications.length
-              : f.id === "unread"
-                ? unreadCount
-                : undefined;
 
           return (
             <button
@@ -290,39 +286,36 @@ export default function NotificationsPage() {
               className="app-chip"
             >
               {f.label}
-              {count !== undefined && (
-                <span className="ml-1.5 tabular-nums opacity-70">
-                  {count}
-                  {countsArePartial ? "+" : ""}
-                </span>
-              )}
             </button>
           );
         })}
       </div>
 
-      {/* List */}
-      {filteredNotifications.length === 0 ? (
+      {/* List — the header and chips stay put while a chip loads. */}
+      {loading ? (
+        <div className="app-panel app-panel-flush">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-16 animate-pulse border-t border-[var(--border)] first:border-t-0"
+            />
+          ))}
+        </div>
+      ) : notifications.length === 0 ? (
         <EmptyState
           icon={<BellOff size={22} />}
           title={
-            filter === "unread"
-              ? countsArePartial
-                ? "No unread so far"
-                : "No unread notifications"
-              : "Nothing here"
+            filter === "unread" ? "No unread notifications" : "Nothing here"
           }
           description={
             filter === "all"
               ? "Updates about requests, payments, and shipping will show up here."
-              : countsArePartial
-                ? "None in the notifications loaded so far — load older ones to check further back."
-                : "Try another filter."
+              : "Try another filter."
           }
         />
       ) : (
         <ul className="app-panel app-panel-flush app-list">
-          {filteredNotifications.map((notification) => {
+          {notifications.map((notification) => {
             const href = notification.requestId
               ? `/requests/${notification.requestId}`
               : "/notifications";
@@ -422,7 +415,7 @@ export default function NotificationsPage() {
         </ul>
       )}
 
-      {hasMore && (
+      {hasMore && !loading && (
         <div className="mt-4 flex justify-center">
           <button
             type="button"
