@@ -4,19 +4,35 @@ const mocks = vi.hoisted(() => ({
   whereGet: vi.fn(),
   docGet: vi.fn(),
   update: vi.fn(),
+  set: vi.fn(),
+  commit: vi.fn(),
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: () => ({
       where: () => ({ limit: () => ({ get: mocks.whereGet }) }),
-      doc: () => ({ get: mocks.docGet, update: mocks.update }),
+      doc: (id: string) => ({
+        id,
+        get: mocks.docGet,
+        update: mocks.update,
+        set: mocks.set,
+      }),
+    }),
+    doc: (path: string) => ({ id: path, set: mocks.set }),
+    batch: () => ({
+      update: mocks.update,
+      set: mocks.set,
+      commit: mocks.commit,
     }),
   },
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import {
@@ -368,7 +384,7 @@ describe("resolveTracking", () => {
 
     expect(feed.fetchTracking).toHaveBeenCalledWith("EE123456789IN");
 
-    const update = mocks.update.mock.calls[0][0];
+    const update = mocks.update.mock.calls[0][1];
     expect(update["tracking.carrierStatus"]).toBe("in_transit");
     expect(update["tracking.lastSyncedAt"]).toBe("__TS__");
     expect(update["tracking.estimatedDelivery"]).toBe("2026-06-08");
@@ -404,7 +420,7 @@ describe("resolveTracking", () => {
       now,
     });
 
-    const update = mocks.update.mock.calls[0][0];
+    const update = mocks.update.mock.calls[0][1];
     expect(update["tracking.syncPaused"]).toBe(true);
     expect(update["tracking.deliveredAt"]).toBe("__TS__");
     expect(update.status).toBe("delivered");
@@ -440,7 +456,7 @@ describe("resolveTracking", () => {
 
     await resolveTracking("SHP-2026-000001", { provider: feed, now });
 
-    const update = mocks.update.mock.calls[0][0];
+    const update = mocks.update.mock.calls[0][1];
     expect(update.status).toBeUndefined();
     expect(update["tracking.syncPaused"]).toBe(true);
   });
@@ -622,7 +638,7 @@ describe("forced refresh (admin)", () => {
       force: true,
     });
 
-    expect(mocks.update.mock.calls[0][0]["tracking.syncPaused"]).toBe(false);
+    expect(mocks.update.mock.calls[0][1]["tracking.syncPaused"]).toBe(false);
     expect(result?.syncPaused).toBe(false);
     expect(result?.syncPauseReason).toBeNull();
   });
@@ -645,7 +661,7 @@ describe("forced refresh (admin)", () => {
       force: true,
     });
 
-    expect(mocks.update.mock.calls[0][0].status).toBeUndefined();
+    expect(mocks.update.mock.calls[0][1].status).toBeUndefined();
     expect(result?.status).toBe("refunded");
     expect(result?.syncPaused).toBe(true);
   });

@@ -27,7 +27,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 export interface CounterRequestData {
   status?: unknown;
   userId?: unknown;
-  payment?: { amount?: unknown } | null;
+  payment?: Record<string, unknown> | null;
   quote?: { breakdown?: Record<string, unknown> | null } | null;
   createdAt?: { toDate?: () => Date } | null;
   refundRequest?: { status?: unknown } | null;

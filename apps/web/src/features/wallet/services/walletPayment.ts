@@ -10,6 +10,10 @@ import type { QuoteBreakdown } from "@/types/request";
 import { toShipINError } from "@/utils/errors";
 import { minorFromStored, storedMinor } from "@/lib/money";
 import { balanceFields, ledgerFields } from "@/lib/moneyMode";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 // ---------------------------------------------------------------------------
 // Result type
@@ -211,21 +215,29 @@ export async function processWalletPayment(
       });
 
       // Mark request as paid.
+      const payment = {
+        provider: "wallet",
+        paymentMethod: "wallet",
+        orderId: "wallet",
+        captureId: null,
+        amountPaid: amount,
+        walletAmount: amount,
+        paypalAmount: 0,
+        status: "completed",
+        paidAt: FieldValue.serverTimestamp(),
+      };
+
       transaction.update(requestRef, {
         status: "paid",
-        payment: {
-          provider: "wallet",
-          paymentMethod: "wallet",
-          orderId: "wallet",
-          captureId: null,
-          amountPaid: amount,
-          walletAmount: amount,
-          paypalAmount: 0,
-          status: "completed",
-          paidAt: FieldValue.serverTimestamp(),
-        },
+        payment,
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      /* The paid counters move with the money, in this same transaction. */
+      applyRequestCounterDelta(
+        transaction,
+        requestCounterDelta(request, { ...request, status: "paid", payment })
+      );
 
       return {
         success: true as const,

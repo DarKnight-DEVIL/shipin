@@ -39,6 +39,10 @@ import {
   storedMinor,
   subtractMinor,
 } from "@/lib/money";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 import { mainPaymentStatusError } from "./requestPaymentState";
 import { balanceFields, ledgerFields, reservedFields } from "@/lib/moneyMode";
 import type { PaymentFailure } from "./types";
@@ -362,26 +366,36 @@ export async function settleMainPayment({
 
     queuedNotification = outboxRef;
 
+    const payment = {
+      provider: paymentMethod,
+      paymentMethod,
+      orderId: orderID,
+      captureId,
+      amount: totalRequired,
+      amountPaid: totalRequired,
+      paypalAmount: capturedAmount,
+      walletAmount: walletApplied,
+      quoteAmount: baseAmount,
+      currency: capturedCurrency,
+      status: "completed",
+      paidAt: FieldValue.serverTimestamp(),
+    };
+
     transaction.update(requestRef, {
       status: "paid",
-
-      payment: {
-        provider: paymentMethod,
-        paymentMethod,
-        orderId: orderID,
-        captureId,
-        amount: totalRequired,
-        amountPaid: totalRequired,
-        paypalAmount: capturedAmount,
-        walletAmount: walletApplied,
-        quoteAmount: baseAmount,
-        currency: capturedCurrency,
-        status: "completed",
-        paidAt: FieldValue.serverTimestamp(),
-      },
-
+      payment,
       updatedAt: FieldValue.serverTimestamp(),
     });
+
+    /* The paid counters move with the money, in this same transaction. */
+    applyRequestCounterDelta(
+      transaction,
+      requestCounterDelta(requestData, {
+        ...requestData,
+        status: "paid",
+        payment,
+      })
+    );
 
     transaction.update(paymentOrderRef, {
       status: "completed",

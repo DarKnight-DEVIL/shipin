@@ -22,6 +22,7 @@ describe("processWalletPayment", () => {
   let fakeStore: Map<string, Record<string, unknown>>;
   let fakeAdminDb: {
     collection: ReturnType<typeof vi.fn>;
+    doc: ReturnType<typeof vi.fn>;
     runTransaction: ReturnType<typeof vi.fn>;
   };
 
@@ -64,6 +65,8 @@ describe("processWalletPayment", () => {
       collection: vi.fn((colName: string) => ({
         doc: vi.fn((docId: string) => makeDocRef(`${colName}/${docId}`)),
       })),
+      // The analytics counters are addressed by path, not through a collection.
+      doc: vi.fn((path: string) => makeDocRef(path)),
       runTransaction: vi.fn(
         async (fn: (tx: Record<string, unknown>) => Promise<unknown>) =>
           fn({

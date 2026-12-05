@@ -12,6 +12,8 @@ vi.mock("@/lib/firebaseAdmin", () => ({
     collection: (name: string) => ({
       doc: (id: string) => ({ id, __kind: name }),
     }),
+    // Analytics counters are addressed by path (`analytics/current`).
+    doc: (path: string) => ({ id: path }),
     runTransaction: mocks.runTransaction,
   },
 }));
@@ -20,6 +22,7 @@ vi.mock("firebase-admin/firestore", () => ({
   FieldValue: {
     serverTimestamp: () => "__SERVER_TS__",
     arrayUnion: (value: unknown) => ({ __UNION: value }),
+    increment: (value: number) => `__INC_${value}__`,
   },
 }));
 

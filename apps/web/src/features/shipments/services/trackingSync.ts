@@ -2,6 +2,10 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
+import {
   getTrackingProvider,
   type CarrierEvent,
   type TrackingProvider,
@@ -532,7 +536,21 @@ export async function resolveTracking(
     }
   }
 
-  await adminDb.collection("requests").doc(id).update(updates);
+  /*
+   * The delivered transition is a status change like any other: the request and
+   * its counter move in one batch, so a carrier push cannot move one without the
+   * other.
+   */
+  const batch = adminDb.batch();
+  batch.update(adminDb.collection("requests").doc(id), updates);
+  applyRequestCounterDelta(
+    batch,
+    requestCounterDelta(data, {
+      ...data,
+      status: (updates.status as string | undefined) ?? requestStatus,
+    })
+  );
+  await batch.commit();
 
   const nextData: Record<string, unknown> = {
     ...data,
