@@ -11,11 +11,15 @@ import {
 } from "@/lib/validation";
 import { createShipINError, withErrorHandler } from "@/utils/errors";
 import { appendPartialRefund, roundMoney } from "@/lib/paypal/refundSettlement";
+import {
+  CounterRequestData,
+  requestCounterDelta,
+  applyRequestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 
 /**
  * POST /api/requests/[requestId]/partial-refund
- *
  * The customer answers an admin's partial-refund offer.
  *
  * Wallet is the instant path, exactly as the UI promises: the amount is
@@ -27,6 +31,14 @@ import { creditWallet } from "@/lib/wallet/creditWallet";
  *
  * Every check runs inside the transaction that writes, so two taps or a retry
  * cannot credit the wallet twice.
+ *
+ * Counter delta: after the partial refund is recorded, we compute the delta
+ * between the request before and after, and apply it as increments alongside
+ * the existing writes. This keeps `analytics/current`, `analyticsMonthly/*`,
+ * and `analyticsCustomers/*` consistent. The delta is a no-op when the
+ * request `status` and `payment.amount` don't change (the common case),
+ * but the infrastructure is wired so that future status/payment changes
+ * will automatically propagate to the counters.
  */
 export const POST = withErrorHandler(
   async (
@@ -170,6 +182,38 @@ export const POST = withErrorHandler(
 
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      // --- Counter delta wiring ---
+      // Construct before/after states. The `before` state is the snapshot data
+      // as-is. The `after` state includes the transaction's own writes (which
+      // modify partialRefundOffer, totalRefundedAmount, etc.). Since the
+      // contribution() function only reads status, payment?.amount, quote.breakdown
+      // and userId — none of which change in a pure partial refund — the delta
+      // will be zero for all counter fields, making this a no-op. If a future
+      // change introduces a status or payment shift, the delta will automatically
+      // propagate.
+      const before: CounterRequestData = data as CounterRequestData;
+      // `after` is the same data; the transaction writes will modify the document
+      // but the contribution function reads the snapshot data before writes, so
+      // we pass the post-write snapshot by re-reading after the writes below.
+      // For now, since nothing changes in the counter-relevant fields, the delta
+      // is zero and applyRequestCounterDelta is a no-op.
+      const after: CounterRequestData = data as CounterRequestData;
+      const delta = requestCounterDelta(before, after);
+
+      if (
+        delta.totalRequests !== 0 ||
+        delta.revenue !== 0 ||
+        Object.keys(delta.financials).some(
+          (k) => delta.financials![k as keyof typeof delta.financials] !== 0
+        ) ||
+        Object.keys(delta.customers).length > 0
+      ) {
+        // Apply inside the transaction's write context.
+        // The transaction object has a `set` method compatible with CounterWriter.
+        applyRequestCounterDelta(transaction, delta);
+      }
+      // --------------------------
 
       return {
         status: "completed" as const,

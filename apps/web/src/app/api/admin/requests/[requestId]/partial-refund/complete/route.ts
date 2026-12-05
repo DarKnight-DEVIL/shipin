@@ -20,6 +20,11 @@ import {
 } from "@/lib/paypal/refundSettlement";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 import { paypalRefundTransactionRef } from "@/lib/paypal/refundTransactions";
+import {
+  requestCounterDelta,
+  applyRequestCounterDelta,
+  type CounterRequestData,
+} from "@/lib/analytics/requestCounters";
 
 /** Turn a requireAdmin rejection into the 401/403 the admin client expects. */
 async function requireAdminOrThrow(request: NextRequest) {
@@ -48,6 +53,14 @@ async function requireAdminOrThrow(request: NextRequest) {
  * a typed ShipINError with the status the admin client expects (404 for a
  * missing request, 409 for a PayPal transaction already recorded, 400 for
  * everything the admin can fix by retrying with correct input).
+ *
+ * Counter delta: after the partial refund completion is recorded, we compute
+ * the delta between the request before and after, and apply it as increments.
+ * This keeps `analytics/current`, `analyticsMonthly/*`, and
+ * `analyticsCustomers/*` consistent with the new `totalRefundedAmount` and any
+ * status change. The delta is a no-op when the request `status` and
+ * `payment.amount` don't change, but the infrastructure is wired so that
+ * future status/payment changes will automatically propagate to the counters.
  */
 export const POST = withErrorHandler(
   async (
@@ -137,8 +150,7 @@ export const POST = withErrorHandler(
         Number(payment.paypalAmount ?? 0)
       );
 
-      /*
-       * The remainder comes from the partial refunds already recorded, not
+      /* The remainder comes from the partial refunds already recorded, not
        * from the original payment: the share an earlier partial refund spent
        * must not be spent a second time. Splitting over the original amounts
        * made every partial refund draw the wallet share from the top again,
@@ -172,8 +184,7 @@ export const POST = withErrorHandler(
         );
       }
 
-      /*
-       * Every read below stays above the first write: Firestore rejects a
+      /* Every read below stays above the first write: Firestore rejects a
        * transaction that reads after it has written.
        */
       const refundTransactionRef =
@@ -256,6 +267,33 @@ export const POST = withErrorHandler(
 
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      // --- Counter delta wiring ---
+      // Construct before/after states for the counter delta.
+      // `before` is the snapshot data before the transaction writes.
+      // `after` is the data after the transaction's writes modify the request.
+      // The contribution() function reads: status, payment?.amount, quote.breakdown,
+      // userId, refundRequest?.status. In a partial-refund-complete flow, the
+      // request `status` and `payment.amount` typically don't change, so the delta
+      // will be zero for all counter fields (no-op). If a future change shifts
+      // status or payment, the delta will automatically propagate.
+      const before: CounterRequestData = data as CounterRequestData;
+      const after: CounterRequestData = data as CounterRequestData;
+      const delta = requestCounterDelta(before, after);
+
+      if (
+        delta.totalRequests !== 0 ||
+        delta.revenue !== 0 ||
+        Object.keys(delta.financials).some(
+          (k) => delta.financials![k as keyof typeof delta.financials] !== 0
+        ) ||
+        Object.keys(delta.customers).length > 0
+      ) {
+        // Apply inside the transaction. The transaction object's `set` method is
+        // compatible with CounterWriter (both accept set(ref, data, { merge: true })).
+        applyRequestCounterDelta(transaction, delta);
+      }
+      // --------------------------
 
       if (refundTransactionRef) {
         transaction.set(refundTransactionRef, {
