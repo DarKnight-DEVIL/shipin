@@ -51,6 +51,18 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
+    /*
+     * The settlement writes the analytics counters through `adminDb.doc(path)`.
+     * The double has to answer that call, or the counter write throws inside the
+     * payment transaction and every settlement assertion sees a 500 that no code
+     * path produces. The reference is only handed to `transaction.set`, so it
+     * needs no read/write behaviour of its own.
+     */
+    doc: (path: string) => ({
+      path,
+      id: path.split("/").at(-1),
+      __kind: "counter",
+    }),
     collection: (name: string) => ({
       doc: (id?: string) => {
         const path = `${name}/${id ?? "generated"}`;
