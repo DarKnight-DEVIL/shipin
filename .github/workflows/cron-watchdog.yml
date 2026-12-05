@@ -57,4 +57,4 @@ jobs:
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/watchdog/cron-watchdog.mjs
+        run: node apps/web/scripts/watchdog/cron-watchdog.mjs
