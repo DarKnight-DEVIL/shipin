@@ -3,10 +3,12 @@ import {
   query,
   where,
   limit,
+  startAfter,
   getDocs,
   orderBy,
   onSnapshot,
 } from "firebase/firestore";
+import type { QueryDocumentSnapshot } from "firebase/firestore";
 
 export { WHATSAPP_COUNTRIES } from "../services/whatsappCountries";
 
@@ -67,10 +69,62 @@ export async function getNotifications(
       limit(pageSize)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as Omit<Notification, "id">),
-    }));
+    return snapshot.docs.map(toNotification);
+  } catch (error) {
+    throw toShipINError(error);
+  }
+}
+
+function toNotification(doc: QueryDocumentSnapshot): Notification {
+  return { id: doc.id, ...(doc.data() as Omit<Notification, "id">) };
+}
+
+export interface NotificationPage {
+  notifications: Notification[];
+  /** Hand back on the next call; null once the history is exhausted. */
+  nextCursor: QueryDocumentSnapshot | null;
+  hasMore: boolean;
+}
+
+/**
+ * One page of the customer's notification history, newest first.
+ *
+ * `getNotifications` only ever returns the newest window, so anything older was
+ * unreachable. This asks for one document more than it returns: `hasMore` is
+ * then knowable without a second query, and the last returned document is the
+ * cursor for the next page.
+ */
+export async function getNotificationPage(
+  userId: string,
+  {
+    cursor = null,
+    pageSize = NOTIFICATION_PAGE_SIZE,
+  }: { cursor?: QueryDocumentSnapshot | null; pageSize?: number } = {}
+): Promise<NotificationPage> {
+  try {
+    const size = Math.min(
+      Math.max(1, Math.floor(pageSize)),
+      NOTIFICATION_FEED_LIMIT
+    );
+
+    const q = query(
+      collection(db, "notifications"),
+      where("userId", "==", userId),
+      orderBy("createdAt", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      // firestore-list: pagination — `hasMore` and `nextCursor` continue the history.
+      limit(size + 1)
+    );
+
+    const snapshot = await getDocs(q);
+    const page = snapshot.docs.slice(0, size);
+    const hasMore = snapshot.docs.length > size;
+
+    return {
+      notifications: page.map(toNotification),
+      nextCursor: hasMore ? (page.at(-1) ?? null) : null,
+      hasMore,
+    };
   } catch (error) {
     throw toShipINError(error);
   }
@@ -153,6 +207,9 @@ export async function clearReadNotifications(userId: string): Promise<number> {
  */
 export const NOTIFICATION_FEED_LIMIT = 30;
 
+/** One page of the history: enough to fill the list, small enough to page fast. */
+export const NOTIFICATION_PAGE_SIZE = 20;
+
 export function subscribeToNotifications(
   userId: string,
   callback: (notifications: Notification[]) => void
@@ -165,12 +222,7 @@ export function subscribeToNotifications(
     limit(NOTIFICATION_FEED_LIMIT)
   );
   return onSnapshot(q, (snapshot) => {
-    callback(
-      snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...(doc.data() as Omit<Notification, "id">),
-      }))
-    );
+    callback(snapshot.docs.map(toNotification));
   });
 }
 

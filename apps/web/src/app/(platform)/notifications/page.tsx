@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { BellOff, MoreHorizontal } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
@@ -11,7 +12,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 
 import {
-  getNotifications,
+  getNotificationPage,
   markNotificationRead,
   deleteNotification,
   markAllNotificationsRead,
@@ -50,11 +51,6 @@ function formatDate(createdAt: DateLike) {
   }
 }
 
-function timestampSeconds(createdAt: Notification["createdAt"]) {
-  const seconds = createdAt?.seconds;
-  return typeof seconds === "number" ? seconds : 0;
-}
-
 function typeLabel(type?: string) {
   switch (type) {
     case "payment":
@@ -89,6 +85,9 @@ export default function NotificationsPage() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
@@ -99,12 +98,10 @@ export default function NotificationsPage() {
       }
 
       try {
-        const data = await getNotifications(user.uid);
-        data.sort(
-          (a, b) =>
-            timestampSeconds(b.createdAt) - timestampSeconds(a.createdAt)
-        );
-        setNotifications(data);
+        const page = await getNotificationPage(user.uid);
+        setNotifications(page.notifications);
+        setCursor(page.nextCursor);
+        setHasMore(page.hasMore);
       } catch (error) {
         console.error("Failed to load notifications:", error);
       } finally {
@@ -129,6 +126,8 @@ export default function NotificationsPage() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const hasRead = notifications.some((n) => n.read);
+  // With older pages still unloaded, both numbers are lower bounds, not totals.
+  const countsArePartial = hasMore;
 
   const filteredNotifications = useMemo(() => {
     return notifications.filter((n) => {
@@ -197,6 +196,23 @@ export default function NotificationsPage() {
     setNotifications((current) => current.filter((n) => !n.read));
   }
 
+  async function handleLoadMore() {
+    const user = auth.currentUser;
+    if (!user || !cursor || loadingMore) return;
+
+    setLoadingMore(true);
+    try {
+      const page = await getNotificationPage(user.uid, { cursor });
+      setNotifications((current) => [...current, ...page.notifications]);
+      setCursor(page.nextCursor);
+      setHasMore(page.hasMore);
+    } catch (error) {
+      console.error("Failed to load more notifications:", error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="app-page">
@@ -226,7 +242,9 @@ export default function NotificationsPage() {
       <PageHeader
         title="Notifications"
         subtitle={
-          unreadCount > 0 ? `${unreadCount} unread` : "You're up to date"
+          unreadCount > 0
+            ? `${unreadCount}${countsArePartial ? "+" : ""} unread`
+            : "You're up to date"
         }
         actions={
           <>
@@ -273,7 +291,10 @@ export default function NotificationsPage() {
             >
               {f.label}
               {count !== undefined && (
-                <span className="ml-1.5 tabular-nums opacity-70">{count}</span>
+                <span className="ml-1.5 tabular-nums opacity-70">
+                  {count}
+                  {countsArePartial ? "+" : ""}
+                </span>
               )}
             </button>
           );
@@ -285,12 +306,18 @@ export default function NotificationsPage() {
         <EmptyState
           icon={<BellOff size={22} />}
           title={
-            filter === "unread" ? "No unread notifications" : "Nothing here"
+            filter === "unread"
+              ? countsArePartial
+                ? "No unread so far"
+                : "No unread notifications"
+              : "Nothing here"
           }
           description={
             filter === "all"
               ? "Updates about requests, payments, and shipping will show up here."
-              : "Try another filter."
+              : countsArePartial
+                ? "None in the notifications loaded so far — load older ones to check further back."
+                : "Try another filter."
           }
         />
       ) : (
@@ -393,6 +420,19 @@ export default function NotificationsPage() {
             );
           })}
         </ul>
+      )}
+
+      {hasMore && (
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="app-btn app-btn-secondary app-btn-sm"
+          >
+            {loadingMore ? "Loading…" : "Load older"}
+          </button>
+        </div>
       )}
 
       <ConfirmDialog
