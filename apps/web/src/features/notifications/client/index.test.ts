@@ -31,10 +31,10 @@ import {
   deleteNotification,
   getNotificationPage,
   getNotificationPreferences,
-  getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   NOTIFICATION_FEED_LIMIT,
+  NOTIFICATION_PAGE_SIZE,
   saveNotificationPreferences,
   subscribeToNotifications,
 } from "./index";
@@ -46,6 +46,9 @@ const docs = (...ids: string[]) => ({
     data: () => ({ title: id, userId: "user-1" }),
   })),
 });
+
+const ids = (count: number) =>
+  Array.from({ length: count }, (_, index) => `n-${index + 1}`);
 
 beforeEach(() => {
   mocks.getDocs.mockReset();
@@ -89,67 +92,27 @@ describe("createNotification", () => {
   });
 });
 
-describe("getNotifications", () => {
-  it("maps documents with their ids", async () => {
-    mocks.getDocs.mockResolvedValue(docs("n-1", "n-2"));
-
-    await expect(getNotifications("user-1")).resolves.toEqual([
-      { id: "n-1", title: "n-1", userId: "user-1" },
-      { id: "n-2", title: "n-2", userId: "user-1" },
-    ]);
-  });
-
-  it("bounds the query rather than slicing the downloaded history", async () => {
-    mocks.getDocs.mockResolvedValue(docs("n-1", "n-2"));
-    const firestore = await import("firebase/firestore");
-
-    const result = await getNotifications("user-1", 2);
-
-    expect(result.map((notification) => notification.id)).toEqual([
-      "n-1",
-      "n-2",
-    ]);
-    expect(firestore.limit).toHaveBeenCalledWith(2);
-  });
-
-  it("caps a caller at the feed window", async () => {
-    mocks.getDocs.mockResolvedValue(docs("n-1"));
-    const firestore = await import("firebase/firestore");
-
-    await getNotifications("user-1", 10_000);
-
-    expect(firestore.limit).toHaveBeenCalledWith(NOTIFICATION_FEED_LIMIT);
-  });
-
-  it("wraps read failures", async () => {
-    mocks.getDocs.mockRejectedValue(new Error("offline"));
-
-    await expect(getNotifications("user-1")).rejects.toBeInstanceOf(Error);
-  });
-});
-
 describe("getNotificationPage", () => {
-  it("returns a page plus a cursor while older notifications remain", async () => {
-    mocks.getDocs.mockResolvedValue(docs("n-1", "n-2", "n-3"));
+  it("returns one page plus a cursor while older notifications remain", async () => {
+    mocks.getDocs.mockResolvedValue(docs(...ids(NOTIFICATION_PAGE_SIZE + 1)));
     const firestore = await import("firebase/firestore");
 
-    const page = await getNotificationPage("user-1", { pageSize: 2 });
+    const page = await getNotificationPage("user-1");
 
-    expect(page.notifications.map((notification) => notification.id)).toEqual([
-      "n-1",
-      "n-2",
-    ]);
-    // Three rows came back for a page of two: the extra one is how `hasMore` is
-    // known without a second query, and the last returned row becomes the cursor.
-    expect(firestore.limit).toHaveBeenCalledWith(3);
+    expect(page.notifications).toHaveLength(NOTIFICATION_PAGE_SIZE);
+    // One row past the page came back: that row is how `hasMore` is known
+    // without a second query, and the last returned row becomes the cursor.
+    expect(firestore.limit).toHaveBeenCalledWith(NOTIFICATION_PAGE_SIZE + 1);
     expect(page.hasMore).toBe(true);
-    expect((page.nextCursor as unknown as { id: string }).id).toBe("n-2");
+    expect((page.nextCursor as unknown as { id: string }).id).toBe(
+      `n-${NOTIFICATION_PAGE_SIZE}`
+    );
   });
 
-  it("ends the history when the page is not full", async () => {
+  it("ends the history when the last page is short", async () => {
     mocks.getDocs.mockResolvedValue(docs("n-1", "n-2"));
 
-    const page = await getNotificationPage("user-1", { pageSize: 20 });
+    const page = await getNotificationPage("user-1");
 
     expect(page.hasMore).toBe(false);
     expect(page.nextCursor).toBeNull();
@@ -160,20 +123,12 @@ describe("getNotificationPage", () => {
     mocks.getDocs.mockResolvedValue(docs("n-3"));
     const firestore = await import("firebase/firestore");
 
-    await getNotificationPage("user-1", {
-      cursor: cursor as unknown as QueryDocumentSnapshot,
-    });
+    await getNotificationPage(
+      "user-1",
+      cursor as unknown as QueryDocumentSnapshot
+    );
 
     expect(firestore.startAfter).toHaveBeenCalledWith(cursor);
-  });
-
-  it("caps a page at the feed window", async () => {
-    mocks.getDocs.mockResolvedValue(docs("n-1"));
-    const firestore = await import("firebase/firestore");
-
-    await getNotificationPage("user-1", { pageSize: 10_000 });
-
-    expect(firestore.limit).toHaveBeenCalledWith(NOTIFICATION_FEED_LIMIT + 1);
   });
 
   it("wraps read failures", async () => {

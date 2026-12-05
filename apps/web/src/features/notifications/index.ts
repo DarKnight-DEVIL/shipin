@@ -6,7 +6,6 @@ export type { Notification } from "./types";
 
 export {
   createNotification,
-  getNotifications,
   markNotificationRead,
   deleteNotification,
   markAllNotificationsRead,

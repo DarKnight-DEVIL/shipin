@@ -202,7 +202,7 @@ export default function NotificationsPage() {
 
     setLoadingMore(true);
     try {
-      const page = await getNotificationPage(user.uid, { cursor });
+      const page = await getNotificationPage(user.uid, cursor);
       setNotifications((current) => [...current, ...page.notifications]);
       setCursor(page.nextCursor);
       setHasMore(page.hasMore);

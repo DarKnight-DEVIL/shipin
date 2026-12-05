@@ -49,32 +49,6 @@ export async function createNotification(
   }
 }
 
-export async function getNotifications(
-  userId: string,
-  max?: number
-): Promise<Notification[]> {
-  try {
-    // The cap belongs in the query: slicing after getDocs still downloaded the
-    // customer's whole history. A caller may ask for fewer than the feed limit,
-    // never more.
-    const pageSize =
-      max && max > 0
-        ? Math.min(max, NOTIFICATION_FEED_LIMIT)
-        : NOTIFICATION_FEED_LIMIT;
-    const q = query(
-      collection(db, "notifications"),
-      where("userId", "==", userId),
-      orderBy("createdAt", "desc"),
-      // firestore-list: internal — the notifications page shows the newest window.
-      limit(pageSize)
-    );
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(toNotification);
-  } catch (error) {
-    throw toShipINError(error);
-  }
-}
-
 function toNotification(doc: QueryDocumentSnapshot): Notification {
   return { id: doc.id, ...(doc.data() as Omit<Notification, "id">) };
 }
@@ -89,36 +63,27 @@ export interface NotificationPage {
 /**
  * One page of the customer's notification history, newest first.
  *
- * `getNotifications` only ever returns the newest window, so anything older was
- * unreachable. This asks for one document more than it returns: `hasMore` is
- * then knowable without a second query, and the last returned document is the
- * cursor for the next page.
+ * Asks for one document more than it returns: `hasMore` is then knowable
+ * without a second query, and the last returned document is the cursor for the
+ * next page.
  */
 export async function getNotificationPage(
   userId: string,
-  {
-    cursor = null,
-    pageSize = NOTIFICATION_PAGE_SIZE,
-  }: { cursor?: QueryDocumentSnapshot | null; pageSize?: number } = {}
+  cursor: QueryDocumentSnapshot | null = null
 ): Promise<NotificationPage> {
   try {
-    const size = Math.min(
-      Math.max(1, Math.floor(pageSize)),
-      NOTIFICATION_FEED_LIMIT
-    );
-
     const q = query(
       collection(db, "notifications"),
       where("userId", "==", userId),
       orderBy("createdAt", "desc"),
       ...(cursor ? [startAfter(cursor)] : []),
       // firestore-list: pagination — `hasMore` and `nextCursor` continue the history.
-      limit(size + 1)
+      limit(NOTIFICATION_PAGE_SIZE + 1)
     );
 
     const snapshot = await getDocs(q);
-    const page = snapshot.docs.slice(0, size);
-    const hasMore = snapshot.docs.length > size;
+    const page = snapshot.docs.slice(0, NOTIFICATION_PAGE_SIZE);
+    const hasMore = snapshot.docs.length > NOTIFICATION_PAGE_SIZE;
 
     return {
       notifications: page.map(toNotification),
