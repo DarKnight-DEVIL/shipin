@@ -9,7 +9,8 @@ const MAX_WRITES_PER_BATCH = 450;
 
 export type FirestoreBatchOperation =
   | { type: "delete"; ref: DocumentReference }
-  | { type: "update"; ref: DocumentReference; data: DocumentData };
+  | { type: "update"; ref: DocumentReference; data: DocumentData }
+  | { type: "set"; ref: DocumentReference; data: DocumentData };
 
 /**
  * Commit an arbitrary number of writes in batches that Firestore will accept.
@@ -35,6 +36,8 @@ export async function commitInChunks(
       start + MAX_WRITES_PER_BATCH
     )) {
       if (operation.type === "delete") batch.delete(operation.ref);
+      else if (operation.type === "set")
+        batch.set(operation.ref, operation.data);
       else batch.update(operation.ref, operation.data);
     }
 

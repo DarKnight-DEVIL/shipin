@@ -4,6 +4,10 @@ import { FieldValue } from "firebase-admin/firestore";
 import { withErrorHandler } from "@/utils/errors";
 import { requireAuthWithProfile } from "@/lib/auth";
 import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 import { logRightsRequest } from "@/lib/compliance/rightsOps2";
 import {
   commitInChunks,
@@ -13,6 +17,9 @@ import { storedMinor } from "@/lib/money";
 import { userSecretsRef } from "@/lib/mfaSecrets";
 import { deleteR2Objects } from "@/lib/r2Delete";
 import { collectPhotoKeys } from "@/lib/compliance/retention";
+function monthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
 
 /** Values written in place of the erased PII. */
 const ERASED_NAME = "Deleted User";
@@ -202,7 +209,29 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       .where("userId", "==", uid)
       .get();
 
+    // Collect request data for counter deltas before we anonymise them.
+    const erasedRequestDeltas: Array<{
+      userId: string;
+      revenue: number;
+      month: string;
+    }> = [];
+
     for (const doc of requestsSnap.docs) {
+      const data = doc.data() as {
+        status: string | undefined;
+        payment?: { amount: number };
+        userId: string | undefined;
+        createdAt?: { toDate?: () => Date } | undefined;
+      };
+      const _status = data.status;
+      const revenue = data.payment?.amount ?? 0;
+      const created = data.createdAt?.toDate?.();
+      const month = created ? monthKey(created) : "";
+      const userId = doc.id === requestId ? uid : data.userId || "unknown";
+
+      // Remember the delta so we can apply it after the batch commit.
+      erasedRequestDeltas.push({ userId, revenue, month });
+
       /*
        * Inspection photos live in R2, keyed `inspection/<requestId>/…`, and
        * nothing else removed them on erasure: the 24-month retention purge
@@ -247,7 +276,23 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     await commitInChunks(adminDb, operations);
 
-    // 3. Anonymise the profile but keep the document (legal/tax trail). MFA
+    // 3. Apply counter deltas for erased requests so the dashboard counters
+    // subtract the revenue that the scan still reports under the old userId.
+    const counterBatch = adminDb.batch();
+    for (const {
+      userId: _userId,
+      revenue,
+      month: _month,
+    } of erasedRequestDeltas) {
+      const delta = requestCounterDelta(
+        { status: "paid", payment: { amount: revenue } } as const,
+        { status: "paid", payment: { amount: 0 } } as const
+      );
+      applyRequestCounterDelta(counterBatch, delta);
+    }
+    await counterBatch.commit();
+
+    // 4. Anonymise the profile but keep the document (legal/tax trail). MFA
     //    secrets, backup-code hashes and replay markers have no retention value.
     await adminDb.collection("users").doc(uid).update({
       erased: true,

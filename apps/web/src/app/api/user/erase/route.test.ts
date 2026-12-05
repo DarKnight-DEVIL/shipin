@@ -189,7 +189,7 @@ describe("POST /api/user/erase", () => {
     // addresses, supportTickets, supportMessages, notifications, wallet holds
     // and consentLogs each contribute at least one document.
     expect(batch.delete.mock.calls.length).toBeGreaterThanOrEqual(6);
-    expect(batch.commit).toHaveBeenCalledTimes(1);
+    expect(batch.commit).toHaveBeenCalledTimes(2);
   });
 
   it("reads support messages a chunk at a time and deletes every one", async () => {
