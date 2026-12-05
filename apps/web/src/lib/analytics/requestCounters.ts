@@ -242,10 +242,84 @@ export interface CounterWriter {
  * wants to surface drift (or assert it in a test) can read it.
  */
 export interface CounterApplyResult {
-  /** False when the delta could not be queued at all. */
+  /** False when the delta was not queued — because it failed, or was skipped. */
   applied: boolean;
-  /** The construction error, present when `applied` is false. */
+  /** True when the write was deliberately not made because the counters are unbackfilled. */
+  skipped?: boolean;
+  /** The construction error, present when `applied` is false and not skipped. */
   error?: string;
+}
+
+/**
+ * Whether `analytics/current` exists, as last observed.
+ *
+ * Increments are only correct once migration 009 has created the summary
+ * document: on a missing document they produce a document containing just the
+ * touched fields, which reads as a summary and is not one. That is not
+ * hypothetical — a dev project was found holding three month documents and one
+ * customer document with no summary, exactly this failure.
+ *
+ * So the writer asks whether the backfill has run. It cannot block the money path
+ * on a read — a settlement is waiting — so the answer is cached and probed in the
+ * background. Unknown is treated as ready, which is today's behaviour: the probe
+ * only ever *stops* writes after it has positively seen the summary missing.
+ */
+const SUMMARY_PRESENCE_TTL_MS = 5 * 60 * 1000;
+
+let summaryPresence: { ready: boolean; checkedAt: number } | null = null;
+
+/** One report per process: a missing summary is one problem, not one per payment. */
+let reportedMissingSummary = false;
+
+function summaryIsKnownMissing(now: number): boolean {
+  return (
+    summaryPresence !== null &&
+    !summaryPresence.ready &&
+    now - summaryPresence.checkedAt < SUMMARY_PRESENCE_TTL_MS
+  );
+}
+
+/** Refresh the cache off the critical path. Never throws. */
+function probeSummaryPresence(now: number): void {
+  if (
+    summaryPresence !== null &&
+    now - summaryPresence.checkedAt < SUMMARY_PRESENCE_TTL_MS
+  ) {
+    return;
+  }
+
+  try {
+    void adminDb
+      .doc(SUMMARY_DOC)
+      .get()
+      .then((snapshot) => {
+        summaryPresence = { ready: snapshot.exists, checkedAt: Date.now() };
+      })
+      .catch(() => {
+        // An unreadable probe is not evidence of absence: leave the cache alone.
+      });
+  } catch {
+    // A client that cannot answer (a stub, a construction failure) must not
+    // cost a settlement, so the probe is best-effort in every direction.
+  }
+}
+
+function reportMissingSummary(): void {
+  if (reportedMissingSummary) return;
+  reportedMissingSummary = true;
+
+  void captureServerError(
+    new Error(
+      `Analytics counters are not being written: ${SUMMARY_DOC} does not exist, so migration 009 has not been applied to this project.`
+    ),
+    {
+      category: "payment-drift",
+      severity: "warning",
+      code: "ANALYTICS_NOT_BACKFILLED",
+      fingerprint: "analytics-counters:not-backfilled",
+      context: { summaryDoc: SUMMARY_DOC },
+    }
+  );
 }
 
 function summaryRef(): DocumentReference {
@@ -274,11 +348,35 @@ function customerRef(userId: string): DocumentReference {
  * request collection, and a missed increment is repaired by the next parity
  * backfill. Losing a counter is a dashboard problem; losing a captured payment
  * is not.
+ *
+ * It also refuses to write once it has observed that `analytics/current` is
+ * missing, because increments on a missing summary create month and customer
+ * documents that look like counters and are not. Migration 009 rebuilds all of
+ * it, so a skipped write costs nothing that cannot be recomputed.
  */
 export function applyRequestCounterDelta(
   writer: CounterWriter,
   delta: RequestCounterDelta
 ): CounterApplyResult {
+  const now = Date.now();
+
+  /*
+   * Skip rather than write into a half-initialised summary. A counter that is
+   * never written is recoverable — migration 009 rebuilds the whole thing from
+   * `requests` — whereas months and customers created as a side effect of
+   * increments are indistinguishable from a real summary until someone verifies.
+   */
+  if (summaryIsKnownMissing(now)) {
+    reportMissingSummary();
+    return {
+      applied: false,
+      skipped: true,
+      error: `${SUMMARY_DOC} does not exist`,
+    };
+  }
+
+  probeSummaryPresence(now);
+
   try {
     applyDelta(writer, delta);
     return { applied: true };
