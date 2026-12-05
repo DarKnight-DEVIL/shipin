@@ -481,7 +481,7 @@ while a run whose upload failed stays stale instead of claiming a backup.
 |---|---|---|
 | Quote expiry (`expire-quotes-cron.yml` → `POST /api/admin/requests/quotes/expire`) | hourly, GitHub Actions | the run goes red; it posts to the optional `ALERT_WEBHOOK_URL` secret and writes a job summary |
 | Notification outbox (`notification-outbox-cron.yml` → `POST /api/admin/notifications/outbox/drain`) | hourly, GitHub Actions | 503 `OUTBOX_DRAIN_INCOMPLETE` when an entry could not be delivered; the row stays queued for the next run, so the red run marks a backlog rather than lost mail. Posts to `ALERT_WEBHOOK_URL` and writes a job summary |
-| Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
+| Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch, any refund that does not add up, or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
 
@@ -1131,7 +1131,26 @@ is a green run whose window contains wallet payments.
 **What the reconciler does not see.** This job compares PayPal charges against
 request state. It never reads the wallet ledger, so wallet-side semantics are
 invisible to it by design — the ledger sweep (`/api/admin/wallet/invariants`)
-owns balance-vs-ledger, and it only catches arithmetic, not intent.
+owns balance-vs-ledger, and the intent check below.
+
+**Arithmetic and intent are two questions.** Balance-equals-ledger proves money
+that moved is accounted for; it cannot say whether a request *should* have been
+closed as refunded. So the sweep also reads every request marked `refunded`
+(equality query on `status`, one page at a time) and compares what the request
+says was returned — `partialRefunds[].amount` plus the completed
+`refundRequest.amount` — against `payment.amountPaid`. Two outcomes:
+
+- `refund_total_mismatch` — marked refunded, returned less than paid. The customer
+  was closed out short and every other check is green.
+- `refund_exceeds_payment` — returned more than paid.
+
+Both name the request in `drift[].requestId`, so the response says which one to
+open. A request with no payment, or one not marked `refunded`, is not judged: a
+partial refund in progress has not closed the request, and a comped request took
+no money to return.
+
+`apps/web/tests/rules/refund-overlap.test.ts` leaves a request in exactly that
+state and asserts the sweep reports it with the right `kind` and `requestId`.
 
 The blind spot both jobs share, and how it is handled: an admin credit issued
 while the customer had a refund pending (`force: true` on
