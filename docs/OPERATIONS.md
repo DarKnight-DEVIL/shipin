@@ -485,6 +485,25 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
 
+**Counter write shape.** `analytics/current` is written two ways — migration 009
+from a full scan, and settlements/status routes by delta. The two must agree
+field for field, or the daily check reports drift on numbers that are correct:
+
+- Nested maps, never dotted keys. `set({ "financials.grossRevenue": x }, { merge: true })`
+  stores a field *named* `financials.grossRevenue`, because only `update()` reads
+  a dot as a path; the backfill writes a nested `financials` map.
+- Month and customer documents are keyed by their document id. An increment does
+  not repeat `month`/`userId` inside the document, so the parity check reads the
+  id as authoritative.
+- `financials.averageOrderValue` is derived (gross revenue over paid orders) and
+  is not compared: an increment can move the two numbers it is a ratio of, never
+  the ratio itself. Comparing it would fire after every settlement.
+
+`apps/web/tests/rules/money-path.test.ts` drives capture → settlement → refund
+against the Firestore emulator and asserts these, so the invariant is checked by
+a run rather than by memory. A real PayPal capture needs a payer to approve in a
+browser, so the capture *response* stays a fixture; everything after it is real.
+
 `ALERT_WEBHOOK_URL` is configured (Discord, 2026-12-03; delivery verified
 with a test post) — failed runs reach the operator instead of only reddening
 here.

@@ -408,8 +408,21 @@ function applyDelta(writer: CounterWriter, delta: RequestCounterDelta): void {
   const summary: Record<string, unknown> = {};
 
   if (delta.totalRequests !== 0) summary.totalRequests = delta.totalRequests;
-  if (delta.statusFrom) summary[`byStatus.${delta.statusFrom}`] = -1;
-  if (delta.statusTo) summary[`byStatus.${delta.statusTo}`] = 1;
+
+  /*
+   * Nested maps, not dotted keys. `set({ "financials.grossRevenue": x },
+   * { merge: true })` stores a field *named* `financials.grossRevenue`, because
+   * only `update()` reads dots as a path — so the incremental write and the
+   * backfill (which writes nested objects) produced two different shapes of the
+   * same document, and the nightly `--verify` reported drift after any
+   * settlement. Same for `byStatus`.
+   */
+  if (delta.statusFrom || delta.statusTo) {
+    const byStatus: Record<string, number> = {};
+    if (delta.statusFrom) byStatus[delta.statusFrom] = -1;
+    if (delta.statusTo) byStatus[delta.statusTo] = 1;
+    summary.byStatus = byStatus;
+  }
 
   for (const key of [
     "quoteReady",
@@ -419,17 +432,26 @@ function applyDelta(writer: CounterWriter, delta: RequestCounterDelta): void {
   ] as const) {
     if (delta[key] !== 0) summary[key] = delta[key];
   }
-  for (const [key, value] of Object.entries(delta.financials)) {
-    if (value !== 0) summary[`financials.${key}`] = value;
-  }
 
+  const financials: Record<string, number> = {};
+  for (const [key, value] of Object.entries(delta.financials)) {
+    if (value !== 0) financials[key] = value;
+  }
+  if (Object.keys(financials).length > 0) summary.financials = financials;
+
+  /*
+   * `FieldValue.increment` has to sit on the leaf, so the transform is applied
+   * depth-first: a nested map is walked, a number becomes an increment.
+   */
   const increments = (
-    fields: Record<string, unknown>
+    value: Record<string, unknown>
   ): Record<string, unknown> =>
     Object.fromEntries(
-      Object.entries(fields).map(([key, value]) => [
+      Object.entries(value).map(([key, entry]) => [
         key,
-        FieldValue.increment(value as number),
+        typeof entry === "number"
+          ? FieldValue.increment(entry)
+          : increments(entry as Record<string, unknown>),
       ])
     );
 

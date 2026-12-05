@@ -171,14 +171,18 @@ describe("applyRequestCounterDelta", () => {
     );
 
     expect(written("analytics/current")).toEqual({
-      "byStatus.awaiting_payment": "inc:-1",
-      "byStatus.paid": "inc:1",
+      // Nested maps, the shape the backfill writes: a dotted key would be stored
+      // as a field whose *name* contains a dot, and the nightly verifier would
+      // then report drift after every settlement.
+      byStatus: { awaiting_payment: "inc:-1", paid: "inc:1" },
       revenue: "inc:120",
-      "financials.grossRevenue": "inc:100",
-      "financials.serviceFees": "inc:10",
-      "financials.productCost": "inc:80",
-      "financials.shippingCost": "inc:10",
-      "financials.paidOrders": "inc:1",
+      financials: {
+        grossRevenue: "inc:100",
+        serviceFees: "inc:10",
+        productCost: "inc:80",
+        shippingCost: "inc:10",
+        paidOrders: "inc:1",
+      },
     });
     expect(written("2026-01")).toEqual({ revenue: "inc:120" });
     expect(written("u1")).toEqual({
