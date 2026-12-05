@@ -242,11 +242,11 @@ export const POST = withErrorHandler(
       /*
        * Immediate subcollections only: Firestore's listCollections() is not
        * recursive, so a document nested deeper (users/{uid}/addresses/{id}/history,
-       * say) would survive this delete as an orphan. Nothing in the schema nests
-       * under a user subcollection today — the addresses read by the export route
-       * live in the top-level `addresses` collection, swept below — so this is a
+       * say) would survive this delete as an orphan. Addresses themselves are a
+       * subcollection at `users/{uid}/addresses`, so the sweep below deletes them;
+       * nothing in the schema nests a second level down today, so this is a
        * data-hygiene note, not a gap: recurse here (or switch to
-       * `adminDb.recursiveDelete`) the day a nested subcollection is introduced.
+       * `adminDb.recursiveDelete`) the day one is introduced.
        */
       const subcollections = await adminDb
         .collection("users")
@@ -262,11 +262,12 @@ export const POST = withErrorHandler(
       }
 
       const owned = [
-        {
-          collection: "addresses",
-          query: async (uid: string) =>
-            adminDb.collection("addresses").where("userId", "==", uid).get(),
-        },
+        /*
+         * No top-level `addresses` entry: an address is only ever written to
+         * `users/{uid}/addresses` (see /api/addresses), so a `where("userId")`
+         * against a top-level collection could only ever scan an empty
+         * collection. The subcollection sweep above is what deletes them.
+         */
         {
           collection: "notifications",
           query: async (uid: string) =>

@@ -424,10 +424,6 @@ describe("POST /api/admin/users/[uid]/delete", () => {
   });
 
   it("deletes the profile and the account's own documents, and reports counts", async () => {
-    mocks.queryResults.set("addresses", [
-      { ref: { id: "a1" } },
-      { ref: { id: "a2" } },
-    ]);
     mocks.queryResults.set("notifications", [{ ref: { id: "n1" } }]);
 
     const response = await POST(request(), context());
@@ -435,11 +431,24 @@ describe("POST /api/admin/users/[uid]/delete", () => {
 
     expect(body.removed).toMatchObject({
       users: 1,
-      addresses: 2,
       notifications: 1,
     });
-    // Two addresses, one notification, one profile, one server-only MFA record.
-    expect(mocks.batchDelete).toHaveBeenCalledTimes(5);
+    // One notification, one profile, one server-only MFA record.
+    expect(mocks.batchDelete).toHaveBeenCalledTimes(3);
     expect(body.removed.userSecrets).toBe(1);
+  });
+
+  it("never queries a top-level addresses collection, which is always empty", async () => {
+    await POST(request(), context());
+
+    /*
+     * Addresses are written to `users/{uid}/addresses` and reach this route
+     * through listCollections(). A `where("userId", ...)` against a top-level
+     * `addresses` collection scans nothing in production, so it must not come
+     * back: it costs a round trip per delete and its count reads 0 forever.
+     */
+    expect(mocks.whereCalls.map((call) => call.collection)).not.toContain(
+      "addresses"
+    );
   });
 });
