@@ -270,6 +270,48 @@ describe("settleRefund", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
+  it("refuses amounts that a later partial refund has already returned", async () => {
+    /*
+     * The amounts were fixed when the refund was raised; a partial refund then
+     * took 40.00 out of the same wallet source. Paying the recorded 20.00 wallet
+     * share on top returns money the customer already has, and the request is
+     * still "purchased" in between, so no status check catches it.
+     */
+    mocks.requestGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        ...requestDocument(),
+        payment: { walletAmount: 50, paypalAmount: 100 },
+        partialRefunds: [
+          { amount: 40, walletRefundAmount: 40, paypalRefundAmount: 0 },
+        ],
+      }),
+    });
+
+    await expect(settleRefund(input())).resolves.toMatchObject({
+      ok: false,
+      status: 409,
+      code: "REFUND_AMOUNT_CHANGED",
+    });
+    expect(mocks.txSet).not.toHaveBeenCalled();
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("settles when partial refunds left exactly what this refund owes", async () => {
+    mocks.requestGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        ...requestDocument(),
+        payment: { walletAmount: 50, paypalAmount: 100 },
+        partialRefunds: [
+          { amount: 30, walletRefundAmount: 30, paypalRefundAmount: 0 },
+        ],
+      }),
+    });
+
+    await expect(settleRefund(input())).resolves.toMatchObject({ ok: true });
+  });
+
   it("refuses a refund with no PayPal portion", async () => {
     mocks.requestGet.mockResolvedValue({
       exists: true,
