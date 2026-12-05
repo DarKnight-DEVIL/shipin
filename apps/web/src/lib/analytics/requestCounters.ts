@@ -126,7 +126,12 @@ function contribution(
       : 0,
     paidOrders: paid ? 1 : 0,
     ...(paid && created ? { month: counterMonthKey(created) } : {}),
-    ...(paid && text(data.userId) ? { userId: text(data.userId) } : {}),
+    /*
+     * The scan groups paid requests by `userId || "unknown"`, so a paid request
+     * without an owner (an erased one) has to land in the same bucket here, or
+     * the counters would drop revenue that the scan still reports.
+     */
+    ...(paid ? { userId: text(data.userId) ?? "unknown" } : {}),
   };
 }
 
