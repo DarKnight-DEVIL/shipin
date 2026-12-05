@@ -18,6 +18,10 @@ import { FieldValue, type DocumentReference } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { creditWallet } from "@/lib/wallet/creditWallet";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 import { sameCents } from "./amounts";
 import {
@@ -218,6 +222,15 @@ export async function settleRefund(
 
       updatedAt: FieldValue.serverTimestamp(),
     });
+
+    /*
+     * The refund closes the request out of the paid set in this transaction, so
+     * the counters lose that money here too.
+     */
+    applyRequestCounterDelta(
+      transaction,
+      requestCounterDelta(data, { ...data, status: "refunded" })
+    );
 
     if (paypal && registryRef) {
       transaction.set(registryRef, {

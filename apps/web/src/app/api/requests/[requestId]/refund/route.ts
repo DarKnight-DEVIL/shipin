@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 import { requireAuthWithProfile } from "@/lib/auth";
 import { deniedByPolicy } from "@/lib/policyGuard";
 import { sameCents } from "@/lib/paypal/amounts";
@@ -283,6 +287,12 @@ export const POST = withErrorHandler(
 
           updatedAt: FieldValue.serverTimestamp(),
         });
+
+        /* A refund request leaves the paid set, so its money leaves the counters. */
+        applyRequestCounterDelta(
+          transaction,
+          requestCounterDelta(data, { ...data, status: "refund_requested" })
+        );
 
         return {
           kind: "recorded",

@@ -10,6 +10,10 @@ import {
   refundCompletionFields,
   refundPortions,
 } from "@/lib/paypal/refundSettlement";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 function roundMoney(value: number) {
   return Number(value.toFixed(2));
@@ -110,6 +114,12 @@ export const POST = withErrorHandler(
         ...refundCompletionFields(),
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      /* A completed refund leaves the paid set, so its money leaves the counters. */
+      applyRequestCounterDelta(
+        transaction,
+        requestCounterDelta(data, { ...data, status: "refunded" })
+      );
 
       return { alreadyCompleted: false, amount };
     });

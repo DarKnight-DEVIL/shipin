@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   getAdminAuthError: vi.fn(),
   get: vi.fn(),
   update: vi.fn(),
+  set: vi.fn(),
+  commit: vi.fn(),
   recordAdminAudit: vi.fn(),
 }));
 
@@ -16,8 +18,15 @@ vi.mock("@/lib/adminAuth", () => ({
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
+    // Analytics counters are addressed by path, not through a collection.
+    doc: (path: string) => ({ id: path }),
     collection: () => ({
-      doc: () => ({ get: mocks.get, update: mocks.update }),
+      doc: () => ({ get: mocks.get, update: mocks.update, set: mocks.set }),
+    }),
+    batch: () => ({
+      update: mocks.update,
+      set: mocks.set,
+      commit: mocks.commit,
     }),
   },
 }));
@@ -29,7 +38,10 @@ vi.mock("@/lib/adminAudit", () => ({
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__SERVER_TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import { POST } from "./route";
@@ -62,6 +74,8 @@ beforeEach(() => {
     .mockReset()
     .mockReturnValue({ status: 500, error: "Internal error" });
   mocks.update.mockReset().mockResolvedValue(undefined);
+  mocks.set.mockReset();
+  mocks.commit.mockReset().mockResolvedValue(undefined);
   mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
   respondWith(purchased);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -226,7 +240,7 @@ describe("POST /api/admin/requests/[requestId]/refund", () => {
         paypalAmount: 100,
       },
     });
-    const updateCall = mocks.update.mock.calls[0][0];
+    const updateCall = mocks.update.mock.calls[0][1];
     expect(updateCall).toMatchObject({
       status: "refund_requested",
       refundRequest: {

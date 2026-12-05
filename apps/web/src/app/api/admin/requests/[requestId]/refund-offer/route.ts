@@ -8,6 +8,10 @@ import { recordAdminAudit } from "@/lib/adminAudit";
 import { readAndValidateBody, refundOfferBodySchema } from "@/lib/validation";
 import { isMinor, storedMinor, toDecimal } from "@/lib/money";
 import { remainingRefundable } from "@/features/finance/services/refundMath";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 type OfferOutcome =
   | { kind: "created"; amount: number }
@@ -173,6 +177,14 @@ export const POST = withErrorHandler(
 
             updatedAt: FieldValue.serverTimestamp(),
           });
+
+          applyRequestCounterDelta(
+            transaction,
+            requestCounterDelta(request, {
+              ...request,
+              status: "refund_offered",
+            })
+          );
 
           return { kind: "created", amount };
         }

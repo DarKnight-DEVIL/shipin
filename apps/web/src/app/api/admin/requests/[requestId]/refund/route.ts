@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 import { withErrorHandler } from "@/utils/errors";
 import { requireAdmin, getAdminAuthError } from "@/lib/adminAuth";
 import { recordAdminAudit } from "@/lib/adminAudit";
@@ -198,7 +202,8 @@ export const POST = withErrorHandler(
        * RefundActionCard can process it.
        */
 
-      await requestRef.update({
+      const refundBatch = adminDb.batch();
+      refundBatch.update(requestRef, {
         status: "refund_requested",
 
         refundRequest: {
@@ -235,6 +240,15 @@ export const POST = withErrorHandler(
 
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      applyRequestCounterDelta(
+        refundBatch,
+        requestCounterDelta(request, {
+          ...request,
+          status: "refund_requested",
+        })
+      );
+      await refundBatch.commit();
 
       await recordAdminAudit({
         actorUid: admin.uid,

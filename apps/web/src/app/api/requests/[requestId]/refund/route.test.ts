@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   requireAuthWithProfile: vi.fn(),
   get: vi.fn(),
   update: vi.fn(),
+  set: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -13,6 +14,8 @@ vi.mock("@/lib/auth", () => ({
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
+    // Analytics counters are addressed by path, not through a collection.
+    doc: (path: string) => ({ id: path }),
     collection: () => ({
       doc: () => ({ get: mocks.get, update: mocks.update }),
     }),
@@ -20,12 +23,16 @@ vi.mock("@/lib/firebaseAdmin", () => ({
       callback({
         get: mocks.get,
         update: (_ref: unknown, data: unknown) => mocks.update(data),
+        set: (_ref: unknown, data: unknown) => mocks.set(data),
       }),
   },
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import { POST } from "./route";

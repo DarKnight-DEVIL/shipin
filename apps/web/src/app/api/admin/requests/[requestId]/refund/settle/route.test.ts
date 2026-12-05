@@ -24,6 +24,8 @@ vi.mock("@/lib/adminAudit", () => ({
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
+    // Analytics counters are addressed by path, not through a collection.
+    doc: (path: string) => ({ id: path }),
     collection: (name: string) => ({
       doc: (documentId?: string) => {
         // Firestore mints an id for .doc(); the ledger ref relies on it.
@@ -47,7 +49,10 @@ vi.mock("@/lib/firebaseAdmin", () => ({
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__SERVER_TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import { POST } from "./route";
