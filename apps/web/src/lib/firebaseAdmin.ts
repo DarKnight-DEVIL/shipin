@@ -28,19 +28,24 @@ export function ensureAdminApp(): App {
     return getApps()[0]!;
   }
 
+  /*
+   * Emulator mode (local E2E) decides everything, so it is checked before any
+   * required value is read: an emulator run has no service account and often no
+   * project id either, and reading either one throws before this branch could be
+   * reached. Never set on a deployment, so production still requires the trio.
+   */
+  if (process.env.FIRESTORE_EMULATOR_HOST?.trim()) {
+    return initializeApp({
+      projectId: process.env.FIREBASE_ADMIN_PROJECT_ID?.trim() || "demo-shipin",
+    });
+  }
+
+  const projectId = serverEnv.FIREBASE_ADMIN_PROJECT_ID;
+
   // Tolerates real newlines, `\n` escapes, the double-escaped `\\n` that
   // `.env.local` stores, and base64-encoded keys — see privateKey.ts.
   const privateKey = normalizePrivateKey(serverEnv.FIREBASE_ADMIN_PRIVATE_KEY);
-
-  const projectId = serverEnv.FIREBASE_ADMIN_PROJECT_ID;
   const clientEmail = serverEnv.FIREBASE_ADMIN_CLIENT_EMAIL;
-
-  // Emulator mode (local E2E): the Firestore emulator verifies no credentials,
-  // so a service account is neither needed nor available. Never set on a
-  // deployment, so production still requires the trio below.
-  if (process.env.FIRESTORE_EMULATOR_HOST?.trim()) {
-    return initializeApp({ projectId: projectId || "demo-shipin" });
-  }
 
   if (!projectId || !clientEmail || !privateKey) {
     // Must be a ShipINError: `toShipINError` only maps Error instances and
