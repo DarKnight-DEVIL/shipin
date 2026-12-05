@@ -177,6 +177,36 @@ describe("POST /api/admin/requests/[requestId]/partial-refund/complete", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
   });
 
+  it("answers 409 when the request has already been refunded", async () => {
+    // The full refund returned everything, including the wallet share this offer
+    // would pay. The offer was accepted before that happened.
+    mocks.get.mockResolvedValue(
+      snapshot({ ...requestDoc, status: "refunded" })
+    );
+
+    const response = await POST(request(), context());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "REQUEST_ALREADY_REFUNDED",
+    });
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 while a full refund is pending", async () => {
+    mocks.get.mockResolvedValue(
+      snapshot({ ...requestDoc, refundRequest: { status: "requested" } })
+    );
+
+    const response = await POST(request(), context());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "FULL_REFUND_PENDING",
+    });
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
   it("answers 400 when the transaction finds the request emptied", async () => {
     mocks.txGet.mockImplementation(async () => ({
       exists: true,

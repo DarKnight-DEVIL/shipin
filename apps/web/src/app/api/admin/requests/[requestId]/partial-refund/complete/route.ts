@@ -110,6 +110,30 @@ export const POST = withErrorHandler(
       const data = snapshot.data() || {};
       const offer = data.partialRefundOffer;
 
+      /*
+       * Both rails can be open on the same request, and this one moves money
+       * without reading the other. A full refund claims everything left —
+       * including the wallet share this offer would pay — and a settled one has
+       * already returned it, so completing the offer either way pays twice.
+       */
+      if (data.status === "refunded") {
+        throw createShipINError(
+          "This request has already been refunded in full.",
+          "REQUEST_ALREADY_REFUNDED",
+          409
+        );
+      }
+
+      const fullRefund = data.refundRequest as { status?: string } | undefined;
+
+      if (fullRefund?.status === "requested") {
+        throw createShipINError(
+          "A full refund is pending for this request. Complete or cancel it before paying a partial one.",
+          "FULL_REFUND_PENDING",
+          409
+        );
+      }
+
       if (!offer) {
         throw createShipINError(
           "No partial refund offer exists.",

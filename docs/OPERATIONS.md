@@ -1166,6 +1166,26 @@ share to mark returned, and marking one would under-refund. The control is the
 acknowledgement and the number — the gift stays a gift, the refund still pays its
 own share, and the audit row records both.
 
+**One request, two refund rails.** `remainingRefundable` nets prior partials out
+of every *amount* decision, which makes "partial, then full" return exactly what
+is left. What it cannot do is stop the rails crossing, because both leave the
+request in a state the other accepts — a partial leaves it `purchased`, a full
+refund leaves `refundRequest` open. Two refusals close that:
+
+- `/partial-refund/complete` answers 409 `REQUEST_ALREADY_REFUNDED` when the
+  request is already refunded, and 409 `FULL_REFUND_PENDING` while a full refund
+  is open. The full refund claims everything remaining, so paying the partial too
+  returns the same money twice.
+- `settleRefund` recomputes what is left and answers 409 `REFUND_AMOUNT_CHANGED`
+  when a partial refund was recorded after the refund was raised, because its
+  amounts were fixed before that partial existed. The message says to raise the
+  refund again, which recomputes from the same `remainingRefundable`.
+
+Both are fail-closed: they refuse and move nothing, because the amount that
+*should* be paid has changed and only a human knows which refund they meant.
+`apps/web/tests/rules/refund-overlap.test.ts` drives all four orderings through
+the real routes and asserts the total returned never exceeds what was paid.
+
 Locally, the same call needs a real `CRON_SECRET` (the value in `.env.local`
 is empty on purpose — the deployment's is a repository secret):
 

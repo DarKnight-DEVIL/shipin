@@ -27,6 +27,7 @@ import { sameCents } from "./amounts";
 import {
   refundCompletionFields,
   refundPortions,
+  remainingRefundable,
   roundMoney,
 } from "./refundSettlement";
 import { paypalRefundTransactionRef } from "./refundTransactions";
@@ -98,6 +99,39 @@ export async function settleRefund(
     }
 
     const portions = refundPortions(refundRequest);
+
+    /*
+     * The amounts were fixed when the refund was raised. A partial refund
+     * recorded since then took money out of the same two sources, and paying
+     * these amounts anyway returns it twice — the request is still "purchased"
+     * between the partials, so no status check sees it. Recompute what is left
+     * and refuse rather than trust a stale figure.
+     */
+    const payment = (data.payment ?? {}) as Record<string, unknown>;
+
+    if (data.payment) {
+      const remaining = remainingRefundable(
+        {
+          wallet: Math.max(0, Number(payment.walletAmount ?? 0)),
+          paypal: Math.max(0, Number(payment.paypalAmount ?? 0)),
+        },
+        data.partialRefunds
+      );
+
+      if (
+        portions.walletAmount > remaining.wallet + 0.01 ||
+        portions.paypalAmount > remaining.paypal + 0.01
+      ) {
+        refusal = {
+          ok: false,
+          status: 409,
+          error:
+            "A partial refund was recorded after this refund was raised, so its amount is out of date. Raise the refund again to return what is actually left.",
+          code: "REFUND_AMOUNT_CHANGED",
+        };
+        return null;
+      }
+    }
 
     let refundAmount = 0;
     let registryRef: DocumentReference | null = null;
