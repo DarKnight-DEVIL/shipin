@@ -22,6 +22,8 @@
  * so scripts can share it without pulling `server-only`.
  */
 
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { getFirestore } from "firebase-admin/firestore";
 
@@ -222,6 +224,34 @@ async function readLatestRuns() {
   return { runs, failures, total: Object.keys(CI_ONLY_SCHEDULES).length };
 }
 
+/**
+ * The alert script, resolved from the repo layout rather than a fixed depth.
+ *
+ * It used to be `new URL("../../../scripts/cron-alert.mjs", import.meta.url)`,
+ * which from `apps/web/scripts/watchdog/` resolves to `apps/scripts/` and does
+ * not exist — so every alert this watchdog raised died as `MODULE_NOT_FOUND`,
+ * inside a best-effort `catch` that only warned. The run stayed green while the
+ * message that said what it recovered was never sent. Checked from the module and
+ * from the working directory, and a missing script is now an error instead of a
+ * path that is only discovered to be wrong when it matters.
+ */
+export function alertScriptPath() {
+  const candidates = [
+    // From apps/web/scripts/watchdog/ up to the repo root.
+    fileURLToPath(
+      new URL("../../../../scripts/cron-alert.mjs", import.meta.url)
+    ),
+    // Where the workflow starts the script.
+    path.resolve(process.cwd(), "scripts/cron-alert.mjs"),
+  ];
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (found) return found;
+
+  throw new Error(
+    `cannot find scripts/cron-alert.mjs (looked in ${candidates.join(", ")})`
+  );
+}
+
 async function alert({ color, title, detail }) {
   if (!process.env.ALERT_WEBHOOK_URL) {
     console.log(`ALERT_WEBHOOK_URL unset; would alert (${color}): ${title}`);
@@ -232,9 +262,7 @@ async function alert({ color, title, detail }) {
     execFileSync(
       process.execPath,
       [
-        fileURLToPath(
-          new URL("../../../scripts/cron-alert.mjs", import.meta.url)
-        ),
+        alertScriptPath(),
         "--title",
         title,
         "--detail",

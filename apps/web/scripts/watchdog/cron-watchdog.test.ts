@@ -10,7 +10,11 @@ import { describe, it, expect } from "vitest";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { computeStaleJobs, computeStaleSchedules } from "./cron-watchdog.mjs";
+import {
+  alertScriptPath,
+  computeStaleJobs,
+  computeStaleSchedules,
+} from "./cron-watchdog.mjs";
 import { CI_ONLY_SCHEDULES, CRON_JOBS } from "../../src/lib/cronJobs.ts";
 
 const NOW = Date.parse("2026-12-03T07:00:00Z");
@@ -145,6 +149,16 @@ describe("computeStaleSchedules", () => {
       expect(files.has(workflow), `${workflow} does not exist`).toBe(true);
       expect(staleAfterMs).toBeGreaterThan(everyMs);
     }
+  });
+
+  it("finds the alert script it shells out to", () => {
+    // It was resolved three levels up, which lands in apps/scripts/ where nothing
+    // lives: every alert this watchdog raised failed inside a best-effort catch,
+    // so a recovery was reported to the log and to nobody else.
+    const script = alertScriptPath();
+
+    expect(script.endsWith(path.join("scripts", "cron-alert.mjs"))).toBe(true);
+    expect(readdirSync(path.dirname(script))).toContain("cron-alert.mjs");
   });
 
   it("keeps heartbeat jobs and workflow-only schedules disjoint", () => {
