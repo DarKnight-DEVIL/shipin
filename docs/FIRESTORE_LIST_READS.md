@@ -90,10 +90,10 @@ indexes carry them — `notifications (userId, type, createdAt desc)` and
 FAILED_PRECONDITION and the page renders empty, so the indexes deploy before the
 code that needs them.
 
-`scripts/check-firestore-indexes.mjs` cannot derive these: `filterConstraint`
-picks the filter at runtime, so the checker never sees a literal `where` beside
-the collection anchor, and it reports no requirement for them. They are declared
-by hand, which makes the deploy the only step that would notice one missing.
+`scripts/check-firestore-indexes.mjs` sees both: each chip is a separate query
+with a literal filter beside its own `collection(...)` anchor, so deleting or
+renaming either index in `firestore.indexes.json` fails the gate (checked by
+removing the `type` index and running it: exit 1).
 
 The header's unread number is a `getCountFromServer` aggregate over `userId ==`
 plus `read == false`. It cannot come from the list, because the list only holds

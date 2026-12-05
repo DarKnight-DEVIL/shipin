@@ -81,11 +81,51 @@ const FILTER_TYPES: Record<
   support: ["support"],
 };
 
-function filterConstraint(filter: NotificationFilter) {
-  if (filter === "all") return null;
-  if (filter === "unread") return where("read", "==", false);
+/**
+ * The page query for one chip.
+ *
+ * Each chip is its own query with a literal filter rather than one query with a
+ * filter spliced in at runtime: `scripts/check-firestore-indexes.mjs` reads
+ * queries statically, and a spliced filter is invisible to it — a missing or
+ * renamed index would then only surface as an empty page in production.
+ */
+function notificationPageQuery(
+  userId: string,
+  filter: NotificationFilter,
+  cursor: QueryDocumentSnapshot | null
+) {
+  if (filter === "unread") {
+    return query(
+      collection(db, "notifications"),
+      where("userId", "==", userId),
+      where("read", "==", false),
+      orderBy("createdAt", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      // firestore-list: pagination — one row past the page, so `hasMore` is exact.
+      limit(NOTIFICATION_PAGE_SIZE + 1)
+    );
+  }
 
-  return where("type", "in", [...FILTER_TYPES[filter]]);
+  if (filter !== "all") {
+    return query(
+      collection(db, "notifications"),
+      where("userId", "==", userId),
+      where("type", "in", [...FILTER_TYPES[filter]]),
+      orderBy("createdAt", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      // firestore-list: pagination — one row past the page, so `hasMore` is exact.
+      limit(NOTIFICATION_PAGE_SIZE + 1)
+    );
+  }
+
+  return query(
+    collection(db, "notifications"),
+    where("userId", "==", userId),
+    orderBy("createdAt", "desc"),
+    ...(cursor ? [startAfter(cursor)] : []),
+    // firestore-list: pagination — one row past the page, so `hasMore` is exact.
+    limit(NOTIFICATION_PAGE_SIZE + 1)
+  );
 }
 
 /**
@@ -104,19 +144,9 @@ export async function getNotificationPage(
   }: { filter?: NotificationFilter; cursor?: QueryDocumentSnapshot | null } = {}
 ): Promise<NotificationPage> {
   try {
-    const constraint = filterConstraint(filter);
-
-    const q = query(
-      collection(db, "notifications"),
-      where("userId", "==", userId),
-      ...(constraint ? [constraint] : []),
-      orderBy("createdAt", "desc"),
-      ...(cursor ? [startAfter(cursor)] : []),
-      // firestore-list: pagination — `hasMore` and `nextCursor` continue the history.
-      limit(NOTIFICATION_PAGE_SIZE + 1)
+    const snapshot = await getDocs(
+      notificationPageQuery(userId, filter, cursor)
     );
-
-    const snapshot = await getDocs(q);
     const page = snapshot.docs.slice(0, NOTIFICATION_PAGE_SIZE);
     const hasMore = snapshot.docs.length > NOTIFICATION_PAGE_SIZE;
 

@@ -6,6 +6,9 @@
  * single-field indexes) while verifying none of the real filter+order ones.
  */
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { describe, it, expect } from "vitest";
 
 import {
@@ -19,6 +22,31 @@ import {
 
 const requirements = (source: string) =>
   readQueries(source).sites.flatMap((site) => requirementsFor(site));
+
+describe("the notifications page", () => {
+  it("keeps both filtered queries statically visible to the gate", () => {
+    // The gate can only require an index for a filter it can read. Splicing the
+    // chip into the query at runtime hides it: the requirement disappears, and
+    // the two declared indexes stop being checked against anything.
+    const source = readFileSync(
+      fileURLToPath(
+        new URL(
+          "../../src/features/notifications/client/index.ts",
+          import.meta.url
+        )
+      ),
+      "utf8"
+    );
+
+    const derived = requirements(source).map(
+      (requirement) =>
+        `${[...requirement.equals].sort().join("+")}/${requirement.order.field}:${requirement.order.direction}`
+    );
+
+    expect(derived).toContain("type+userId/createdAt:DESCENDING");
+    expect(derived).toContain("read+userId/createdAt:DESCENDING");
+  });
+});
 
 describe("readQueries", () => {
   it("requires nothing for an equality-only lookup", () => {
