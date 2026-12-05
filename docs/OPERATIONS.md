@@ -489,6 +489,19 @@ while a run whose upload failed stays stale instead of claiming a backup.
 with a test post) — failed runs reach the operator instead of only reddening
 here.
 
+Not every scheduled workflow belongs in `CRON_JOBS`. A heartbeat answers "is the
+production system still being swept?", so it is only worth writing by a job that
+reads production data: giving one to a job that does not would report "production
+is healthy" on the strength of a test suite passing, and would mean handing
+Firestore write credentials to a workflow that deliberately has none.
+`nightly-shuffle.yml` runs the local suite with literal `test` credentials and
+`provider-contract-daily.yml` talks only to the PayPal sandbox and one `contract/`
+object in R2; both redden their run on failure and neither describes production
+state, so neither records a heartbeat. `restore-drill.yml` does hold production
+credentials but restores into the emulator under a fail-closed guard — it is a
+quarterly proof, not a sweep. Adding a heartbeat to any of them starts by
+explaining why it should have production write access.
+
 GitHub schedules are best-effort: a run can be delayed or skipped under load, so
 `expired: 0` from one run is not proof the sweep is broken — check the run
 history. The sweep drains itself (each expired quote leaves the query), so a
