@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
+import type { DocumentReference } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { withErrorHandler } from "@/utils/errors";
 import { verifyCronRequest } from "@/lib/cronAuth";
 import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { deleteR2Objects } from "@/lib/r2Delete";
+import {
+  commitInChunks,
+  type FirestoreBatchOperation,
+} from "@/lib/firestoreBatch";
 import { recordAdminAudit, type AdminAuditEvent } from "@/lib/adminAudit";
 import {
   PHOTO_RETENTION_MONTHS,
@@ -168,6 +173,13 @@ async function purgeExpiredPhotos(
     nextCursor: cursorPairOf(snapshot.docs.at(-1)),
   };
 
+  /*
+   * The pointer clears are collected and committed once per page instead of once
+   * per row: the R2 delete is inherently per row, but the Firestore write is not,
+   * and a page of PAGE_SIZE rows was paying PAGE_SIZE extra round trips for it.
+   */
+  const pointerClears: FirestoreBatchOperation[] = [];
+
   for (const doc of snapshot.docs) {
     const data = doc.data() as { warehouse?: unknown };
     const keys = collectPhotoKeys(data.warehouse);
@@ -182,16 +194,22 @@ async function purgeExpiredPhotos(
     // them, so no later run could retry.
     if (outcome.failed > 0) continue;
 
-    await doc.ref.update({
-      "warehouse.inspectionPhotos": [],
-      "warehouse.photos": [],
-      "warehouse.shippingLabel": null,
-      "retention.photosPurgedAt": FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+    pointerClears.push({
+      type: "update",
+      ref: doc.ref,
+      data: {
+        "warehouse.inspectionPhotos": [],
+        "warehouse.photos": [],
+        "warehouse.shippingLabel": null,
+        "retention.photosPurgedAt": FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
     });
 
     result.cleared++;
   }
+
+  if (pointerClears.length > 0) await commitInChunks(adminDb, pointerClears);
 
   return result;
 }
@@ -553,7 +571,7 @@ interface FirebaseQuery {
     docs: Array<{
       id: string;
       data(): Record<string, unknown>;
-      ref: { update(v: object): Promise<unknown>; delete(): Promise<unknown> };
+      ref: DocumentReference;
     }>;
   }>;
 }

@@ -5,7 +5,10 @@ import { withErrorHandler } from "@/utils/errors";
 import { isQuoteExpired } from "@/features/requests/services/quoteExpiry";
 import { verifyCronRequest } from "@/lib/cronAuth";
 import { withCronHeartbeat } from "@/lib/cronHeartbeat";
-import { createNotification } from "@/features/notifications/services/server";
+import {
+  commitInChunks,
+  type FirestoreBatchOperation,
+} from "@/lib/firestoreBatch";
 import type { Request } from "@/types/request";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -13,10 +16,10 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /**
  * Quotes expired per run.
  *
- * One run is one bounded read plus, per matched quote, two writes and one
- * notification. Anything beyond this limit is picked up by the next hourly run,
- * because a quote that has been marked expired no longer matches the query —
- * the result set drains itself, so no cursor has to be carried between runs.
+ * One run is one bounded read and one batch of writes. Anything beyond this
+ * limit is picked up by the next hourly run, because a quote that has been marked
+ * expired no longer matches the query — the result set drains itself, so no cursor
+ * has to be carried between runs.
  */
 const SWEEP_LIMIT = 200;
 
@@ -77,6 +80,20 @@ const expireQuotes = withErrorHandler(async (request: NextRequest) => {
     .limit(SWEEP_LIMIT)
     .get();
 
+  /*
+   * One batch, not one round trip per row.
+   *
+   * The sweep used to await a status write and a notification write for each
+   * matched quote: at SWEEP_LIMIT that is up to 400 sequential round trips from a
+   * single cron run, which is what a connection pool notices. Both writes are
+   * collected here and committed with `commitInChunks`, which already owns the
+   * 500-write ceiling.
+   *
+   * The notification is written in that same commit, so the expiry and the notice
+   * cannot disagree: either the quote is expired and its row exists, or neither
+   * happened and the next run retries the quote.
+   */
+  const operations: FirestoreBatchOperation[] = [];
   let expired = 0;
 
   for (const doc of snapshot.docs) {
@@ -88,34 +105,43 @@ const expireQuotes = withErrorHandler(async (request: NextRequest) => {
     if (!quote || quote.expired) continue;
     if (!isQuoteExpired(quote.expiresAt)) continue;
 
-    await doc.ref.update({
-      "quote.expired": true,
-      "quote.expiredAt": FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+    operations.push({
+      type: "update",
+      ref: doc.ref,
+      data: {
+        "quote.expired": true,
+        "quote.expiredAt": FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
     });
 
-    // Best-effort notification: a failure here must not fail the cron job,
-    // because the quote is already marked expired in the DB.
-    try {
-      await createNotification(
-        data.userId,
-        doc.id,
-        "Your quote has expired",
-        `The quote for request #${doc.id} has expired. Please request a new quote to continue.`,
-        "quote"
-      );
-    } catch (notifyError) {
-      console.error("[Cron] Failed to send quote-expiry notification:", {
+    /*
+     * Written straight to `notifications`, the way `createNotification` did.
+     *
+     * Routing this notice through `sendNotification` would hand a cron-driven
+     * expiry to the customer's category preferences, and it used to arrive
+     * regardless of them. Whether "your quote expired" should honour the quote
+     * toggle is a product question, so this keeps the behaviour it had: an in-app
+     * row, every time, with no provider call involved.
+     */
+    operations.push({
+      type: "set",
+      ref: adminDb.collection("notifications").doc(),
+      data: {
+        userId: data.userId,
         requestId: doc.id,
-        error:
-          notifyError instanceof Error
-            ? notifyError.message
-            : String(notifyError),
-      });
-    }
+        title: "Your quote has expired",
+        message: `The quote for request #${doc.id} has expired. Please request a new quote to continue.`,
+        type: "quote",
+        read: false,
+        createdAt: FieldValue.serverTimestamp(),
+      },
+    });
 
     expired++;
   }
+
+  if (operations.length > 0) await commitInChunks(adminDb, operations);
 
   return NextResponse.json(
     {

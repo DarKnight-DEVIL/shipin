@@ -39,13 +39,14 @@ const state = {
 
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
+  batch: vi.fn(),
   deleteR2Objects: vi.fn(),
   releaseExpiredWalletHolds: vi.fn(),
   recordAdminAudit: vi.fn(),
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
-  adminDb: { collection: mocks.collection },
+  adminDb: { collection: mocks.collection, batch: mocks.batch },
 }));
 vi.mock("@/lib/r2Delete", () => ({
   deleteR2Objects: mocks.deleteR2Objects,
@@ -203,6 +204,17 @@ beforeEach(() => {
 
   mocks.collection.mockReset();
   mocks.collection.mockImplementation((name: string) => buildCollection(name));
+  // The batch delegates each write to the document's own ref, so the assertions
+  // that name a row keep working while the route commits once per page.
+  mocks.batch.mockReset();
+  mocks.batch.mockImplementation(() => ({
+    update: (ref: StoredDoc["ref"], value: Record<string, unknown>) => {
+      void ref.update(value);
+    },
+    set: () => undefined,
+    delete: () => undefined,
+    commit: async () => undefined,
+  }));
   mocks.deleteR2Objects.mockReset();
   mocks.deleteR2Objects.mockResolvedValue({ deleted: 1, failed: 0 });
   mocks.releaseExpiredWalletHolds.mockReset();
