@@ -21,9 +21,7 @@ import {
   type NotificationFilter,
 } from "@/features/notifications/client";
 
-type Filter = NotificationFilter;
-
-const FILTERS: { id: Filter; label: string }[] = [
+const FILTERS: { id: NotificationFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
   { id: "orders", label: "Orders" },
@@ -51,6 +49,22 @@ function formatDate(createdAt: DateLike) {
   } catch {
     return "";
   }
+}
+
+/**
+ * Loads the header's unread count, leaving it unknown rather than zero on
+ * failure: a failed count must not read as "You're up to date".
+ */
+function loadUnreadCount(
+  userId: string,
+  setCount: (count: number | null) => void
+) {
+  getUnreadCount(userId)
+    .then(setCount)
+    .catch((error) => {
+      console.error("Failed to count unread:", error);
+      setCount(null);
+    });
 }
 
 function typeLabel(type?: string) {
@@ -83,21 +97,25 @@ function typeLabel(type?: string) {
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<NotificationFilter>("all");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // null means "not known yet", which is different from zero unread.
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     return auth.onAuthStateChanged((user) => {
       setUserId(user?.uid ?? null);
       if (!user) {
         setNotifications([]);
+        setUnreadCount(null);
         setCursor(null);
         setHasMore(false);
         setLoading(false);
@@ -114,7 +132,10 @@ export default function NotificationsPage() {
 
     async function load() {
       setLoading(true);
+      setLoadFailed(false);
+      setNotifications([]);
       setCursor(null);
+      setHasMore(false);
 
       try {
         const page = await getNotificationPage(uid, { filter });
@@ -124,7 +145,11 @@ export default function NotificationsPage() {
         setCursor(page.nextCursor);
         setHasMore(page.hasMore);
       } catch (error) {
-        if (!cancelled) console.error("Failed to load notifications:", error);
+        if (cancelled) return;
+        // A failed query is not an empty history: a missing index answers
+        // FAILED_PRECONDITION here, and the list must not say "Nothing here".
+        console.error("Failed to load notifications:", error);
+        setLoadFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -135,23 +160,15 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, filter]);
+  }, [userId, filter, reloadKey]);
 
   // The list is filtered, so the header's unread count cannot come from it.
   useEffect(() => {
-    if (!userId) return;
-
-    getUnreadCount(userId)
-      .then(setUnreadCount)
-      .catch((error) => console.error("Failed to count unread:", error));
+    if (userId) loadUnreadCount(userId, setUnreadCount);
   }, [userId]);
 
   function refreshUnreadCount() {
-    if (!userId) return;
-
-    getUnreadCount(userId)
-      .then(setUnreadCount)
-      .catch((error) => console.error("Failed to count unread:", error));
+    if (userId) loadUnreadCount(userId, setUnreadCount);
   }
 
   // Close menu on outside click
@@ -199,34 +216,38 @@ export default function NotificationsPage() {
   }
 
   async function handleMarkAllRead() {
-    const user = auth.currentUser;
-    if (!user) return;
+    if (!userId) return;
     try {
-      await markAllNotificationsRead(user.uid);
+      await markAllNotificationsRead(userId);
       setUnreadCount(0);
-      setNotifications((current) =>
-        filter === "unread" ? [] : current.map((n) => ({ ...n, read: true }))
-      );
+      if (filter === "unread") {
+        // Every match is now read, so this page of the history has no rows left.
+        setNotifications([]);
+        setCursor(null);
+        setHasMore(false);
+      } else {
+        setNotifications((current) =>
+          current.map((n) => ({ ...n, read: true }))
+        );
+      }
     } catch (error) {
       console.error("Failed to mark all notifications read:", error);
     }
   }
 
   async function handleClearRead() {
-    const user = auth.currentUser;
-    if (!user) return;
+    if (!userId) return;
     if (!notifications.some((n) => n.read)) return;
-    await clearReadNotifications(user.uid);
+    await clearReadNotifications(userId);
     setNotifications((current) => current.filter((n) => !n.read));
   }
 
   async function handleLoadMore() {
-    const user = auth.currentUser;
-    if (!user || !cursor || loadingMore) return;
+    if (!userId || !cursor || loadingMore || loadFailed) return;
 
     setLoadingMore(true);
     try {
-      const page = await getNotificationPage(user.uid, { filter, cursor });
+      const page = await getNotificationPage(userId, { filter, cursor });
       setNotifications((current) => [...current, ...page.notifications]);
       setCursor(page.nextCursor);
       setHasMore(page.hasMore);
@@ -242,7 +263,7 @@ export default function NotificationsPage() {
       <PageHeader
         title="Notifications"
         subtitle={
-          !userId
+          !userId || unreadCount === null
             ? ""
             : unreadCount > 0
               ? `${unreadCount} unread`
@@ -250,7 +271,7 @@ export default function NotificationsPage() {
         }
         actions={
           <>
-            {unreadCount > 0 && (
+            {unreadCount !== null && unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
@@ -300,6 +321,23 @@ export default function NotificationsPage() {
               className="h-16 animate-pulse border-t border-[var(--border)] first:border-t-0"
             />
           ))}
+        </div>
+      ) : loadFailed ? (
+        <div className="app-panel app-panel-flush px-5 py-10 text-center">
+          <p className="text-[13px] font-semibold text-[var(--foreground)]">
+            Couldn&apos;t load notifications
+          </p>
+          <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-[var(--muted)]">
+            Something went wrong fetching this list. Try again in a moment — if
+            it keeps happening, contact support.
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="app-btn app-btn-secondary app-btn-sm mt-4"
+          >
+            Try again
+          </button>
         </div>
       ) : notifications.length === 0 ? (
         <EmptyState
@@ -415,7 +453,7 @@ export default function NotificationsPage() {
         </ul>
       )}
 
-      {hasMore && !loading && (
+      {hasMore && !loading && !loadFailed && (
         <div className="mt-4 flex justify-center">
           <button
             type="button"
