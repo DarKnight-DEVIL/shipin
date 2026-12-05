@@ -42,3 +42,30 @@ describe("migration runner: all", () => {
     expect(source).toContain("=== Summary ===");
   });
 });
+
+describe("migration runner: --heartbeat", () => {
+  /*
+   * The analytics counter check is a scheduled verifier with no route to record
+   * a heartbeat, so the runner writes one. A run that did not reach the check
+   * must not refresh it, and a typo must not write to a field nobody reads.
+   */
+  it("advertises the flag in its usage", () => {
+    expect(source).toContain("[--heartbeat=<job>]");
+  });
+
+  it("refuses a job name that is not in CRON_JOBS", () => {
+    expect(source).toContain("Unknown --heartbeat job:");
+  });
+
+  it("records it after the migration, never before", () => {
+    const migrationCall = source.indexOf(
+      "await runMigration(migration, db, dryRun);"
+    );
+    const heartbeatCall = source.indexOf(
+      "if (heartbeatJob) await recordHeartbeat(db, heartbeatJob);"
+    );
+
+    expect(migrationCall).toBeGreaterThan(-1);
+    expect(heartbeatCall).toBeGreaterThan(migrationCall);
+  });
+});

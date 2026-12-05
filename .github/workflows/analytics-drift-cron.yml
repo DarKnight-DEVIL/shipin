@@ -1,0 +1,148 @@
+name: Analytics Counter Drift Daily Cron
+
+# Read-only proof that the analytics counters still describe `requests`.
+#
+# `analytics/current`, `analytics/months/*` and `analytics/customers/*` are
+# maintained incrementally: a settlement applies a delta inside the same batch
+# as the money write, so the counters are only as trustworthy as every delta
+# that ever ran. A settlement now reports its drift instead of failing (so a
+# bad counter write cannot abort a payment), which means nothing in the request
+# path notices a counter that quietly stopped moving. This job is that notice:
+# migration 009 recomputes every field from a fresh scan of `requests` and
+# compares, writing nothing.
+#
+# Drift exits non-zero, so the run goes red and the existing ALERT_WEBHOOK_URL
+# paging path fires. The repair is deliberately manual — `npm run migrate --
+# 009-analytics-counters` reconciles a counter a human has looked at, because a
+# delta can be wrong in either direction.
+on:
+  schedule:
+    # 04:05 UTC daily — after the wallet invariant sweep (03:50) and before
+    # business hours in Mumbai, so drift is waiting for someone at 09:35 IST.
+    - cron: "5 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-analytics-counters:
+    name: Verify analytics counters against requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (firebase-admin for the counter scan)
+        run: npm ci --workspace @shipin/web --no-audit --no-fund
+
+      - name: Verify required secrets
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for name in FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY; do
+            if [ -z "$(eval echo \$$name)" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. The counter scan cannot read Firestore, so drift stays invisible. Configure them per DEPLOYMENT.md."
+            exit 1
+          fi
+
+      - name: Recompute the counters and compare every field
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+        run: |
+          log="$RUNNER_TEMP/analytics-counters.log"
+
+          # `pipefail` so the check's exit code survives the tee and decides the run.
+          set -o pipefail
+          status=0
+          # `--heartbeat` records `system/cronHeartbeats.analyticsDrift` once the
+          # check succeeds, which is what lets /api/health and the cron watchdog
+          # notice a run GitHub skipped: this job has no route of its own to do it.
+          npm run check:analytics-counters --workspace=@shipin/web -- --heartbeat=analyticsDrift 2>&1 | tee "$log" || status=$?
+
+          # `[009] counters match a fresh scan of N request(s)` is the only evidence
+          # the scan reached the data. A wrong project id or a stale credential
+          # reports the same empty success as a healthy project, and going green on
+          # that is worse than having no check at all.
+          scanned=$(sed -n 's/.*fresh scan of \([0-9][0-9]*\) request(s).*/\1/p' "$log" | tail -1)
+          echo "ANALYTICS_SCANNED=${scanned:-unknown}" >> "$GITHUB_ENV"
+
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+
+          if [ -z "$scanned" ]; then
+            echo "::error::Could not read the scanned request count from the check output, so this run proves nothing. The check's success line is parsed by this workflow — keep its wording or update the parse."
+            exit 1
+          fi
+
+          if [ "$scanned" -eq 0 ]; then
+            echo "::error::The check scanned 0 requests. Either the project has none or it is reading the wrong project; both are failures, not a clean bill of health."
+            exit 1
+          fi
+
+          echo "Counters match a fresh scan of $scanned request(s)."
+
+      - name: Page on drift or failure
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          scanned="${ANALYTICS_SCANNED:-unknown}"
+          log="$RUNNER_TEMP/analytics-counters.log"
+
+          {
+            echo "### Analytics counters no longer match \`requests\`"
+            echo ""
+            echo "Requests scanned: $scanned"
+            echo ""
+            if [ -f "$log" ]; then
+              echo '```'
+              tail -c 6000 "$log"
+              echo '```'
+            else
+              echo "No output was captured, so this is a configuration or transport failure rather than a drift report."
+            fi
+            echo ""
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo ""
+            echo "The migration recomputes \`analytics/current\`, every \`analytics/months/*\` and every \`analytics/customers/*\` from \`requests\` and compares field by field; it wrote nothing. A difference means a delta that ran was wrong, or a write happened outside the counter path. Read the drift list before reconciling: \`npm run migrate -- 009-analytics-counters --dry-run --verify\` shows the same list, and the same command without \`--dry-run\` rewrites the stored counters from \`requests\`. \`ANALYTICS_NOT_BACKFILLED\` drift instead means the summary document is missing: run the migration once to create it, because settlement accounting skips increments until it exists."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then
+            echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
+            exit 1
+          fi
+
+          text="ShipIN analytics counters no longer match requests (scanned: $scanned). ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          payload=$(jq -n --arg text "$text" '{text: $text}')
+
+          delivered=0
+          for attempt in 1 2 3; do
+            if curl --fail-with-body -sS --max-time 10 -X POST \
+              -H 'Content-Type: application/json' \
+              -d "$payload" \
+              "$ALERT_WEBHOOK_URL"; then
+              delivered=1
+              break
+            fi
+            echo "::warning::Alert webhook attempt $attempt failed; retrying."
+            sleep $((attempt * 5))
+          done
+
+          if [ "$delivered" -ne 1 ]; then
+            echo "::error::Alert webhook delivery failed after 3 attempts; the drift report reached nobody."
+            exit 1
+          fi

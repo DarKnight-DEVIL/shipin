@@ -28,6 +28,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { readdirSync } from "node:fs";
 import { normalizePrivateKey } from "../../src/lib/privateKey.ts";
+import {
+  CRON_HEARTBEAT_COLLECTION,
+  CRON_HEARTBEAT_DOC,
+  CRON_JOBS,
+  type CronJob,
+} from "../../src/lib/cronJobs.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -122,6 +128,35 @@ async function isApplied(db: Firestore, name: string): Promise<boolean> {
   return data?.status === "completed";
 }
 
+/**
+ * Records a successful run at `system/cronHeartbeats.<job>`.
+ *
+ * A scheduled *verifier* — the analytics counter scan, and anything else that
+ * compares two collections without writing — has no route to record a heartbeat
+ * the way the cron endpoints do. The command that performs the check says so
+ * itself instead: `/api/health` reads the field, and `cron-watchdog` re-dispatches
+ * a job whose field has gone stale. Without it, a run GitHub skipped is silent,
+ * and a check that never ran reads exactly like a check that found nothing.
+ *
+ * Never throws: the migration already produced a real answer, and a missing
+ * heartbeat must not fail the run that produced it.
+ */
+async function recordHeartbeat(db: Firestore, job: CronJob): Promise<void> {
+  try {
+    await db
+      .collection(CRON_HEARTBEAT_COLLECTION)
+      .doc(CRON_HEARTBEAT_DOC)
+      .set({ [job]: Date.now() }, { merge: true });
+    console.log(`   💓 Heartbeat recorded for ${job}`);
+  } catch (error) {
+    console.warn(
+      `   ⚠️  Heartbeat not recorded for ${job}: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+  }
+}
+
 async function markApplied(
   db: Firestore,
   name: string,
@@ -185,10 +220,24 @@ async function main() {
   const migrationName = args[0];
   const dryRun = args.includes("--dry-run");
   const down = args.includes("--down");
+  const heartbeatJob = args
+    .find((arg) => arg.startsWith("--heartbeat="))
+    ?.slice("--heartbeat=".length) as CronJob | undefined;
+
+  /*
+   * A typo here would write a heartbeat nobody reads while the job it was meant
+   * for stays visibly stale, so an unknown name is refused rather than stored.
+   */
+  if (heartbeatJob !== undefined && !(heartbeatJob in CRON_JOBS)) {
+    console.error(
+      `❌ Unknown --heartbeat job: ${heartbeatJob}. Known jobs: ${Object.keys(CRON_JOBS).join(", ")}`
+    );
+    process.exit(1);
+  }
 
   if (!migrationName || migrationName === "--help" || migrationName === "-h") {
     console.log(
-      "Usage: node migration-runner.ts <migration-name|all> [--dry-run] [--down]"
+      "Usage: node migration-runner.ts <migration-name|all> [--dry-run] [--down] [--heartbeat=<job>]"
     );
     console.log("\nAvailable migrations:");
     const migrations = await listMigrations();
@@ -319,6 +368,12 @@ async function main() {
     }
 
     await runMigration(migration, db, dryRun);
+
+    /*
+     * After the migration, not before: the heartbeat means "this check
+     * succeeded", so a run that threw above must not refresh it.
+     */
+    if (heartbeatJob) await recordHeartbeat(db, heartbeatJob);
 
     if (dryRun) {
       console.log("\n🔍 Dry run complete. No changes persisted.");
