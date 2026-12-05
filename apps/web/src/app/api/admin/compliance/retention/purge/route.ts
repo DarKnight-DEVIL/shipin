@@ -286,17 +286,14 @@ async function purgeExpiredSupport(
    * page of 50 expired threads cost 50 round trips before the first message
    * was deleted.
    */
-  const expired: Array<{ id: string; ref: { delete(): Promise<unknown> } }> =
-    [];
-
-  for (const doc of snapshot.docs) {
+  const expired = snapshot.docs.filter((doc) => {
     const data = doc.data() as { status?: string; resolvedAt?: unknown };
-    if (data.status !== "resolved") continue;
-    if (!isPastRetention(data.resolvedAt, SUPPORT_RETENTION_MONTHS, now))
-      continue;
 
-    expired.push(doc);
-  }
+    return (
+      data.status === "resolved" &&
+      isPastRetention(data.resolvedAt, SUPPORT_RETENTION_MONTHS, now)
+    );
+  });
 
   for (let index = 0; index < expired.length; index += IN_QUERY_CHUNK) {
     const tickets = expired.slice(index, index + IN_QUERY_CHUNK);
