@@ -30,12 +30,7 @@ tmp=$(mktemp -d 2>/dev/null) || {
   echo "pre-commit: could not create a temporary directory" >&2
   exit 1
 }
-# ESLint resolves its flat config from the working directory and matches the
-# file paths against it, so its copies have to live inside apps/web. The
-# directory is gitignored (`.pre-commit-tmp.*` in .gitignore) and removed on
-# exit.
-eslint_tmp="$root/apps/web/.pre-commit-tmp.$$"
-trap 'rm -rf "$tmp" "$eslint_tmp"' EXIT HUP INT TERM
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 # NUL-delimited: without -z, git quotes paths with spaces or non-ASCII bytes,
 # and `git show :path` would then fail on the quoted name — silently skipping
@@ -147,39 +142,19 @@ if [ -s "$tmp/pretty" ]; then
 fi
 
 # --- 3. ESLint on the staged blobs --------------------------------------------
-# The copies are mirrored into a gitignored directory inside apps/web, keeping
-# their path relative to it, because ESLint loads its config from the working
-# directory and matches those paths. One batched run, then a per-file rerun
-# only to name the offenders.
+# The staged content is linted through stdin with the file's REAL relative path.
+# The flat config decides by path what to lint and what to ignore (`scripts/**`
+# is ignored, `src/lib/logger.ts` has an exact-path override), and a copied path
+# matches neither: it escapes the ignores and applies the app's rules to
+# migration scripts. One invocation per staged file, but the verdict is the
+# config's own for that path.
 if [ -s "$tmp/lint.map" ]; then
-  # The one exact-path override in eslint.config.mjs (`src/lib/logger.ts`
-  # turns no-console off) cannot match a copied path, so that file keeps the
-  # stdin route.
-  while IFS='	' read -r rel f key; do
-    [ "$rel" = "src/lib/logger.ts" ] || continue
+  failed=0
+  while IFS="$(printf '\t')" read -r rel f key; do
     ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "$rel" ) < "$tmp/blobs/$key" \
-      || fail "eslint failed on staged file $f"
+      || { echo "pre-commit:   $f" >&2; failed=1; }
   done < "$tmp/lint.map"
-
-  : > "$tmp/eslint.list"
-  while IFS='	' read -r rel f key; do
-    [ "$rel" = "src/lib/logger.ts" ] && continue
-    mkdir -p "$eslint_tmp/$(dirname "$rel")"
-    cp "$tmp/blobs/$key" "$eslint_tmp/$rel"
-    printf '%s\n' ".pre-commit-tmp.$$/$rel" >> "$tmp/eslint.list"
-  done < "$tmp/lint.map"
-
-  if [ -s "$tmp/eslint.list" ]; then
-    tr '\n' '\0' < "$tmp/eslint.list" > "$tmp/eslint.list.z"
-    ( cd apps/web && xargs -0 -n 100 npx --no-install eslint < "$tmp/eslint.list.z" ) >/dev/null 2>&1 || {
-      while IFS='	' read -r rel f key; do
-        [ "$rel" = "src/lib/logger.ts" ] && continue
-        ( cd apps/web && npx --no-install eslint --stdin --stdin-filename "$rel" ) < "$tmp/blobs/$key" \
-          || echo "pre-commit:   $f" >&2
-      done < "$tmp/lint.map"
-      fail "eslint failed on the staged files listed above"
-    }
-  fi
+  [ "$failed" -eq 0 ] || fail "eslint failed on the staged files listed above"
 fi
 
 exit 0
