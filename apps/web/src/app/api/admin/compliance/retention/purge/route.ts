@@ -244,6 +244,9 @@ async function purgeExpiredWebhookEvents(
   return result;
 }
 
+/** Firestore caps a single `in` filter at 30 values. */
+const IN_QUERY_CHUNK = 30;
+
 async function purgeExpiredSupport(
   now: Date,
   cursor: unknown
@@ -277,15 +280,34 @@ async function purgeExpiredSupport(
     nextCursor: cursorPairOf(snapshot.docs.at(-1)),
   };
 
+  /*
+   * Eligible tickets are collected before anything is deleted, so their
+   * messages can be read a chunk at a time. A query per ticket made a full
+   * page of 50 expired threads cost 50 round trips before the first message
+   * was deleted.
+   */
+  const expired: Array<{ id: string; ref: { delete(): Promise<unknown> } }> =
+    [];
+
   for (const doc of snapshot.docs) {
     const data = doc.data() as { status?: string; resolvedAt?: unknown };
     if (data.status !== "resolved") continue;
     if (!isPastRetention(data.resolvedAt, SUPPORT_RETENTION_MONTHS, now))
       continue;
 
+    expired.push(doc);
+  }
+
+  for (let index = 0; index < expired.length; index += IN_QUERY_CHUNK) {
+    const tickets = expired.slice(index, index + IN_QUERY_CHUNK);
+
     const messages = await adminDb
       .collection("supportMessages")
-      .where("ticketId", "==", doc.id)
+      .where(
+        "ticketId",
+        "in",
+        tickets.map((ticket) => ticket.id)
+      )
       .get();
 
     for (const message of messages.docs) {
@@ -293,8 +315,12 @@ async function purgeExpiredSupport(
       result.messagesDeleted++;
     }
 
-    await doc.ref.delete();
-    result.ticketsDeleted++;
+    // The transcript goes before the ticket that owns it: a failure here leaves
+    // the thread intact rather than a ticket whose messages still exist.
+    for (const ticket of tickets) {
+      await ticket.ref.delete();
+      result.ticketsDeleted++;
+    }
   }
 
   return result;

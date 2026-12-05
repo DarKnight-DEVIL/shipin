@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   getAdminAuthError: vi.fn(),
   collection: vi.fn(),
+  getAll: vi.fn(),
 }));
 
 vi.mock("@/lib/adminAuth", () => ({
@@ -24,7 +25,7 @@ vi.mock("@/lib/adminAuth", () => ({
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
-  adminDb: { collection: mocks.collection },
+  adminDb: { collection: mocks.collection, getAll: mocks.getAll },
 }));
 
 import { GET } from "./route";
@@ -54,6 +55,17 @@ function firestoreWith(requestDoc: RequestDoc, users: Record<string, string>) {
       },
     }),
   }));
+
+  /*
+   * `getAll` receives the document references the route built and answers from
+   * the same fixture, carrying `id` the way a real DocumentSnapshot does.
+   */
+  mocks.getAll.mockImplementation(async (...refs: Array<{ id: string }>) =>
+    refs.map((ref) => ({
+      id: ref.id,
+      ...(userDocs.get(ref.id) ?? { exists: false, data: () => undefined }),
+    }))
+  );
 }
 
 const getRequest = (requestId = "req-1") =>
@@ -72,6 +84,7 @@ beforeEach(() => {
     mfaVerified: true,
   });
   mocks.getAdminAuthError.mockReset();
+  mocks.getAll.mockReset();
 });
 
 describe("GET /api/admin/requests/[requestId]/staff-attribution", () => {
@@ -102,25 +115,28 @@ describe("GET /api/admin/requests/[requestId]/staff-attribution", () => {
     });
   });
 
-  it("reads each distinct operator once", async () => {
+  it("reads every operator in one batched call", async () => {
     firestoreWith(
       {
         partialRefundOffer: { createdBy: "admin-1" },
         partialRefunds: [
           { id: "refund-1", createdBy: "admin-1" },
-          { id: "refund-2", createdBy: "admin-1" },
+          { id: "refund-2", createdBy: "admin-2" },
         ],
       },
-      { "admin-1": "operator@shipin.test" }
+      {
+        "admin-1": "operator@shipin.test",
+        "admin-2": "second@shipin.test",
+      }
     );
 
     await GET(getRequest(), context());
 
-    // One users/{uid} read for admin-1, plus the request read itself.
-    const userReads = mocks.collection.mock.calls.filter(
-      ([name]) => name === "users"
-    ).length;
-    expect(userReads).toBe(1);
+    // One getAll for both distinct operators, not one read each: the round trip
+    // count must not grow with the number of operators a request names.
+    expect(mocks.getAll).toHaveBeenCalledTimes(1);
+    const refs = mocks.getAll.mock.calls[0] as Array<{ id: string }>;
+    expect(refs.map((ref) => ref.id).sort()).toEqual(["admin-1", "admin-2"]);
   });
 
   it("omits an operator whose account no longer exists", async () => {

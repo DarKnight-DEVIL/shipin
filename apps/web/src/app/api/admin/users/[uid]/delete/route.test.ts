@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   recordAdminAudit: vi.fn(),
   /** Every collection the route queries, so a test can decide what exists. */
   queryResults: new Map<string, unknown[]>(),
+  /** Every `where()` the route issues, so chunk sizes can be asserted. */
+  whereCalls: [] as Array<{ collection: string; args: unknown[] }>,
 }));
 
 vi.mock("@/lib/adminAuth", () => ({
@@ -35,28 +37,47 @@ vi.mock("@/lib/adminAuth", () => ({
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => {
-  const collection = (name: string) => ({
-    doc: () => ({
-      // `users/{uid}` is the profile; every other document lookup is a wallet that,
-      // in these tests, does not exist unless a test says otherwise.
-      get: name === "users" ? mocks.profileGet : mocks.docGet,
-      listCollections: mocks.listCollections,
-    }),
-    where: () => ({
-      limit: () => ({
-        get: async () => ({
-          empty: (mocks.queryResults.get(name) ?? []).length === 0,
-          size: (mocks.queryResults.get(name) ?? []).length,
-          docs: mocks.queryResults.get(name) ?? [],
-        }),
+  /*
+   * Each `collection()` call carries its own conditions, the way a real Query
+   * does: the route asks supportMessages for one chunk of ticket ids at a time,
+   * and the fake has to answer for that chunk rather than for the whole fixture.
+   */
+  const snapshotOf = (name: string, conditions: unknown[][]) => {
+    let docs = mocks.queryResults.get(name) ?? [];
+
+    for (const args of conditions) {
+      if (args[0] === "ticketId" && args[1] === "in") {
+        const ticketIds = args[2] as string[];
+        docs = docs.filter((doc) =>
+          ticketIds.includes(String((doc as { ticketId?: string }).ticketId))
+        );
+      }
+    }
+
+    return { empty: docs.length === 0, size: docs.length, docs };
+  };
+
+  const collection = (name: string) => {
+    const conditions: unknown[][] = [];
+
+    return {
+      doc: () => ({
+        // `users/{uid}` is the profile; every other document lookup is a wallet that,
+        // in these tests, does not exist unless a test says otherwise.
+        get: name === "users" ? mocks.profileGet : mocks.docGet,
+        listCollections: mocks.listCollections,
       }),
-      get: async () => ({
-        empty: (mocks.queryResults.get(name) ?? []).length === 0,
-        size: (mocks.queryResults.get(name) ?? []).length,
-        docs: mocks.queryResults.get(name) ?? [],
-      }),
-    }),
-  });
+      where: (...args: unknown[]) => {
+        conditions.push(args);
+        mocks.whereCalls.push({ collection: name, args });
+
+        return {
+          limit: () => ({ get: async () => snapshotOf(name, conditions) }),
+          get: async () => snapshotOf(name, conditions),
+        };
+      },
+    };
+  };
 
   return {
     adminAuth: { getUser: mocks.getUser, deleteUser: mocks.deleteUser },
@@ -118,6 +139,7 @@ beforeEach(() => {
   mocks.batchCommit.mockReset().mockResolvedValue(undefined);
   mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
   mocks.queryResults.clear();
+  mocks.whereCalls.length = 0;
   profileFor("customer");
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -337,7 +359,11 @@ describe("POST /api/admin/users/[uid]/delete", () => {
     mocks.queryResults.set("supportTickets", [
       { id: "ticket-1", ref: { id: "ticket-1" } },
     ]);
-    mocks.queryResults.set("supportMessages", [{ ref: { id: "message-1" } }]);
+    mocks.queryResults.set("supportMessages", [
+      // A message names the ticket it belongs to; the route's `in` filter reads
+      // that field, so a fixture without it is not a message.
+      { ticketId: "ticket-1", ref: { id: "message-1" } },
+    ]);
 
     const response = await POST(request(), context());
     const body = await response.json();
@@ -345,6 +371,56 @@ describe("POST /api/admin/users/[uid]/delete", () => {
     expect(response.status).toBe(200);
     expect(mocks.batchDelete).toHaveBeenCalledWith({ id: "message-1" });
     expect(body.removed.supportMessages).toBe(1);
+  });
+
+  it("reads support messages a chunk at a time and deletes every one", async () => {
+    const ticketCount = 31;
+
+    mocks.queryResults.set(
+      "supportTickets",
+      Array.from({ length: ticketCount }, (_, index) => ({
+        id: `ticket-${index + 1}`,
+        ref: { id: `ticket-${index + 1}` },
+      }))
+    );
+    mocks.queryResults.set(
+      "supportMessages",
+      Array.from({ length: ticketCount }, (_, index) => ({
+        ticketId: `ticket-${index + 1}`,
+        ref: { id: `message-${index + 1}` },
+      }))
+    );
+
+    const response = await POST(request(), context());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+
+    // Two round trips for 31 tickets, not 31: the count must not grow with the
+    // number of threads the account opened.
+    const messageQueries = mocks.whereCalls.filter(
+      (call) => call.collection === "supportMessages"
+    );
+    expect(
+      messageQueries.map((call) => (call.args[2] as string[]).length)
+    ).toEqual([30, 1]);
+    expect(
+      messageQueries.every(
+        (call) => call.args[0] === "ticketId" && call.args[1] === "in"
+      )
+    ).toBe(true);
+
+    // Every message is queued, including those from the remainder chunk: a
+    // cascade that dropped it would leave customer words behind after the
+    // ticket they belong to was deleted.
+    const deletedIds = mocks.batchDelete.mock.calls
+      .map(([ref]) => (ref as { id?: string } | undefined)?.id)
+      .filter((id): id is string => typeof id === "string");
+
+    expect(deletedIds.filter((id) => id.startsWith("message-"))).toHaveLength(
+      ticketCount
+    );
+    expect(body.removed.supportMessages).toBe(ticketCount);
   });
 
   it("deletes the profile and the account's own documents, and reports counts", async () => {

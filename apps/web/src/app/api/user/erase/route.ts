@@ -18,6 +18,9 @@ import { collectPhotoKeys } from "@/lib/compliance/retention";
 const ERASED_NAME = "Deleted User";
 const ERASED_EMAIL = "deleted@user.local";
 
+/** Firestore caps a single `in` filter at 30 values. */
+const IN_QUERY_CHUNK = 30;
+
 /**
  * `auth/user-not-found` from deleteUser means the account is already gone, which
  * is the state erasure wanted — not a failure.
@@ -125,11 +128,15 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
 
     // Support messages are keyed by ticket, not by user, so they survive a
-    // ticket-only cascade and keep the customer's words in the database.
-    for (const ticket of ticketsSnap.docs) {
+    // ticket-only cascade and keep the customer's words in the database. One
+    // query per 30 tickets: a customer with a long support history used to pay
+    // a round trip for every ticket they had ever opened.
+    const ticketIds = ticketsSnap.docs.map((ticket) => ticket.id);
+
+    for (let index = 0; index < ticketIds.length; index += IN_QUERY_CHUNK) {
       const messagesSnap = await adminDb
         .collection("supportMessages")
-        .where("ticketId", "==", ticket.id)
+        .where("ticketId", "in", ticketIds.slice(index, index + IN_QUERY_CHUNK))
         .get();
       messagesSnap.docs.forEach((doc) =>
         operations.push({ type: "delete", ref: doc.ref })

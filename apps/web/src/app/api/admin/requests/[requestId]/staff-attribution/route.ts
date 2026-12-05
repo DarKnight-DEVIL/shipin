@@ -78,19 +78,31 @@ export const GET = withErrorHandler(
       }
     }
 
-    // One read per operator, in parallel. An operator whose account was
-    // deleted simply contributes no email — the panel then shows nothing for
-    // that entry, exactly as it does today for a record without an email.
-    const resolved = await Promise.all(
-      [...uids].map(async (uid) => {
-        const profile = await adminDb.collection("users").doc(uid).get();
-        const email = profile.data()?.email;
-        return [uid, typeof email === "string" ? email : null] as const;
-      })
-    );
+    /*
+     * One batched read for every operator, not one read each. `getAll` carries
+     * the whole set in a single request; a per-uid `get()` made a request that
+     * named five operators cost five round trips. An operator whose account was
+     * deleted simply contributes no email — the panel then shows nothing for
+     * that entry, exactly as it does today for a record without an email.
+     */
+    const ids = [...uids];
+
+    const profiles =
+      ids.length === 0
+        ? []
+        : await adminDb.getAll(
+            ...ids.map((uid) => adminDb.collection("users").doc(uid))
+          );
+
+    const emails: Record<string, string | null> = {};
+
+    for (const profile of profiles) {
+      const email = profile.data()?.email;
+      emails[profile.id] = typeof email === "string" ? email : null;
+    }
 
     return NextResponse.json(
-      { success: true, emails: Object.fromEntries(resolved) },
+      { success: true, emails },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   }

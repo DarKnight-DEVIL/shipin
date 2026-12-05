@@ -50,6 +50,37 @@ const HISTORY_CHECKS = [
   },
 ] as const;
 
+/** Firestore caps a single `in` filter at 30 values. */
+const IN_QUERY_CHUNK = 30;
+
+/**
+ * Queue every message belonging to the given tickets for deletion.
+ *
+ * Support messages are keyed by ticket id, so they are not reachable through
+ * the ticket's userId field. One query per ticket was an N+1 the cascade paid
+ * before the batch was even built; a chunked `in` asks once per 30 tickets.
+ */
+async function queueTicketMessages(
+  ticketIds: string[],
+  operations: FirestoreBatchOperation[]
+): Promise<number> {
+  let messages = 0;
+
+  for (let index = 0; index < ticketIds.length; index += IN_QUERY_CHUNK) {
+    const snapshot = await adminDb
+      .collection("supportMessages")
+      .where("ticketId", "in", ticketIds.slice(index, index + IN_QUERY_CHUNK))
+      .get();
+
+    snapshot.docs.forEach((doc) =>
+      operations.push({ type: "delete", ref: doc.ref })
+    );
+    messages += snapshot.size;
+  }
+
+  return messages;
+}
+
 /**
  * POST /api/admin/users/[uid]/delete
  *
@@ -269,18 +300,10 @@ export const POST = withErrorHandler(
         // Support messages are keyed by ticket id, so they are not reachable
         // through the ticket's userId field.
         if (check.collection === "supportTickets") {
-          let messages = 0;
-          for (const ticket of snap.docs) {
-            const messageSnap = await adminDb
-              .collection("supportMessages")
-              .where("ticketId", "==", ticket.id)
-              .get();
-            messageSnap.docs.forEach((doc) =>
-              operations.push({ type: "delete", ref: doc.ref })
-            );
-            messages += messageSnap.size;
-          }
-          removed.supportMessages = messages;
+          removed.supportMessages = await queueTicketMessages(
+            snap.docs.map((ticket) => ticket.id),
+            operations
+          );
         }
       }
 

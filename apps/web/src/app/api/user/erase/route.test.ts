@@ -192,6 +192,72 @@ describe("POST /api/user/erase", () => {
     expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 
+  it("reads support messages a chunk at a time and deletes every one", async () => {
+    const ticketCount = 31;
+    const tickets = Array.from({ length: ticketCount }, (_, index) => ({
+      id: `ticket-${index + 1}`,
+      ref: { id: `ticket-${index + 1}` },
+      data: () => ({}),
+    }));
+
+    const chunks: string[][] = [];
+
+    mocks.collection.mockImplementation((name: string) => {
+      if (name === "supportTickets") return makeQuery(tickets);
+
+      if (name === "supportMessages") {
+        return {
+          where: (field: string, op: string, value: string[]) => {
+            chunks.push(value);
+            // Pinned here, not in the route: the cascade must ask by ticket id
+            // with `in`, or Firestore rejects the query outright.
+            expect(field).toBe("ticketId");
+            expect(op).toBe("in");
+
+            const docs = value.map((ticketId) => ({
+              id: `message-${ticketId}`,
+              ref: { id: `message-${ticketId}` },
+              data: () => ({ ticketId }),
+            }));
+
+            return { get: async () => ({ empty: false, docs }) };
+          },
+        };
+      }
+
+      if (name === "users") {
+        return {
+          doc: () => ({
+            update: async () => undefined,
+            collection: () => ({
+              get: async () => ({ empty: true, docs: [] }),
+            }),
+          }),
+        };
+      }
+
+      return makeQuery();
+    });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(200);
+
+    // Two round trips for 31 tickets, not 31: 30 in the first chunk, 1 in the
+    // second. The count must not grow with the customer's support history.
+    expect(chunks.map((ids) => ids.length)).toEqual([30, 1]);
+
+    // The ticket in the remainder chunk is deleted too: a chunked query that
+    // dropped it would leave the customer's words behind after erasure.
+    const deletedIds = batch.delete.mock.calls
+      .map((call) => call[0]?.id)
+      .filter((id): id is string => typeof id === "string");
+
+    expect(deletedIds.filter((id) => id.startsWith("message-"))).toHaveLength(
+      ticketCount
+    );
+  });
+
   it("anonymises the profile but keeps the document", async () => {
     const users = firestoreStub();
     mocks.collection.mockImplementation((name: string) =>
