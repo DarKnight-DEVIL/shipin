@@ -1153,6 +1153,19 @@ with `detail.pendingRefundAcknowledged: true`; when a balance looks doubled afte
 a refund, grep `adminAuditLog` for that flag and check whether `linkedRefundId`
 was recorded before assuming a settlement bug.
 
+**Partial refunds.** An accepted `partialRefundOffer` is the same hazard through
+a different field, and an advisory that only queried `refundRequest.status` could
+not see it — the admin got no warning at all, and `/partial-refund/complete` then
+paid the wallet portion on top of the credit. The credit route now queries both
+and needs `force: true` for either, naming the amount the completion would add
+(`detail.duplicateWalletAmount`, plus `detail.partialRefundIds`).
+
+It does not link a partial refund the way it links a full one: a partial's wallet
+split depends on what earlier partials already returned, so there is no fixed
+share to mark returned, and marking one would under-refund. The control is the
+acknowledgement and the number — the gift stays a gift, the refund still pays its
+own share, and the audit row records both.
+
 Locally, the same call needs a real `CRON_SECRET` (the value in `.env.local`
 is empty on purpose — the deployment's is a repository secret):
 

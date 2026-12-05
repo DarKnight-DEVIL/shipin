@@ -17,6 +17,11 @@ import {
 } from "@/lib/idempotency";
 import { creditWallet } from "@/lib/wallet/creditWallet";
 import { minorFromStored } from "@/lib/money";
+import {
+  remainingRefundable,
+  roundMoney,
+  splitRefundSources,
+} from "@/lib/paypal/refundSettlement";
 import { walletCreditMax } from "@/config/walletCreditLimit";
 
 interface CreditResponse {
@@ -100,6 +105,25 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const pendingRefundDocs = pendingRefund.docs ?? [];
 
     /*
+     * A partial refund awaiting payment is the same hazard through a different
+     * field. The offer route writes `partialRefundOffer`, not `refundRequest`,
+     * so the query above could not see it: an admin could credit the wallet with
+     * no warning and no trace, and `/partial-refund/complete` would then pay the
+     * wallet portion again. Equality filters only, which Firestore serves by
+     * merging single-field indexes — an `in` here would need a composite index
+     * and silently start failing if that index were ever dropped.
+     */
+    const pendingPartialRefund = await adminDb
+      .collection("requests")
+      .where("userId", "==", customerId)
+      .where("partialRefundOffer.status", "==", "accepted")
+      // firestore-list: internal — same bound as the advisory above.
+      .limit(5)
+      .get();
+
+    const pendingPartialRefundDocs = pendingPartialRefund.docs ?? [];
+
+    /*
      * ========================================
      * VALIDATE CUSTOMER
      * ========================================
@@ -131,16 +155,47 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         );
       }) ?? null;
 
+    /*
+     * What the partial refund would pay into the wallet, so the warning names a
+     * number instead of a hazard. Read-only arithmetic on the same documents —
+     * completion recomputes it from the same function, so the figure an admin is
+     * warned about is the figure that would be paid.
+     */
+    const duplicateWalletAmount = pendingPartialRefundDocs.reduce(
+      (total, doc) => {
+        const remaining = remainingRefundable(
+          {
+            wallet: Math.max(0, Number(doc.get("payment.walletAmount") ?? 0)),
+            paypal: Math.max(0, Number(doc.get("payment.paypalAmount") ?? 0)),
+          },
+          doc.get("partialRefunds")
+        );
+
+        const { walletAmount } = splitRefundSources(
+          Number(doc.get("partialRefundOffer.amount") ?? 0),
+          "original_payment",
+          remaining
+        );
+
+        return total + walletAmount;
+      },
+      0
+    );
+
     const pendingRefundWarning =
-      pendingRefundDocs.length === 0
-        ? undefined
-        : linkedRefund
-          ? "This customer has a pending refund request. This credit covers that " +
-            "refund's wallet share, so it is recorded as returned — completing " +
-            "the refund will not credit the wallet again."
-          : "This customer has a pending refund request. This credit is not " +
-            "linked to it — completing the refund later will credit the wallet " +
-            "again.";
+      pendingPartialRefundDocs.length > 0
+        ? "This customer has a partial refund awaiting payment. This credit is " +
+          "not part of it — completing that refund will credit the wallet a " +
+          `further ${roundMoney(duplicateWalletAmount).toFixed(2)}.`
+        : pendingRefundDocs.length === 0
+          ? undefined
+          : linkedRefund
+            ? "This customer has a pending refund request. This credit covers " +
+              "that refund's wallet share, so it is recorded as returned — " +
+              "completing the refund will not credit the wallet again."
+            : "This customer has a pending refund request. This credit is not " +
+              "linked to it — completing the refund later will credit the " +
+              "wallet again.";
 
     if (pendingRefundWarning && !force) {
       return NextResponse.json(
@@ -357,6 +412,15 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         // from a pending refund when it was issued — or, when `linkedRefundId`
         // is present, which refund's wallet share this credit settled.
         ...(pendingRefundWarning ? { pendingRefundAcknowledged: true } : {}),
+        ...(pendingPartialRefundDocs.length > 0
+          ? {
+              pendingPartialRefundAcknowledged: true,
+              partialRefundIds: pendingPartialRefundDocs.map((doc) => doc.id),
+              // The amount completing that refund would add to the wallet, so a
+              // doubled balance is recognisable from the audit row alone.
+              duplicateWalletAmount: roundMoney(duplicateWalletAmount),
+            }
+          : {}),
         ...(linkedRefund
           ? {
               refundWalletPortionCredited: true,

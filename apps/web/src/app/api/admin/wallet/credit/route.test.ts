@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   txUpdate: vi.fn(),
   runTransaction: vi.fn(),
   pendingRefundQuery: vi.fn(),
+  partialRefundQuery: vi.fn(),
   readIdempotencyKey: vi.fn(),
   readIdempotentResponse: vi.fn(),
   rememberIdempotentResponse: vi.fn(),
@@ -28,12 +29,19 @@ vi.mock("@/lib/firebaseAdmin", () => ({
         if (name === "requests") return { id, __kind: "request" };
         return { id: id ?? "wtx-1", __kind: "wtx" };
       },
-      // The pending-refund advisory query on manual credits.
+      // The two advisories on manual credits: an open full refund, and a partial
+      // refund awaiting payment. Keyed on the field the second `where` filters, so
+      // a test can arm one without the other.
       ...(name === "requests"
         ? {
             where: () => ({
-              where: () => ({
-                limit: () => ({ get: mocks.pendingRefundQuery }),
+              where: (field: string) => ({
+                limit: () => ({
+                  get:
+                    field === "partialRefundOffer.status"
+                      ? mocks.partialRefundQuery
+                      : mocks.pendingRefundQuery,
+                }),
               }),
             }),
           }
@@ -89,6 +97,23 @@ const pendingRefund = (id: string, walletAmount: number) => ({
     path === "refundRequest.walletAmount" ? walletAmount : undefined,
 });
 
+/** An accepted partial-refund offer, as its advisory query returns it. */
+const partialOffer = (
+  id: string,
+  amount: number,
+  payment: { wallet: number; paypal: number }
+) => ({
+  id,
+  ref: { __kind: "request", id },
+  get: (path: string) => {
+    if (path === "partialRefundOffer.amount") return amount;
+    if (path === "payment.walletAmount") return payment.wallet;
+    if (path === "payment.paypalAmount") return payment.paypal;
+    if (path === "partialRefunds") return [];
+    return undefined;
+  },
+});
+
 const snapshots = (overrides: {
   customer?: Record<string, unknown> | undefined;
   wallet?: Record<string, unknown> | undefined;
@@ -124,6 +149,9 @@ beforeEach(() => {
   mocks.readIdempotencyKey.mockReset().mockReturnValue(null);
   mocks.readIdempotentResponse.mockReset().mockResolvedValue(null);
   mocks.pendingRefundQuery.mockReset().mockResolvedValue({ empty: true });
+  mocks.partialRefundQuery
+    .mockReset()
+    .mockResolvedValue({ empty: true, docs: [] });
   mocks.rememberIdempotentResponse.mockReset().mockResolvedValue(undefined);
   mocks.recordAdminAudit.mockReset().mockResolvedValue(undefined);
   mocks.runTransaction
@@ -512,6 +540,62 @@ describe("POST /api/admin/wallet/credit", () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled();
     expect((await response.json()).warning).toContain(
       "credit the wallet again"
+    );
+  });
+
+  it("refuses a credit while a partial refund is awaiting payment", async () => {
+    /*
+     * A partial refund lives on `partialRefundOffer`, not `refundRequest`, so the
+     * original advisory could not see it: the admin got no warning at all and
+     * completing the offer would pay the wallet portion again. The warning names
+     * that amount, computed with the same split the completion uses.
+     */
+    mocks.partialRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [partialOffer("req-2", 30, { wallet: 50, paypal: 54.7 })],
+    });
+
+    const response = await POST(
+      request({ customerId: "customer-1", amount: 20 })
+    );
+
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.error).toContain("partial refund awaiting payment");
+    expect(body.error).toContain("30.00");
+    expect(body.error).toContain('"force": true');
+    expect(mocks.txSet).not.toHaveBeenCalled();
+  });
+
+  it("records the partial refund it was acknowledged over", async () => {
+    mocks.partialRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [partialOffer("req-2", 30, { wallet: 50, paypal: 54.7 })],
+    });
+
+    const response = await POST(
+      request({ customerId: "customer-1", amount: 20, force: true })
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).warning).toContain(
+      "partial refund awaiting payment"
+    );
+
+    /*
+     * The credit is a gift, so nothing is marked as refunded — the offer's wallet
+     * portion is still paid by the completion. The audit row is what makes the
+     * decision visible afterwards.
+     */
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          pendingPartialRefundAcknowledged: true,
+          partialRefundIds: ["req-2"],
+          duplicateWalletAmount: 30,
+        }),
+      })
     );
   });
 
