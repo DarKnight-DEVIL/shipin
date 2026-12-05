@@ -1131,16 +1131,27 @@ is a green run whose window contains wallet payments.
 **What the reconciler does not see.** This job compares PayPal charges against
 request state. It never reads the wallet ledger, so wallet-side semantics are
 invisible to it by design — the ledger sweep (`/api/admin/wallet/invariants`)
-owns balance-vs-ledger, and it only catches arithmetic, not intent. The known
-blind spot both jobs share: an admin credit issued while the customer had a
-refund pending (issued with `force: true` on `POST /api/admin/wallet/credit`)
-double-pays the wallet share once that refund settles — the customer holds the
-refund amount twice — yet both ledger rows are legitimate writes, so invariants
-pass (balance equals the ledger sum) and reconcile passes (no PayPal charge is
-involved). The only trace is the audit row: `adminAuditLog` carries
-`detail.pendingRefundAcknowledged: true` on `wallet.credit`. If a customer's
-balance looks doubled after a refund, grep the audit log for that flag before
-assuming a settlement bug.
+owns balance-vs-ledger, and it only catches arithmetic, not intent.
+
+The blind spot both jobs share, and how it is handled: an admin credit issued
+while the customer had a refund pending (`force: true` on
+`POST /api/admin/wallet/credit`). If that credit **covers the refund's wallet
+share**, the route records the share as returned on the request
+(`refundRequest.walletStatus: "completed"`, `walletCreditSource: "admin_credit"`)
+in the same transaction as the money, and the audit row names the refund
+(`detail.linkedRefundId`, `detail.refundWalletPortionCredited: true`). Settling
+the refund then credits nothing for the wallet, so the customer is made whole
+once: paid `walletAmount + paypalAmount`, back `walletAmount` by the credit and
+`paypalAmount` through PayPal. `apps/web/tests/rules/refund-both-portions.test.ts`
+drives exactly that, and fails if the link is removed.
+
+A credit **smaller** than the wallet share stays unlinked on purpose: it is a
+goodwill amount, and the refund still pays the share it fixed. That combination
+is a deliberate gift, not a double refund — and it is the one case where the
+balance can legitimately exceed what the customer paid. Both write an audit row
+with `detail.pendingRefundAcknowledged: true`; when a balance looks doubled after
+a refund, grep `adminAuditLog` for that flag and check whether `linkedRefundId`
+was recorded before assuming a settlement bug.
 
 Locally, the same call needs a real `CRON_SECRET` (the value in `.env.local`
 is empty on purpose — the deployment's is a repository secret):

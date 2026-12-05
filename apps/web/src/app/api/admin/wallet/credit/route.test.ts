@@ -81,6 +81,14 @@ const snap = (data: Record<string, unknown> | undefined) => ({
 
 const customer = { role: "customer" };
 
+/** A pending refund document, as the advisory query returns it. */
+const pendingRefund = (id: string, walletAmount: number) => ({
+  id,
+  ref: { __kind: "request", id },
+  get: (path: string) =>
+    path === "refundRequest.walletAmount" ? walletAmount : undefined,
+});
+
 const snapshots = (overrides: {
   customer?: Record<string, unknown> | undefined;
   wallet?: Record<string, unknown> | undefined;
@@ -388,7 +396,10 @@ describe("POST /api/admin/wallet/credit", () => {
     // refund later credits the wallet a second time. A passive warning lives
     // in a transient toast and leaves no trace; the gate makes the
     // acknowledgement an explicit, audited decision.
-    mocks.pendingRefundQuery.mockResolvedValue({ empty: false });
+    mocks.pendingRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [pendingRefund("req-1", 50)],
+    });
 
     const response = await POST(
       request({ customerId: "customer-1", amount: 15.55 })
@@ -406,9 +417,14 @@ describe("POST /api/admin/wallet/credit", () => {
 
   it("credits a pending-refund customer when the acknowledgement is explicit", async () => {
     // A goodwill credit while a refund is pending is legitimate — the gate
-    // exists so it is a decision, not a surprise. The warning still ships in
-    // the response, and the audit row records that the admin acknowledged it.
-    mocks.pendingRefundQuery.mockResolvedValue({ empty: false });
+    // exists so it is a decision, not a surprise. 15.55 does not cover the
+    // refund's 50.00 wallet share, so the credit stays unlinked: the refund
+    // still owes what it fixed. The warning says so, and the audit row records
+    // the acknowledgement.
+    mocks.pendingRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [pendingRefund("req-1", 50)],
+    });
 
     const response = await POST(
       request({ customerId: "customer-1", amount: 15.55, force: true })
@@ -427,6 +443,75 @@ describe("POST /api/admin/wallet/credit", () => {
           pendingRefundAcknowledged: true,
         }),
       })
+    );
+    // Nothing was marked returned, so the refund will credit the share itself.
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+  });
+
+  it("records the wallet share as returned when the credit covers it", async () => {
+    /*
+     * The double-pay this route used to create: the admin pays the customer the
+     * wallet half of a pending refund, then the refund settles and pays it again
+     * — two legitimate ledger rows, a balance that still equals its ledger, and
+     * nothing for the nightly sweep to see. Marking the portion on the request in
+     * the same transaction as the money is what closes it.
+     */
+    mocks.pendingRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [pendingRefund("req-1", 50)],
+    });
+
+    const response = await POST(
+      request({ customerId: "customer-1", amount: 50, force: true })
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.warning).toContain("recorded as returned");
+
+    expect(mocks.txUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "req-1" }),
+      expect.objectContaining({
+        "refundRequest.walletStatus": "completed",
+        "refundRequest.walletTransactionId": "wtx-1",
+        "refundRequest.walletCreditSource": "admin_credit",
+      })
+    );
+
+    // The ledger row names the refund it settled, so the credit does not read as
+    // an unrelated gift.
+    expect(mocks.txSet).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "wtx-1" }),
+      expect.objectContaining({ requestId: "req-1" })
+    );
+
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          pendingRefundAcknowledged: true,
+          refundWalletPortionCredited: true,
+          linkedRefundId: "req-1",
+        }),
+      })
+    );
+  });
+
+  it("does not link a credit to an open refund that owes no wallet portion", async () => {
+    // A PayPal-only refund has nothing for a wallet credit to settle, so the
+    // credit is an ordinary one and the refund keeps its own wallet logic.
+    mocks.pendingRefundQuery.mockResolvedValue({
+      empty: false,
+      docs: [pendingRefund("req-1", 0)],
+    });
+
+    const response = await POST(
+      request({ customerId: "customer-1", amount: 50, force: true })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.txUpdate).not.toHaveBeenCalled();
+    expect((await response.json()).warning).toContain(
+      "credit the wallet again"
     );
   });
 
