@@ -329,6 +329,36 @@ describe("refund overlap — partial and full on the same request", () => {
     expect(before.total).toBe(TOTAL);
   });
 
+  it("has the sweep catch a refunded request that under-returns", async () => {
+    /*
+     * The state a bug would leave, written straight to Firestore: the request is
+     * closed as refunded, the wallet and its ledger agree with each other, and the
+     * customer is short. Nothing else in the sweep can see it — every other
+     * comparison is two numbers describing the same movement.
+     */
+    expect((await fullRefundInitiation()).status).toBe(200);
+    // 74.70 of the 104.70 paid: the wallet share was never returned.
+    await requestRef().update({
+      status: "refunded",
+      refundRequest: {
+        status: "completed",
+        amount: 74.7,
+        walletAmount: 50,
+        paypalAmount: 54.7,
+      },
+    });
+
+    const report = await sweep();
+
+    expect(report.status).toBe(409);
+    expect(report.body.drift).toEqual([
+      expect.objectContaining({
+        kind: "refund_total_mismatch",
+        requestId: REQUEST_ID,
+      }),
+    ]);
+  });
+
   it("refuses a full refund when a partial landed after it was raised", async () => {
     /*
      * The other direction, and the one a status check cannot catch: the full
