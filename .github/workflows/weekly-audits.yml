@@ -79,3 +79,24 @@ jobs:
 
       - name: Verify lockfile integrity
         run: npm ci --package-lock-only --ignore-scripts
+
+      # The weekly verdict used to redden its run and nothing else. Advisory and
+      # licence failures are judged daily by dependency-gate.yml, but the
+      # lockfile-integrity result exists only here, so a silent red is a week
+      # without it.
+      - name: Report a failed run
+        if: failure()
+        run: |
+          {
+            echo "### Weekly security audit failed"
+            echo ""
+            echo "One of: a high/critical production advisory, a licence without a"
+            echo "decision, or a lockfile that no longer resolves cleanly."
+            echo "Reproduce with: npm run audit:gate && npm ci --package-lock-only"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${{ secrets.ALERT_WEBHOOK_URL }}" ]; then
+            ALERT_WEBHOOK_URL="${{ secrets.ALERT_WEBHOOK_URL }}" node scripts/cron-alert.mjs               --title "Weekly security audit failed"               --detail "An advisory, a licence decision or the lockfile needs attention. Review the job summary for the flagged items."               --color red
+          else
+            echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
+          fi
