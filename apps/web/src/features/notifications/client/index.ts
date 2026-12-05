@@ -102,7 +102,7 @@ function notificationPageQuery(
       orderBy("createdAt", "desc"),
       ...(cursor ? [startAfter(cursor)] : []),
       // firestore-list: pagination — one row past the page, so `hasMore` is exact.
-      limit(NOTIFICATION_PAGE_SIZE + 1)
+      limit(PAGE_QUERY_SIZE)
     );
   }
 
@@ -114,7 +114,7 @@ function notificationPageQuery(
       orderBy("createdAt", "desc"),
       ...(cursor ? [startAfter(cursor)] : []),
       // firestore-list: pagination — one row past the page, so `hasMore` is exact.
-      limit(NOTIFICATION_PAGE_SIZE + 1)
+      limit(PAGE_QUERY_SIZE)
     );
   }
 
@@ -124,7 +124,7 @@ function notificationPageQuery(
     orderBy("createdAt", "desc"),
     ...(cursor ? [startAfter(cursor)] : []),
     // firestore-list: pagination — one row past the page, so `hasMore` is exact.
-    limit(NOTIFICATION_PAGE_SIZE + 1)
+    limit(PAGE_QUERY_SIZE)
   );
 }
 
@@ -263,6 +263,12 @@ export const NOTIFICATION_FEED_LIMIT = 30;
 
 /** One page of the history: enough to fill the list, small enough to page fast. */
 export const NOTIFICATION_PAGE_SIZE = 20;
+
+/**
+ * One page plus the lookahead row, shared by the three chip queries so a
+ * page-size change cannot land in one branch and miss the others.
+ */
+const PAGE_QUERY_SIZE = NOTIFICATION_PAGE_SIZE + 1;
 
 export function subscribeToNotifications(
   userId: string,
