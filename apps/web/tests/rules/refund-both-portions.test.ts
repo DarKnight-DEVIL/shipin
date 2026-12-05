@@ -39,6 +39,7 @@ import { settleRefund } from "@/lib/paypal/settleRefund";
 import { balanceFields, ledgerFields, reservedFields } from "@/lib/moneyMode";
 import { signCronRequest } from "@/lib/cronAuth";
 import { POST as adminCredit } from "@/app/api/admin/wallet/credit/route";
+import { POST as completePartialRefund } from "@/app/api/admin/requests/[requestId]/partial-refund/complete/route";
 import { POST as runWalletSweep } from "@/app/api/admin/wallet/invariants/route";
 
 const EMULATOR_HOST = `http://127.0.0.1:${process.env.FIRESTORE_EMULATOR_PORT ?? 8080}`;
@@ -51,6 +52,9 @@ const TOTAL = 104.7;
 const WALLET_SHARE = 50;
 const PAYPAL_SHARE = 54.7;
 const WALLET_SHARE_MINOR = 5000;
+
+/** A partial refund of $30.00, all of it from the wallet share left over. */
+const PARTIAL_AMOUNT = 30;
 
 const CRON_SECRET = "test-cron-secret";
 
@@ -81,7 +85,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await clearFirestore();
-  await seed();
+  await seed("full-refund");
 });
 
 /**
@@ -92,7 +96,7 @@ beforeEach(async () => {
  * explain it, so the sweep has a book to balance rather than an unexplained
  * number.
  */
-async function seed() {
+async function seed(mode: "full-refund" | "partial-offer") {
   const now = Timestamp.fromDate(CREATED_AT);
 
   // The credit route refuses an unknown customer and an admin one.
@@ -153,14 +157,29 @@ async function seed() {
       status: "completed",
       paidAt: now,
     },
-    refundRequest: {
-      status: "requested",
-      amount: TOTAL,
-      walletAmount: WALLET_SHARE,
-      paypalAmount: PAYPAL_SHARE,
-      walletStatus: "pending",
-      paypalRefundStatus: "pending",
-    },
+    ...(mode === "full-refund"
+      ? {
+          refundRequest: {
+            status: "requested",
+            amount: TOTAL,
+            walletAmount: WALLET_SHARE,
+            paypalAmount: PAYPAL_SHARE,
+            walletStatus: "pending",
+            paypalRefundStatus: "pending",
+          },
+        }
+      : {
+          // An offer the customer accepted and the admin has not paid yet: the
+          // money moves on `/partial-refund/complete`, not here.
+          partialRefundOffer: {
+            id: "offer-1",
+            status: "accepted",
+            amount: PARTIAL_AMOUNT,
+            reason: "Damaged item",
+            selectedMethod: "original_payment",
+            createdAt: now,
+          },
+        }),
   });
 }
 
@@ -301,6 +320,65 @@ describe("refund both portions — admin credit then settlement", () => {
     // The 10.00 goodwill, the wallet share the refund owed, and nothing from the
     // PayPal portion — that one goes back through PayPal.
     expect((await wallet()).balanceMinor).toBe(1000 + WALLET_SHARE_MINOR);
+
+    expect(await sweep()).toMatchObject({ status: 200, body: { drift: [] } });
+  });
+
+  it("names the amount a partial refund would pay twice, and matches it", async () => {
+    /*
+     * The partial refund is the same hazard through a different field: the offer
+     * lives on `partialRefundOffer`, so the credit route's original advisory — a
+     * query on `refundRequest.status` — could not see it. The admin got no
+     * warning at all and `/partial-refund/complete` then paid the wallet portion
+     * on top of the credit.
+     *
+     * A partial refund has no fixed wallet share to link the way a full refund
+     * does: its split depends on what earlier partials already returned. So the
+     * credit stays a gift and the completion still pays its own share — the
+     * control is that the admin is told, with a number, and the audit row keeps
+     * it. This asserts the number in the warning is the number that is then paid.
+     */
+    await clearFirestore();
+    await seed("partial-offer");
+
+    // No force: refused, and nothing written.
+    expect((await credit(20, false)).status).toBe(409);
+    expect((await wallet()).balanceMinor).toBe(0);
+
+    const creditResponse = await credit(20);
+    expect(creditResponse.status).toBe(200);
+    const warning = (await creditResponse.json()).warning as string;
+    expect(warning).toContain("partial refund awaiting payment");
+    expect(warning).toContain("30.00");
+
+    const [audit] = await auditRows();
+    expect(audit.detail).toMatchObject({
+      pendingPartialRefundAcknowledged: true,
+      partialRefundIds: [REQUEST_ID],
+      duplicateWalletAmount: PARTIAL_AMOUNT,
+    });
+
+    // The completion the warning describes, through its real route.
+    const response = await completePartialRefund(
+      new NextRequest(
+        `http://localhost/api/admin/requests/${REQUEST_ID}/partial-refund/complete`,
+        {
+          method: "POST",
+          headers: { authorization: "Bearer admin-token" },
+          body: JSON.stringify({}),
+        }
+      ),
+      { params: Promise.resolve({ requestId: REQUEST_ID }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).refund.walletRefund).toBe(PARTIAL_AMOUNT);
+
+    // The audit row named 30.00, and 30.00 is what the refund paid into the
+    // wallet. 20.00 is the acknowledged gift on top.
+    expect((await wallet()).balanceMinor).toBe(
+      2000 + Math.round(PARTIAL_AMOUNT * 100)
+    );
 
     expect(await sweep()).toMatchObject({ status: 200, body: { drift: [] } });
   });
