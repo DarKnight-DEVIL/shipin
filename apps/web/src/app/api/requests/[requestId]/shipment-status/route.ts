@@ -10,6 +10,10 @@ import {
   canTransition,
 } from "@/features/requests/services/requestWorkflow";
 import type { RequestStatus } from "@/features/requests/services/requestStatus";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -110,13 +114,23 @@ export const PATCH = withErrorHandler(
       );
     }
 
-    await requestRef.update({
+    /*
+     * Shipment progress moves the status counters too, in the same batch: a
+     * delivered parcel whose counter never moved is drift.
+     */
+    const batch = adminDb.batch();
+    batch.update(requestRef, {
       status: nextStatus,
       [`statusHistory.${nextStatus}`]: FieldValue.serverTimestamp(),
       [`tracking.${nextStatus}At`]: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       statusUpdatedBy: admin.uid,
     });
+    applyRequestCounterDelta(
+      batch,
+      requestCounterDelta(data, { ...data, status: nextStatus })
+    );
+    await batch.commit();
 
     return NextResponse.json(
       { success: true, status: nextStatus },

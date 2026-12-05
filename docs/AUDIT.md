@@ -145,9 +145,16 @@ counts, paid revenue under both definitions the route uses, monthly revenue and
 per-customer totals) and `scripts/migrations/009-analytics-counters.ts` fills
 `analytics/current`, `analyticsMonthly/{YYYY-MM}` and `analyticsCustomers/{uid}`
 from `requests`; `--dry-run --verify` recomputes and compares every field, month
-and customer, exiting 1 on any difference. The route still scans: it may read
-counters only once the write path maintains them and `--verify` has been clean
-in production, and that dual-write step is what remains.
+and customer, exiting 1 on any difference. Counters hold numbers, not display
+identity: the scan's "first document wins" customer name cannot be reproduced on
+the write side, so names come from `users` when the counters are read.
+
+The write path is partially moved. `src/lib/analytics/requestCounters.ts` turns a
+before/after pair into `FieldValue.increment` writes and joins the caller's batch,
+and the status and shipment-progress routes now use it. The paths that set `paid`,
+refund states, wallet payments and the tracking sync do **not** yet, so the
+counters are incomplete and the route must stay on the scan until they do and
+`--verify` has been clean in production.
 
 ### 2.3b P1 — that same endpoint hands the admin screens documents typed as `Request`
 

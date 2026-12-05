@@ -182,15 +182,10 @@ describe("009-analytics-counters", () => {
       { month: "2026-02", revenue: 200 },
     ]);
 
-    // First document wins the name and email, exactly as the route's map does.
+    // Numbers only: display identity comes from `users`, because "first
+    // document wins" is not reproducible on the write side.
     expect(counters.customers).toEqual([
-      {
-        userId: "u1",
-        name: "Ada",
-        email: "ada@example.com",
-        revenue: 320,
-        requestCount: 2,
-      },
+      { userId: "u1", revenue: 320, requestCount: 2 },
     ]);
   });
 
@@ -227,13 +222,7 @@ describe("009-analytics-counters", () => {
       requests: { r1: PAID, r2: DELIVERED },
       analyticsMonthly: { "2025-12": { month: "2025-12", revenue: 999 } },
       analyticsCustomers: {
-        ghost: {
-          userId: "ghost",
-          name: "Ghost",
-          email: "-",
-          revenue: 999,
-          requestCount: 1,
-        },
+        ghost: { userId: "ghost", revenue: 999, requestCount: 1 },
       },
     });
 

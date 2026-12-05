@@ -91,10 +91,13 @@ export interface AnalyticsMonth {
   revenue: number;
 }
 
+/**
+ * Numbers only. A display name cannot be reproduced here: the scan picked it
+ * from whichever request document came first, and a write-side counter has no
+ * "first" to agree on. The dashboard resolves names from `users` instead.
+ */
 export interface AnalyticsCustomer {
   userId: string;
-  name: string;
-  email: string;
   revenue: number;
   requestCount: number;
 }
@@ -206,8 +209,6 @@ export function createCountersAccumulator(): {
     const userId = request.userId || "unknown";
     const existing = customers.get(userId) ?? {
       userId,
-      name: request.customerName || "Unknown",
-      email: request.email || "-",
       revenue: 0,
       requestCount: 0,
     };

@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   get: vi.fn(),
   update: vi.fn(),
+  set: vi.fn(),
+  commit: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -14,13 +16,27 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: () => ({
-      doc: () => ({ get: mocks.get, update: mocks.update }),
+      doc: (id: string) => ({
+        id,
+        get: mocks.get,
+        update: mocks.update,
+        set: mocks.set,
+      }),
+    }),
+    doc: (path: string) => ({ id: path, set: mocks.set }),
+    batch: () => ({
+      update: mocks.update,
+      set: mocks.set,
+      commit: mocks.commit,
     }),
   },
 }));
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
+  FieldValue: {
+    serverTimestamp: () => "__SERVER_TS__",
+    increment: (value: number) => `__INC_${value}__`,
+  },
 }));
 
 import { PATCH } from "./route";
@@ -42,6 +58,8 @@ const respondWith = (data: Record<string, unknown> | undefined) =>
 beforeEach(() => {
   mocks.requireAdmin.mockReset().mockResolvedValue({ uid: "admin-1" });
   mocks.update.mockReset().mockResolvedValue(undefined);
+  mocks.set.mockReset();
+  mocks.commit.mockReset().mockResolvedValue(undefined);
   respondWith({ status: "packed" });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -62,10 +80,24 @@ describe("PATCH /api/requests/[requestId]/shipment-status", () => {
     const response = await PATCH(patch({ status: "shipped" }), context());
 
     expect(response.status).toBe(200);
-    const update = mocks.update.mock.calls[0][0];
+    const update = mocks.update.mock.calls[0][1];
     expect(update.status).toBe("shipped");
     expect(update["statusHistory.shipped"]).toBe("__SERVER_TS__");
     expect(update["tracking.shippedAt"]).toBe("__SERVER_TS__");
+  });
+
+  it("moves the status counters in the same write as the shipment", async () => {
+    const response = await PATCH(patch({ status: "shipped" }), context());
+
+    expect(response.status).toBe(200);
+    expect(mocks.commit).toHaveBeenCalledTimes(1);
+    const counter = mocks.set.mock.calls.find(
+      ([ref]) => (ref as { id: string }).id === "analytics/current"
+    );
+    expect(counter?.[1]).toEqual({
+      "byStatus.packed": "__INC_-1__",
+      "byStatus.shipped": "__INC_1__",
+    });
   });
 
   it("refuses to skip a shipment step", async () => {

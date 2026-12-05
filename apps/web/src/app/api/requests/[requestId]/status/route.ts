@@ -14,6 +14,10 @@ import {
   REQUEST_STATUS,
   type RequestStatus,
 } from "@/features/requests/services/requestStatus";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -151,7 +155,18 @@ export const PATCH = withErrorHandler(
       updates.rejectedAt = FieldValue.serverTimestamp();
     }
 
-    await requestRef.update(updates);
+    /*
+     * Counters move in the same batch as the request. A committed status with an
+     * uncommitted counter is drift nobody can explain from the dashboard, and the
+     * parity check would only report the symptom.
+     */
+    const batch = adminDb.batch();
+    batch.update(requestRef, updates);
+    applyRequestCounterDelta(
+      batch,
+      requestCounterDelta(data, { ...data, status: nextStatus })
+    );
+    await batch.commit();
 
     return NextResponse.json(
       { success: true, status: nextStatus },

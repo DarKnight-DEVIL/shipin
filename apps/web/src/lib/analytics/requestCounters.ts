@@ -1,0 +1,303 @@
+/**
+ * Counter writes for a request mutation, in the same write as the request.
+ *
+ * The counters (`analytics/current`, `analyticsMonthly/*`, `analyticsCustomers/*`)
+ * are seeded by migration 009. This module keeps them true as requests change:
+ * given the document before and after a mutation, it computes the difference and
+ * applies it as `FieldValue.increment` writes, so it needs no reads and can join
+ * an existing transaction or batch.
+ *
+ * `increment` rather than absolute values is what makes concurrent mutations
+ * safe — two admins moving different requests at once add two deltas instead of
+ * overwriting each other with stale totals. It also means this must not be used
+ * before the backfill has created `analytics/current`: increments on a missing
+ * document produce a document with only the touched fields, not a summary.
+ *
+ * Counters hold numbers, not display identity. The scan used to pick a customer
+ * name from whichever request document came first, which is not something a
+ * write-side counter can reproduce; the dashboard resolves names from `users`
+ * instead.
+ */
+
+import { FieldValue, type DocumentReference } from "firebase-admin/firestore";
+
+import { adminDb } from "@/lib/firebaseAdmin";
+
+/** The request fields the counters read; a Firestore snapshot's data fits. */
+export interface CounterRequestData {
+  status?: unknown;
+  userId?: unknown;
+  payment?: { amount?: unknown } | null;
+  quote?: { breakdown?: Record<string, unknown> | null } | null;
+  createdAt?: { toDate?: () => Date } | null;
+  refundRequest?: { status?: unknown } | null;
+  quoteRegenerationRequested?: unknown;
+}
+
+const PAID_STATUSES = new Set([
+  "paid",
+  "purchased",
+  "warehouse_received",
+  "ready_for_international_shipping",
+  "packed",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+]);
+
+const SUMMARY_DOC = "analytics/current";
+const MONTHS_COLLECTION = "analyticsMonthly";
+const CUSTOMERS_COLLECTION = "analyticsCustomers";
+
+function numberOr(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+export function counterMonthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(
+    2,
+    "0"
+  )}`;
+}
+
+/** What one request contributes to the counters. */
+interface Contribution {
+  status?: string;
+  quoteReady: number;
+  quoteUpdates: number;
+  refundRequested: number;
+  revenue: number;
+  grossRevenue: number;
+  serviceFees: number;
+  productCost: number;
+  shippingCost: number;
+  paidOrders: number;
+  month?: string;
+  userId?: string;
+}
+
+function contribution(
+  data: CounterRequestData | null | undefined
+): Contribution {
+  if (!data) {
+    return {
+      quoteReady: 0,
+      quoteUpdates: 0,
+      refundRequested: 0,
+      revenue: 0,
+      grossRevenue: 0,
+      serviceFees: 0,
+      productCost: 0,
+      shippingCost: 0,
+      paidOrders: 0,
+    };
+  }
+
+  const status = text(data.status);
+  const breakdown = data.quote?.breakdown ?? null;
+  const grandTotal = numberOr(breakdown?.grandTotal);
+  const paid = status !== undefined && PAID_STATUSES.has(status);
+
+  const revenue = paid ? numberOr(data.payment?.amount ?? grandTotal) : 0;
+
+  const created = paid ? data.createdAt?.toDate?.() : undefined;
+
+  return {
+    status,
+    quoteReady: status === "review" && grandTotal > 0 ? 1 : 0,
+    quoteUpdates:
+      data.quoteRegenerationRequested === true &&
+      status !== "rejected" &&
+      status !== "refunded"
+        ? 1
+        : 0,
+    refundRequested: data.refundRequest?.status === "requested" ? 1 : 0,
+    revenue,
+    grossRevenue: paid ? grandTotal : 0,
+    serviceFees: paid ? numberOr(breakdown?.serviceFee) : 0,
+    productCost: paid ? numberOr(breakdown?.productsTotal) : 0,
+    shippingCost: paid
+      ? numberOr(breakdown?.domesticShipping) +
+        numberOr(breakdown?.internationalShipping)
+      : 0,
+    paidOrders: paid ? 1 : 0,
+    ...(paid && created ? { month: counterMonthKey(created) } : {}),
+    ...(paid && text(data.userId) ? { userId: text(data.userId) } : {}),
+  };
+}
+
+export interface RequestCounterDelta {
+  /** +1 when the document came into existence, -1 when it was deleted. */
+  totalRequests: number;
+  statusFrom?: string;
+  statusTo?: string;
+  quoteReady: number;
+  quoteUpdates: number;
+  refundRequested: number;
+  revenue: number;
+  financials: {
+    grossRevenue: number;
+    serviceFees: number;
+    productCost: number;
+    shippingCost: number;
+    paidOrders: number;
+  };
+  months: Record<string, number>;
+  customers: Record<string, { revenue: number; requestCount: number }>;
+}
+
+/**
+ * The counter difference between two versions of a request document.
+ *
+ * `before` is null for a creation and `after` is null for a delete, which is what
+ * makes one function cover create, update and delete without special cases: the
+ * delta is always `contribution(after) - contribution(before)`.
+ */
+export function requestCounterDelta(
+  before: CounterRequestData | null | undefined,
+  after: CounterRequestData | null | undefined
+): RequestCounterDelta {
+  const from = contribution(before);
+  const to = contribution(after);
+
+  const delta: RequestCounterDelta = {
+    totalRequests: (after ? 1 : 0) - (before ? 1 : 0),
+    quoteReady: to.quoteReady - from.quoteReady,
+    quoteUpdates: to.quoteUpdates - from.quoteUpdates,
+    refundRequested: to.refundRequested - from.refundRequested,
+    revenue: to.revenue - from.revenue,
+    financials: {
+      grossRevenue: to.grossRevenue - from.grossRevenue,
+      serviceFees: to.serviceFees - from.serviceFees,
+      productCost: to.productCost - from.productCost,
+      shippingCost: to.shippingCost - from.shippingCost,
+      paidOrders: to.paidOrders - from.paidOrders,
+    },
+    months: {},
+    customers: {},
+  };
+
+  if (from.status !== to.status) {
+    if (from.status) delta.statusFrom = from.status;
+    if (to.status) delta.statusTo = to.status;
+  }
+
+  if (from.month !== to.month) {
+    if (from.month) delta.months[from.month] = -from.revenue;
+    if (to.month) delta.months[to.month] = to.revenue;
+  } else if (to.month && to.revenue !== from.revenue) {
+    delta.months[to.month] = to.revenue - from.revenue;
+  }
+
+  if (from.userId !== to.userId) {
+    if (from.userId) {
+      delta.customers[from.userId] = {
+        revenue: -from.revenue,
+        requestCount: -from.paidOrders,
+      };
+    }
+    if (to.userId) {
+      delta.customers[to.userId] = {
+        revenue: to.revenue,
+        requestCount: to.paidOrders,
+      };
+    }
+  } else if (to.userId && to.revenue !== from.revenue) {
+    delta.customers[to.userId] = {
+      revenue: to.revenue - from.revenue,
+      requestCount: 0,
+    };
+  }
+
+  return delta;
+}
+
+/**
+ * The one method this needs from a `Transaction` or a `WriteBatch`.
+ *
+ * Spelled out instead of `Pick<Transaction | WriteBatch, "set">`: the union of
+ * two overloaded `set` signatures is not callable, and both classes satisfy this
+ * shape structurally.
+ */
+export interface CounterWriter {
+  set(
+    ref: DocumentReference,
+    data: Record<string, unknown>,
+    options: { merge: true }
+  ): unknown;
+}
+
+function summaryRef(): DocumentReference {
+  return adminDb.doc(SUMMARY_DOC);
+}
+
+function monthRef(month: string): DocumentReference {
+  return adminDb.collection(MONTHS_COLLECTION).doc(month);
+}
+
+function customerRef(userId: string): DocumentReference {
+  return adminDb.collection(CUSTOMERS_COLLECTION).doc(userId);
+}
+
+/**
+ * Apply a delta as increments, in the caller's transaction or batch.
+ *
+ * A delta that changes nothing writes nothing: most mutations (a shipping note, a
+ * status history entry) do not move a counter, and an empty set of increments is
+ * a write the dashboard would have to be billed for.
+ */
+export function applyRequestCounterDelta(
+  writer: CounterWriter,
+  delta: RequestCounterDelta
+): void {
+  const summary: Record<string, unknown> = {};
+
+  if (delta.totalRequests !== 0) summary.totalRequests = delta.totalRequests;
+  if (delta.statusFrom) summary[`byStatus.${delta.statusFrom}`] = -1;
+  if (delta.statusTo) summary[`byStatus.${delta.statusTo}`] = 1;
+
+  for (const key of [
+    "quoteReady",
+    "quoteUpdates",
+    "refundRequested",
+    "revenue",
+  ] as const) {
+    if (delta[key] !== 0) summary[key] = delta[key];
+  }
+  for (const [key, value] of Object.entries(delta.financials)) {
+    if (value !== 0) summary[`financials.${key}`] = value;
+  }
+
+  const increments = (
+    fields: Record<string, unknown>
+  ): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(fields).map(([key, value]) => [
+        key,
+        FieldValue.increment(value as number),
+      ])
+    );
+
+  if (Object.keys(summary).length > 0) {
+    writer.set(summaryRef(), increments(summary), { merge: true });
+  }
+
+  for (const [month, amount] of Object.entries(delta.months)) {
+    if (amount === 0) continue;
+    writer.set(monthRef(month), increments({ revenue: amount }), {
+      merge: true,
+    });
+  }
+
+  for (const [userId, change] of Object.entries(delta.customers)) {
+    const fields: Record<string, unknown> = {};
+    if (change.revenue !== 0) fields.revenue = change.revenue;
+    if (change.requestCount !== 0) fields.requestCount = change.requestCount;
+    if (Object.keys(fields).length === 0) continue;
+    writer.set(customerRef(userId), increments(fields), { merge: true });
+  }
+}
