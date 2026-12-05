@@ -44,6 +44,7 @@
     "check:coverage-globs": "node scripts/check-coverage-globs.mjs",
     "check:compliance-tests": "node scripts/check-compliance-tests.mjs",
     "check:money-globs": "node scripts/check-money-globs.mjs",
+    "check:analytics-counters": "node --env-file-if-exists=.env.local scripts/migrations/migration-runner.ts 009-analytics-counters --dry-run --verify",
     "check:authorized-domains": "node scripts/check-authorized-domains.mjs",
     "check:firestore-indexes": "node scripts/check-firestore-indexes.mjs",
     "check:firestore-list-caps": "node scripts/check-firestore-list-caps.mjs",

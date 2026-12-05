@@ -12,17 +12,17 @@ markdown docs.
 
 ## 1. What was verified green
 
-| Gate | Result |
-| --- | --- |
-| `npm run build` (turbo, standalone output) | pass, 83/83 static pages |
-| `npm run typecheck` (TypeScript 7.0.2) | clean |
-| `npm run lint` | 0 errors, 12 warnings |
-| `vitest run` | 249 files / 2573 tests pass |
-| `test:coverage` | 97.82% stmts, 98.25% lines, 92.47% branches, 99.04% funcs |
-| `check:` ×9 (coverage-globs, money-globs, compliance-tests, firestore-indexes, licenses, workflows, bundle-budget, env-inlining, privacy-policy) | all pass |
-| `npm audit --omit=dev` | 0 production vulnerabilities (0 total) |
-| Firestore rules suite (re-run earlier this session) | 72/72 |
-| Playwright — `npm run test:e2e:local` (production build + Firestore emulator) | pass, 30 passed / 6 skipped, exit 0 |
+| Gate                                                                                                                                             | Result                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `npm run build` (turbo, standalone output)                                                                                                       | pass, 83/83 static pages                                  |
+| `npm run typecheck` (TypeScript 7.0.2)                                                                                                           | clean                                                     |
+| `npm run lint`                                                                                                                                   | 0 errors, 12 warnings                                     |
+| `vitest run`                                                                                                                                     | 249 files / 2573 tests pass                               |
+| `test:coverage`                                                                                                                                  | 97.82% stmts, 98.25% lines, 92.47% branches, 99.04% funcs |
+| `check:` ×9 (coverage-globs, money-globs, compliance-tests, firestore-indexes, licenses, workflows, bundle-budget, env-inlining, privacy-policy) | all pass                                                  |
+| `npm audit --omit=dev`                                                                                                                           | 0 production vulnerabilities (0 total)                    |
+| Firestore rules suite (re-run earlier this session)                                                                                              | 72/72                                                     |
+| Playwright — `npm run test:e2e:local` (production build + Firestore emulator)                                                                    | pass, 30 passed / 6 skipped, exit 0                       |
 
 The money paths themselves are in good shape: wallet settlement prices from the stored
 quote inside the transaction, PayPal capture verifies against the stored
@@ -72,7 +72,7 @@ opt-out is set`). Verified: `npm run test:e2e:local` now runs the production bui
 different env var:
 
 ```ts
-`... or set ${process.env.RATE_LIMIT_STORE_OPTIONAL_ENV}=1 only for the E2E suite.`
+`... or set ${process.env.RATE_LIMIT_STORE_OPTIONAL_ENV}=1 only for the E2E suite.`;
 ```
 
 `RATE_LIMIT_STORE_OPTIONAL_ENV` is never set, so the log line reads
@@ -139,8 +139,15 @@ document, which is the same design the analytics mirror needs (below). The wareh
 board's read was fixed: `getWarehouseInventory()` now pages through
 `/api/admin/requests?status=a,b,c` (the route serves a comma-separated status list as
 one `in` query on the same composite index) instead of a client-SDK `getDocs` over the
-collection. The aggregate/mirror document for analytics remains open as a design task:
-the cache bounds the cost per refresh, not per write.
+collection. The aggregate/mirror document for analytics now has its data model and its
+backfill. `scripts/lib/analytics-counters.ts` defines the counters (status
+counts, paid revenue under both definitions the route uses, monthly revenue and
+per-customer totals) and `scripts/migrations/009-analytics-counters.ts` fills
+`analytics/current`, `analyticsMonthly/{YYYY-MM}` and `analyticsCustomers/{uid}`
+from `requests`; `--dry-run --verify` recomputes and compares every field, month
+and customer, exiting 1 on any difference. The route still scans: it may read
+counters only once the write path maintains them and `--verify` has been clean
+in production, and that dual-write step is what remains.
 
 ### 2.3b P1 — that same endpoint hands the admin screens documents typed as `Request`
 
@@ -176,7 +183,7 @@ projection while fixing it:
   "quote requested" filters selected nothing.
 
 Pagination (§2.3) is still open: the route reads the whole collection. It is no more
-*reads* than before — `get()` already fetched every document — but the response body is now
+_reads_ than before — `get()` already fetched every document — but the response body is now
 proportionally larger.
 
 ### 2.4 P1 — shipments break past 30 consolidation members
@@ -233,7 +240,7 @@ Scanned every source file for importers (excluding its own test):
 
 - **28 modules with no importer, 2,534 LOC.** The largest group is the marketing site:
   `src/components/landing/{HeroSection,FAQSection,PricingSection,ProofSection,NetworkSection,
-  PipelineSection,CTASection,Footer,SiteHeader,MarketTicker,PlanDialog,TimeAgo}.tsx`. The
+PipelineSection,CTASection,Footer,SiteHeader,MarketTicker,PlanDialog,TimeAgo}.tsx`. The
   live landing page is a single 1,308-line `src/app/_landing/LandingShell.tsx` that
   re-declares the plans, corridors and copy those files hold. Two landing page
   implementations now exist, and only one is rendered.
@@ -280,6 +287,7 @@ is fully gated and schema-validated, and is the endpoint an ops tool or future a
 screen would use.
 
 The 14 unused schemas were adopted by the routes in §2.7.
+
 - **Three of four workspace packages have no consumers.** `@shipin/config` is imported
   once (`SITE_CONFIG`); `@shipin/ui`, `@shipin/shared` and `@shipin/utils` are built,
   tested and listed in `transpilePackages`, and no app file imports them.
@@ -378,7 +386,7 @@ so an untested presentational file does not fail the gate, but deleting the comp
 tests that exist does. The floor is a ramp: raise it as components gain tests. The floor
 lives in `coverage-thresholds.mjs` next to the other families, and
 `check:coverage-globs` validates the glob still matches files — with one deliberate
-exception: the component floor sits *below* the global minimum on purpose, so the
+exception: the component floor sits _below_ the global minimum on purpose, so the
 checker's below-global rule now exempts that one ramp family (documented in the script).
 Fixing the checker also surfaced a real regression from the §2.6 package deletion: the
 `packages/ui`, `packages/utils` and `packages/shared` threshold globs had matched no
@@ -401,7 +409,7 @@ remains a local, credential-gated check rather than an absent one.
   workspace package; `docs/ARCHITECTURE_AUDIT.md` carries current counts. The `:23`
   `src/middleware.ts` line already carried its own correction (the proxy lives at
   `src/proxy.ts`), and `SECURITY_AUDIT.md`'s `csrf.ts` mention documents the module's
-  *absence* and why — both were the audit misreading the docs, not drift.
+  _absence_ and why — both were the audit misreading the docs, not drift.
 - ~~`packages/config/src/site.ts` exports `API_ROUTES` (`ROUTES`, `API_ROUTES`)~~ —
   **fixed**: both exports deleted; nothing imported them.
 - ~~`/api/tracking/[trackingId]` `POST` → 501~~ — **fixed** in §2.6: the stub export is
@@ -451,9 +459,9 @@ remains a local, credential-gated check rather than an absent one.
    `API_ROUTES` exports deleted, the stale `apps/web/firestore.indexes.json` orphan
    deleted; the sitemap dates are deliberate per the in-code rationale.
 10. ~~§2.3 — the last unbounded client read~~ — **done**: `getWarehouseInventory()` pages
-   through the admin API's new comma-separated status filter; the support-tickets
-   subscription is accepted with rationale (see §2.3).
+    through the admin API's new comma-separated status filter; the support-tickets
+    subscription is accepted with rationale (see §2.3).
 11. ~~§2.10 — the untested component layer~~ — **done**: the E2E pass runs locally and
-   in CI, and the components now have their own coverage gate
-   (`test:coverage:components`, aggregate floor over `src/components` `.tsx` files) —
-   see §2.10's second update.
+    in CI, and the components now have their own coverage gate
+    (`test:coverage:components`, aggregate floor over `src/components` `.tsx` files) —
+    see §2.10's second update.

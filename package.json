@@ -41,6 +41,7 @@
     "check:authorized-domains": "npm run check:authorized-domains --workspace=@shipin/web",
     "check:env-inlining": "npm run check:env-inlining --workspace=@shipin/web",
     "check:licenses": "npm run check:licenses --workspace=@shipin/web",
+    "check:analytics-counters": "npm run check:analytics-counters --workspace=@shipin/web",
     "check:firestore-indexes": "npm run check:firestore-indexes --workspace=@shipin/web",
     "check:firestore-list-caps": "npm run check:firestore-list-caps --workspace=@shipin/web",
     "check:orphan-modules": "npm run check:orphan-modules --workspace=@shipin/web",
