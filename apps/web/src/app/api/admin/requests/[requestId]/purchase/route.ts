@@ -8,6 +8,10 @@ import { purchaseBodySchema, requestIdSchema } from "@/lib/validation";
 import { withErrorHandler } from "@/utils/errors";
 import { REQUEST_STATUS } from "@/features/requests/services/requestStatus";
 import type { PurchaseVendorRecord } from "@/types/request";
+import {
+  applyRequestCounterDelta,
+  requestCounterDelta,
+} from "@/lib/analytics/requestCounters";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -132,7 +136,20 @@ export const PATCH = withErrorHandler(
       updates.purchasedAt = FieldValue.serverTimestamp();
     }
 
-    await requestRef.update(updates);
+    const purchaseBatch = adminDb.batch();
+    purchaseBatch.update(requestRef, updates);
+
+    if (!alreadyPurchased) {
+      applyRequestCounterDelta(
+        purchaseBatch,
+        requestCounterDelta(data, {
+          ...data,
+          status: REQUEST_STATUS.purchased,
+        })
+      );
+    }
+
+    await purchaseBatch.commit();
 
     await recordAdminAudit({
       actorUid: admin.uid,
