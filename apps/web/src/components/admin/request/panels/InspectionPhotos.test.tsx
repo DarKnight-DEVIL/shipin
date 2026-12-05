@@ -115,3 +115,45 @@ describe("InspectionPhotos — the request the panel sends", () => {
     expect(init.headers.Authorization).toBe("Bearer id-token");
   });
 });
+
+describe("InspectionPhotos — a batch of photos", () => {
+  it("uploads several photos at once instead of one after another", async () => {
+    let inFlight = 0;
+    let peak = 0;
+
+    fetchMock.mockImplementation(async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      // Long enough for the other workers to start while this one is open.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      inFlight -= 1;
+
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          key: `inspection/req-1/${peak}.jpg`,
+        }),
+      };
+    });
+
+    const { container } = render(
+      <InspectionPhotos requestId="req-1" onUploadSuccess={vi.fn()} />
+    );
+
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: {
+        files: [photo(), photo(), photo(), photo(), photo(), photo()],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Upload Photos" }));
+
+    await waitFor(() => expect(mocks.adminApi).toHaveBeenCalledTimes(6));
+
+    // Six sequential round trips would leave the peak at one.
+    expect(peak).toBeGreaterThan(1);
+    // Bounded, so a large selection cannot open a connection per file.
+    expect(peak).toBeLessThanOrEqual(3);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+});
