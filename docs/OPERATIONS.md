@@ -560,7 +560,18 @@ in place since then:
   freshness window (skipping jobs whose workflow already has a live run), and
   alerts Discord only when it actually recovered something or could not read
   the heartbeats. Healthy checks are silent, so a 15-minute cadence does not
-  flood the channel. First real run recovered both starved jobs end to end.
+  flood the channel.
+
+  **It called the wrong path for four days.** The step ran
+  `node scripts/watchdog/cron-watchdog.mjs`, and the script lives at
+  `apps/web/scripts/watchdog/cron-watchdog.mjs`. Every scheduled run died with
+  `MODULE_NOT_FOUND` before it read a heartbeat, so the job whose purpose is to
+  notice that other jobs stopped running had itself stopped running — and a run
+  that fails to start reads exactly like a run that found nothing wrong, unless
+  someone opens the log. `npm run check:workflows` now resolves every local
+  script a workflow runs against the directory the runner actually uses (the
+  step's `working-directory`, else the repo root) and fails on a missing file, so
+  the next mis-pathed step is caught in review instead of in production.
 
 ### Uptime monitor — configured (UptimeRobot, 2026-12-03)
 

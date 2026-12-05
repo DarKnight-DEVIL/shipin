@@ -47,7 +47,7 @@
     "check:orphan-modules": "npm run check:orphan-modules --workspace=@shipin/web",
     "check:client-admin-boundary": "npm run check:client-admin-boundary --workspace=@shipin/web",
     "check:user-profile-reads": "npm run check:user-profile-reads --workspace=@shipin/web",
-    "check:workflows": "node scripts/check-workflow-encoding.mjs",
+    "check:workflows": "node scripts/check-workflow-encoding.mjs && node scripts/check-workflow-paths.mjs",
     "audit:gate": "node scripts/audit-gate.mjs"
   },
   "devDependencies": {

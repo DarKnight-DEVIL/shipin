@@ -42,7 +42,8 @@ npm run test:coverage         # unit suite + the coverage floors
 npm run test:rules            # Firestore rules against the emulator (needs a JDK)
 npm run test:e2e:local        # production build + Firestore emulator + Playwright
 npm run test:e2e:local -- --signed-in   # + Auth emulator, seeded admin
-npm run check:workflows       # every .github/workflows file is UTF-8 YAML
+npm run check:workflows       # every .github/workflows file is UTF-8 YAML, and every
+                              # local script it runs exists where the runner looks
 npm run check:bundle-budget   # bundle size budgets
 ```
 
