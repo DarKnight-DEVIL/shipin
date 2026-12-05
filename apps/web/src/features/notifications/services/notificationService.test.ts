@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("firebase-admin/firestore", () => ({
+  FieldValue: { serverTimestamp: () => "__SERVER_TS__" },
+}));
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
     collection: vi.fn((name: string) =>
@@ -110,7 +113,7 @@ describe("sendNotification — in-app", () => {
       type: "quote",
       category: "quote",
       read: false,
-      createdAt: expect.any(Date),
+      createdAt: "__SERVER_TS__",
     });
   });
 
