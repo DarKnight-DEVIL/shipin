@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
     wallets: [] as FakeDoc[],
     ledger: [] as FakeDoc[],
     holds: [] as FakeDoc[],
+    requests: [] as FakeDoc[],
     system: {} as Record<string, Record<string, unknown>>,
     writes: [] as Array<{ path: string; value: Record<string, unknown> }>,
   };
@@ -49,7 +50,9 @@ const mocks = vi.hoisted(() => {
           ? state.ledger
           : name === "walletHolds"
             ? state.holds
-            : [];
+            : name === "requests"
+              ? state.requests
+              : [];
 
     /*
      * Real pagination: document-id order, `limit`, and `startAfter` by id. A fake
@@ -62,7 +65,17 @@ const mocks = vi.hoisted(() => {
         after: null as string | null,
       };
 
+      // Filters are equality only: the refunded-request scan is the one query in
+      // the route, and it uses `where("status", "==", "refunded")`.
+      let matches: ((row: FakeDoc) => boolean) | null = null;
+
       const query = {
+        where: (field: string, _op: string, value: unknown) => {
+          const previous = matches;
+          matches = (row) =>
+            (previous ? previous(row) : true) && readPath(row, field) === value;
+          return query;
+        },
         orderBy: () => query,
         limit: (value: number) => {
           state.limit = value;
@@ -73,9 +86,9 @@ const mocks = vi.hoisted(() => {
           return query;
         },
         get: async () => {
-          const sorted = [...rows()].sort((a, b) =>
-            a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-          );
+          const sorted = [...rows()]
+            .filter((row) => (matches ? matches(row) : true))
+            .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
           const afterCursor = state.after
             ? sorted.filter((row) => row.id > (state.after as string))
             : sorted;
@@ -135,6 +148,11 @@ function ledgerEntry(
   mocks.state.ledger.push({ id, fields: { userId, amount } });
 }
 
+/** A request document, for the refund-intent half of the sweep. */
+function request(id: string, fields: Record<string, unknown>) {
+  mocks.state.requests.push({ id, fields });
+}
+
 function hold(
   userId: string,
   amount: number,
@@ -165,6 +183,7 @@ beforeEach(() => {
   mocks.state.wallets = [];
   mocks.state.ledger = [];
   mocks.state.holds = [];
+  mocks.state.requests = [];
   mocks.state.system = {};
   mocks.state.writes = [];
   vi.stubEnv("CRON_SECRET", SECRET);
@@ -307,7 +326,85 @@ describe("POST /api/admin/wallet/invariants — agreement", () => {
 });
 
 describe("POST /api/admin/wallet/invariants — drift", () => {
-  it("flags a balance the ledger cannot explain", async () => {
+  it("flags a refunded request that returned less than was paid", async () => {
+    /*
+     * The intent half: the wallet balances, the ledger balances, and the request
+     * closed out for 74.70 of 104.70. Nothing else in the sweep can see this,
+     * because every other comparison is two numbers describing the same movement.
+     */
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 104.7, amountPaid: 104.7 },
+      refundRequest: { status: "completed", amount: 74.7 },
+    });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.drift).toEqual([
+      expect.objectContaining({
+        kind: "refund_total_mismatch",
+        requestId: "req-1",
+        walletId: "w1",
+      }),
+    ]);
+    expect(body.drift[0].detail).toContain("74.70 of 104.70");
+  });
+
+  it("flags a refunded request that returned more than was paid", async () => {
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 104.7 },
+      partialRefunds: [{ amount: 30 }, { amount: 54.7 }],
+      refundRequest: { status: "completed", amount: 50 },
+    });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.drift).toEqual([
+      expect.objectContaining({ kind: "refund_exceeds_payment" }),
+    ]);
+    expect(body.drift[0].detail).toContain("134.70 against 104.70");
+  });
+
+  it("passes a refunded request whose returns add up", async () => {
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 104.7 },
+      partialRefunds: [{ amount: 30 }],
+      refundRequest: { status: "completed", amount: 74.7 },
+    });
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ drift: [] });
+  });
+
+  it("ignores a request that is not marked refunded, and one with no payment", async () => {
+    // A partial refund in progress is not a closed request, and a request that
+    // took no money cannot over-refund.
+    request("req-1", {
+      userId: "w1",
+      status: "purchased",
+      payment: { amount: 104.7 },
+      refundRequest: { status: "completed", amount: 200 },
+    });
+    request("req-2", { userId: "w1", status: "refunded" });
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ drift: [] });
+  });
+
+  it("flags a request whose balance the ledger cannot explain", async () => {
     wallet({ balance: 95 });
     ledgerEntry("w1", 100);
 

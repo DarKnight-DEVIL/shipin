@@ -90,11 +90,15 @@ type WalletDriftKind =
   | "wallet_negative_balance"
   | "wallet_balance_mismatch"
   | "wallet_reserved_mismatch"
-  | "wallet_hold_expired";
+  | "wallet_hold_expired"
+  | "refund_total_mismatch"
+  | "refund_exceeds_payment";
 
 interface WalletDrift {
   kind: WalletDriftKind;
   walletId: string;
+  /** Set on refund findings: the request whose refund does not add up. */
+  requestId?: string;
   detail: string;
   /** Carried from an earlier run so an open case shows its age. */
   firstSeenAt?: Date;
@@ -164,6 +168,94 @@ async function scanCollection(
     // from. Casting keeps this from becoming an unreachable branch.
     cursor = snapshot.docs.at(-1) as DocumentSnapshot;
   }
+}
+
+/**
+ * Every request marked `refunded`, one page at a time.
+ *
+ * Equality filter only, no order: Firestore answers it from the automatic
+ * single-field index on `status` and returns documents in `__name__` order, which
+ * is what makes `startAfter` valid. Adding an `orderBy` here would need a composite
+ * index the moment the field changed, and `check-firestore-indexes` says so.
+ *
+ * This is the intent half of the sweep. Balance-versus-ledger proves arithmetic —
+ * money that moved is money that moved. It cannot say whether a request should
+ * have been marked refunded at all, and a request closed out for less than the
+ * customer paid leaves every other check green.
+ */
+async function scanRefundedRequests(deadline: number): Promise<Scan> {
+  const docs: DocumentSnapshot[] = [];
+  let cursor: DocumentSnapshot | undefined;
+
+  for (;;) {
+    if (docs.length >= maxDocsPerCollection()) {
+      return {
+        docs,
+        truncation: {
+          reason: `document cap (${maxDocsPerCollection()}) reached`,
+          docsRead: docs.length,
+        },
+      };
+    }
+
+    if (Date.now() >= deadline) {
+      return {
+        docs,
+        truncation: {
+          reason: `time budget (${sweepBudgetMs()}ms, ${BUDGET_ENV}) spent`,
+          docsRead: docs.length,
+        },
+      };
+    }
+
+    const query = adminDb
+      .collection("requests")
+      .where("status", "==", "refunded")
+      // firestore-list: internal — one page at a time; the cap and budget stop it.
+      .limit(PAGE_SIZE);
+
+    const snapshot = await (cursor ? query.startAfter(cursor) : query).get();
+    docs.push(...snapshot.docs);
+
+    if (snapshot.size < PAGE_SIZE) return { docs, truncation: null };
+
+    cursor = snapshot.docs.at(-1) as DocumentSnapshot;
+  }
+}
+
+/** Cents, so "refunded 104.70 of 104.70" is exact rather than a float guess. */
+function toMinor(value: unknown): number {
+  const amount = Number(value ?? 0);
+  return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+}
+
+/**
+ * What the request says was returned: the partial refunds recorded on it, plus
+ * the completed full refund when there is one.
+ */
+function refundedMinorOf(request: DocumentSnapshot): number {
+  const partials = request.get("partialRefunds");
+  let refunded = 0;
+
+  if (Array.isArray(partials)) {
+    for (const refund of partials) {
+      if (typeof refund !== "object" || refund === null) continue;
+      refunded += toMinor((refund as Record<string, unknown>).amount);
+    }
+  }
+
+  const full = request.get("refundRequest");
+  if (typeof full === "object" && full !== null) {
+    const record = full as Record<string, unknown>;
+    if (record.status === "completed") {
+      refunded +=
+        record.amount === undefined
+          ? toMinor(record.walletAmount) + toMinor(record.paypalAmount)
+          : toMinor(record.amount);
+    }
+  }
+
+  return refunded;
 }
 
 /** Unix-ms, ISO string or Firestore Timestamp → Date. */
@@ -254,14 +346,18 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
 
   const deadline = Date.now() + sweepBudgetMs();
 
-  const [wallets, ledger, holds] = await Promise.all([
+  const [wallets, ledger, holds, refunded] = await Promise.all([
     scanCollection("wallets", deadline),
     scanCollection("walletTransactions", deadline),
     scanCollection("walletHolds", deadline),
+    scanRefundedRequests(deadline),
   ]);
 
   const truncated = Boolean(
-    wallets.truncation || ledger.truncation || holds.truncation
+    wallets.truncation ||
+    ledger.truncation ||
+    holds.truncation ||
+    refunded.truncation
   );
 
   // Named per collection: "the sweep was truncated" told an operator nothing about
@@ -270,6 +366,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
     ...(wallets.truncation ? { wallets: wallets.truncation } : {}),
     ...(ledger.truncation ? { walletTransactions: ledger.truncation } : {}),
     ...(holds.truncation ? { walletHolds: holds.truncation } : {}),
+    ...(refunded.truncation ? { requests: refunded.truncation } : {}),
   };
 
   const ledgerTotals = sumByUser(ledger.docs);
@@ -357,6 +454,51 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
         ...(seen ? { firstSeenAt: seen } : {}),
       });
     }
+
+    /*
+     * Intent: a request marked `refunded` must have returned what the customer
+     * paid. Every other check in this sweep compares two numbers that describe the
+     * same movement, so a refund that closed a request early — or paid it twice —
+     * is invisible to them: the ledger and the balance agree with each other
+     * either way.
+     */
+    for (const request of refunded.docs) {
+      const payment = request.get("payment");
+      if (typeof payment !== "object" || payment === null) continue;
+
+      const record = payment as Record<string, unknown>;
+      const paidMinor = toMinor(record.amountPaid ?? record.amount);
+      const refundedMinor = refundedMinorOf(request);
+
+      // Nothing paid, nothing to compare: a request that never took money cannot
+      // over-refund, and flagging it would be noise on every comped request.
+      if (paidMinor <= 0) continue;
+
+      const userId = request.get("userId");
+      const owner = typeof userId === "string" && userId ? userId : "unknown";
+      const paid = toDecimal(paidMinor);
+      const returned = toDecimal(refundedMinor);
+
+      if (refundedMinor > paidMinor) {
+        const seen = firstSeen.get(`refund_exceeds_payment|${owner}`);
+        drift.push({
+          kind: "refund_exceeds_payment",
+          walletId: owner,
+          requestId: request.id,
+          detail: `request ${request.id} returned ${returned.toFixed(2)} against ${paid.toFixed(2)} paid`,
+          ...(seen ? { firstSeenAt: seen } : {}),
+        });
+      } else if (!sameMinorCents(refundedMinor, paidMinor)) {
+        const seen = firstSeen.get(`refund_total_mismatch|${owner}`);
+        drift.push({
+          kind: "refund_total_mismatch",
+          walletId: owner,
+          requestId: request.id,
+          detail: `request ${request.id} is marked refunded but returned ${returned.toFixed(2)} of ${paid.toFixed(2)} paid`,
+          ...(seen ? { firstSeenAt: seen } : {}),
+        });
+      }
+    }
   }
 
   const checked = {
@@ -364,6 +506,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
     ledgerEntries: ledger.docs.length,
     activeHolds: activeHolds.matched,
     holds: holds.docs.length,
+    refundedRequests: refunded.docs.length,
   };
 
   await adminDb
