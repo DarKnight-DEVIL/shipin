@@ -22,6 +22,7 @@
 import { FieldValue, type DocumentReference } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
+import { captureServerError } from "@/lib/errorTracking";
 
 /** The request fields the counters read; a Firestore snapshot's data fits. */
 export interface CounterRequestData {
@@ -236,6 +237,17 @@ export interface CounterWriter {
   ): unknown;
 }
 
+/**
+ * What one apply call did. Callers that do not care can ignore it; a caller that
+ * wants to surface drift (or assert it in a test) can read it.
+ */
+export interface CounterApplyResult {
+  /** False when the delta could not be queued at all. */
+  applied: boolean;
+  /** The construction error, present when `applied` is false. */
+  error?: string;
+}
+
 function summaryRef(): DocumentReference {
   return adminDb.doc(SUMMARY_DOC);
 }
@@ -254,11 +266,47 @@ function customerRef(userId: string): DocumentReference {
  * A delta that changes nothing writes nothing: most mutations (a shipping note, a
  * status history entry) do not move a counter, and an empty set of increments is
  * a write the dashboard would have to be billed for.
+ *
+ * Never throws. These writes share a commit with money movement — a settlement,
+ * a refund, an erasure — so a counter that cannot be queued must not be allowed
+ * to abort one. The failure is reported as counter drift instead: the dashboard
+ * is a derived view, `scripts/check-analytics-drift.mjs` compares it against the
+ * request collection, and a missed increment is repaired by the next parity
+ * backfill. Losing a counter is a dashboard problem; losing a captured payment
+ * is not.
  */
 export function applyRequestCounterDelta(
   writer: CounterWriter,
   delta: RequestCounterDelta
-): void {
+): CounterApplyResult {
+  try {
+    applyDelta(writer, delta);
+    return { applied: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    void captureServerError(
+      new Error(`Analytics counters could not be written: ${message}`),
+      {
+        category: "payment-drift",
+        severity: "warning",
+        code: "ANALYTICS_COUNTER_DRIFT",
+        // One fingerprint: a broken counter path is one incident, not one alert
+        // per settled payment.
+        fingerprint: "analytics-counters:apply",
+        context: {
+          error: message.slice(0, 200),
+          months: Object.keys(delta.months).length,
+          customers: Object.keys(delta.customers).length,
+        },
+      }
+    );
+
+    return { applied: false, error: message };
+  }
+}
+
+function applyDelta(writer: CounterWriter, delta: RequestCounterDelta): void {
   const summary: Record<string, unknown> = {};
 
   if (delta.totalRequests !== 0) summary.totalRequests = delta.totalRequests;

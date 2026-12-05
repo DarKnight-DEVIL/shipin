@@ -387,7 +387,12 @@ export async function settleMainPayment({
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    /* The paid counters move with the money, in this same transaction. */
+    /*
+     * The paid counters move with the money, in this same transaction. The write
+     * cannot abort the settlement: `applyRequestCounterDelta` reports drift
+     * instead of throwing, so a broken counter path degrades the dashboard rather
+     * than failing money PayPal has already captured.
+     */
     applyRequestCounterDelta(
       transaction,
       requestCounterDelta(requestData, {
