@@ -2,6 +2,7 @@ import { serverEnv } from "@/config/env";
 import { createShipINError } from "@/utils/errors";
 import { fetchWithTimeout } from "@/lib/http";
 import { allowOutboundWhatsApp } from "@/lib/outboundRateLimit";
+import { captureServerError } from "@/lib/errorTracking";
 import { childLogger } from "./logger";
 
 const whatsappLog = childLogger({ service: "whatsapp" });
@@ -180,6 +181,25 @@ export async function sendWhatsAppTemplate({
     status: lastStatus,
     message: lastMessage,
   });
+
+  /*
+   * Tracked, not just logged, and only for provider-side failures: a 5xx or a
+   * dropped connection is WhatsApp being unable to take the message, while a
+   * 4xx is a rejected template or recipient — a caller problem the retry
+   * cannot fix, which must not feed the outage threshold (backlog item 2:
+   * "alert on any 5xx from the provider").
+   */
+  if (lastStatus === undefined || lastStatus >= 500) {
+    void captureServerError(
+      new Error(lastMessage || "WhatsApp API request failed."),
+      {
+        category: "notification-outbox",
+        severity: "error",
+        code: "WHATSAPP_PROVIDER_FAILURE",
+        context: { status: lastStatus ?? "network" },
+      }
+    );
+  }
 
   throw createShipINError(
     lastMessage || "Failed to send WhatsApp message.",

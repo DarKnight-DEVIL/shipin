@@ -12,6 +12,7 @@ import {
 } from "@/config/constants";
 import { childLogger } from "@/lib/logger";
 import { allowOutboundEmail } from "@/lib/outboundRateLimit";
+import { captureServerError } from "@/lib/errorTracking";
 import { createShipINError } from "@/utils/errors";
 
 const mailerLog = childLogger({ service: "mailer" });
@@ -170,23 +171,43 @@ export async function sendMail({
             ...timeoutOptions,
           }
     );
-    const info = await smtpTransporter.sendMail({
-      from: fromAddress,
-      to,
-      subject,
-      html,
-      text,
-      ...(headers ? { headers } : {}),
-    });
+    try {
+      const info = await smtpTransporter.sendMail({
+        from: fromAddress,
+        to,
+        subject,
+        html,
+        text,
+        ...(headers ? { headers } : {}),
+      });
 
-    return { id: info.messageId, provider: "smtp" };
+      return { id: info.messageId, provider: "smtp" };
+    } catch (smtpError) {
+      // Tracked, not just logged: mail the app meant to send did not go out,
+      // and the error watch thresholds on exactly this count. A Resend failure
+      // that SMTP rescued is deliberately not counted — the mail was delivered.
+      void captureServerError(smtpError, {
+        category: "notification-outbox",
+        severity: "error",
+        code: "EMAIL_PROVIDER_FAILURE",
+        context: { provider: "smtp", to: to.replace(/(.{2}).*(@.*)/, "$1…$2") },
+      });
+      throw smtpError;
+    }
   } else if (resendWasConfigured) {
     // Resend was configured as the primary path, but it failed and SMTP
     // credentials are not available for fallback. Provide a clear message.
-    throw new Error(
+    const error = new Error(
       "Resend API call failed and SMTP fallback is not configured. " +
         "Please check Resend credentials or set SMTP_EMAIL and SMTP_PASSWORD for fallback."
     );
+    void captureServerError(error, {
+      category: "notification-outbox",
+      severity: "error",
+      code: "EMAIL_PROVIDER_FAILURE",
+      context: { provider: "resend" },
+    });
+    throw error;
   } else {
     throw new Error(
       "Email sending not configured (RESEND_API_KEY or SMTP_EMAIL+PASSWORD required)"
