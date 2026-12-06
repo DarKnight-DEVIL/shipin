@@ -21,6 +21,7 @@ const FOOTER_LINKS = [
   { href: "/privacy-policy", label: "Privacy Policy" },
   { href: "/terms", label: "Terms of Service" },
   { href: "/refund-policy", label: "Refund Policy" },
+  { href: "/accessibility", label: "Accessibility" },
 ];
 
 export default function MarketingShell({

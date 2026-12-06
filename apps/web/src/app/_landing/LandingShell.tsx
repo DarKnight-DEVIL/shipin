@@ -766,6 +766,9 @@ export default function Home() {
             <a href="/cookie-policy" className="footer__link">
               Cookie Policy
             </a>
+            <a href="/accessibility" className="footer__link">
+              Accessibility
+            </a>
             <a href="/licences" className="footer__link">
               Licences
             </a>

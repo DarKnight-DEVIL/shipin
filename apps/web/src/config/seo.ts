@@ -27,6 +27,7 @@ export const INDEXABLE_ROUTES = [
   "/terms",
   "/refund-policy",
   "/cookie-policy",
+  "/accessibility",
   "/licences",
   "/subprocessors",
   "/dhl-vs-forwarder",

@@ -586,8 +586,7 @@ body {
   .animate-fade-up,
   .animate-fade-in,
   .animate-float,
-  .animate-glow-pulse,
-  .shipin-marquee {
+  .animate-glow-pulse {
     animation: none !important;
   }
 }
@@ -623,20 +622,10 @@ body {
   margin-right: 0.5rem;
 }
 
-/* Infinite testimonials marquee (right → left) */
-@keyframes shipin-marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.shipin-marquee {
-  animation: shipin-marquee 45s linear infinite;
-}
-
-.shipin-marquee:hover {
-  animation-play-state: paused; /* optional: pause on hover to read */
-}
+/*
+ * The infinite testimonials marquee was removed here. Nothing used it, and a
+ * rotating band of customer quotes is the exact surface the FTC's fake-review
+ * rule covers (16 CFR Part 465): every quote has to come from a real customer,
+ * with a record, and none did because there were none. The rules for adding
+ * reviews at all are in docs/COMPLIANCE-WEB.md.
+ */

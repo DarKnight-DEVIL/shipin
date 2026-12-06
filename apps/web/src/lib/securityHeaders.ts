@@ -103,9 +103,9 @@ export function getDevCSP(): string {
   return (
     "default-src 'self'; " +
     scriptSrc +
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://js.paypal.com https://www.paypal.com; " +
+    "style-src 'self' 'unsafe-inline' https://js.paypal.com https://www.paypal.com; " +
     `img-src ${IMAGE_SOURCES}; ` +
-    "font-src 'self' https://fonts.gstatic.com; " +
+    "font-src 'self'; " +
     "connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com " +
     // The PayPal SDK itself posts to its own origin (`/xoplatform/logger/...`),
     // not just the `api-m` hosts. Without these the SDK logs CSP refusals on
@@ -113,7 +113,7 @@ export function getDevCSP(): string {
     "https://www.paypal.com https://www.sandbox.paypal.com " +
     "https://graph.facebook.com https://www.google.com https://www.google.com/recaptcha/ https://www.googletagmanager.com " +
     "https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com " +
-    "https://fonts.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com https://va.vercel-scripts.com " +
+    "https://cdn.vercel-insights.com https://analytics.vercel.com https://va.vercel-scripts.com " +
     // Firebase Realtime Database sockets, then the dev-only transports: HMR on
     // loopback and the local emulator origins.
     "wss://*.firebaseio.com wss://*.firebasedatabase.app " +
@@ -187,7 +187,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
    * permissive CSP from getDevCSP(). This is a fallback for requests that
    * bypass the proxy.
    */
-  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src ${IMAGE_SOURCES}; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint';`,
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src ${IMAGE_SOURCES}; font-src 'self'; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint';`,
 
   /**
    * Client Hints are deliberately not requested here.
@@ -292,16 +292,16 @@ export function getProductionCSP(): string {
   return (
     "default-src 'self'; " +
     scriptSrc +
-    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://js.paypal.com https://www.paypal.com; ` +
+    `style-src 'self' 'unsafe-inline' https://js.paypal.com https://www.paypal.com; ` +
     `img-src ${IMAGE_SOURCES}; ` +
-    "font-src 'self' https://fonts.gstatic.com; " +
+    "font-src 'self'; " +
     "connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com " +
     // The SDK reports to `www.paypal.com` / `www.sandbox.paypal.com`; see the
     // production policy below for the same pair.
     "https://www.paypal.com https://www.sandbox.paypal.com " +
     "https://graph.facebook.com https://www.google.com https://www.google.com/recaptcha/ https://www.googletagmanager.com " +
     "https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com " +
-    "https://fonts.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com " +
+    "https://cdn.vercel-insights.com https://analytics.vercel.com " +
     // Narrowed from a blanket `wss: https:`: every host the app actually
     // talks to is already listed above, so the wildcard only widened the
     // exfiltration surface. Firebase Realtime Database sockets stay allowed.
