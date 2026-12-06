@@ -41,11 +41,18 @@ const WINDOW_MINUTES = 10;
 const CODES = {
   capture5xx: "PAYPAL_CAPTURE_ORDER_5XX",
   webhookSignature: "PAYPAL_WEBHOOK_INVALID_SIGNATURE",
+  email: "EMAIL_PROVIDER_FAILURE",
+  whatsapp: "WHATSAPP_PROVIDER_FAILURE",
 } as const;
 
 const DEFAULT_THRESHOLDS = {
   capture5xx: 2,
   webhookSignature: 2,
+  // The backlog is explicit for the delivery providers: alert on *any* 5xx.
+  // Unlike capture-order, mail and WhatsApp volume is per message and a single
+  // provider failure is already delivery the customer did not get.
+  email: 1,
+  whatsapp: 1,
 };
 
 function threshold(name: string, fallback: number): number {
@@ -98,6 +105,36 @@ function findBreaches(counts: ErrorCountStatus): Breach[] {
       threshold: signatureThreshold,
       meaning:
         "PayPal webhook signature verifications failed this often in 10 minutes",
+    });
+  }
+
+  const emailThreshold = threshold(
+    "ERROR_WATCH_EMAIL_THRESHOLD",
+    DEFAULT_THRESHOLDS.email
+  );
+  const emailCount = counts.byCode[CODES.email] ?? 0;
+  if (emailCount >= emailThreshold) {
+    breaches.push({
+      code: CODES.email,
+      count: emailCount,
+      threshold: emailThreshold,
+      meaning:
+        "emails the app tried to send did not go out this often in 10 minutes",
+    });
+  }
+
+  const whatsappThreshold = threshold(
+    "ERROR_WATCH_WHATSAPP_THRESHOLD",
+    DEFAULT_THRESHOLDS.whatsapp
+  );
+  const whatsappCount = counts.byCode[CODES.whatsapp] ?? 0;
+  if (whatsappCount >= whatsappThreshold) {
+    breaches.push({
+      code: CODES.whatsapp,
+      count: whatsappCount,
+      threshold: whatsappThreshold,
+      meaning:
+        "WhatsApp provider 5xx or network failures this often in 10 minutes",
     });
   }
 

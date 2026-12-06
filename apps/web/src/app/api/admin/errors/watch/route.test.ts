@@ -149,6 +149,40 @@ describe("POST /api/admin/errors/watch — thresholds", () => {
     });
   });
 
+  it("pages on a single undelivered email — the backlog is explicit for providers", async () => {
+    mocks.readErrorCounts.mockResolvedValue(
+      counts({ EMAIL_PROVIDER_FAILURE: 1 })
+    );
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      breaches: [
+        expect.objectContaining({
+          code: "EMAIL_PROVIDER_FAILURE",
+          count: 1,
+          threshold: 1,
+        }),
+      ],
+    });
+  });
+
+  it("pages on a single WhatsApp provider failure, but not a caller-side 4xx class", async () => {
+    mocks.readErrorCounts.mockResolvedValue(
+      counts({ WHATSAPP_PROVIDER_FAILURE: 1 })
+    );
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      breaches: [
+        expect.objectContaining({ code: "WHATSAPP_PROVIDER_FAILURE" }),
+      ],
+    });
+  });
+
   it("treats one signature failure as visible, not an incident", async () => {
     mocks.readErrorCounts.mockResolvedValue(
       counts({ PAYPAL_WEBHOOK_INVALID_SIGNATURE: 1 })
