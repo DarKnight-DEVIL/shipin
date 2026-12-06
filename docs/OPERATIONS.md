@@ -484,7 +484,7 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch, any refund that does not add up, or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
-| Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
+| Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
 
 **What proves the wallet rail.** `apps/web/tests/rules/wallet-path.test.ts`
 (`npm run test:rules`) seeds a funded wallet with the same helpers the
@@ -640,8 +640,26 @@ These are the gaps that the Discord alert alone will not catch. Add in this orde
    *not* counted — the mail was delivered, and the threshold means undelivered
    mail; and a WhatsApp 4xx (a rejected template or recipient) is not counted —
    that is a caller problem no retry fixes, not an outage.
-3. **Redis fail-closed** — alert on `status == "degraded"` from
-   `/api/health` (Upstash dashboard alerts cover the provider side).
+3. **Redis fail-closed — done (2026-12-06), by four mechanisms that overlap
+   on purpose.** Which one fires depends on how Redis is failing:
+
+   - **Configured but failing** (the common outage): the runtime store-outage
+     alert pages Discord once a limiter accumulates ten store errors in five
+     minutes (`redisRateLimiter.ts`, deduped 30 minutes), and the error watch
+     answers `500 COUNTS_UNREADABLE` while the store is unreadable, so the cron
+     pages every fifteen minutes too.
+   - **Missing in production** (a deploy-time misconfiguration): no store
+     errors can accumulate, so the runtime alert cannot fire — the error watch
+     checks `getRateLimitStoreStatus()` every fifteen minutes and pages
+     `RATE_LIMIT_STORE_MISSING`, because an unmetered deployment is not a state
+     to sit in.
+   - **`/api/health` degraded for any cause** (missing store, tracking
+     placeholder, stale crons, MFA denylist): the UptimeRobot Keyword monitor
+     alerts within about two minutes, because a degraded body omits the keyword
+     `healthy`.
+
+   The Upstash dashboard remains the provider-side view; nothing here replaces
+   it.
 4. **Latency budget** — alert when p95 on `/api/paypal/*` exceeds 3 s in the
    platform request metrics.
 5. **Synthetic checkout** — a scheduled sandbox end-to-end (create order →
