@@ -15,12 +15,17 @@ import crypto from "crypto";
 const mocks = vi.hoisted(() => ({
   readErrorCounts: vi.fn(),
   heartbeatSet: vi.fn(),
+  rateLimitStoreStatus: { configured: true, degraded: false },
 }));
 
 vi.mock("@/lib/errorTracking", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/errorTracking")>();
   return { ...actual, readErrorCounts: mocks.readErrorCounts };
 });
+
+vi.mock("@/lib/redisRateLimiter", () => ({
+  getRateLimitStoreStatus: () => mocks.rateLimitStoreStatus,
+}));
 
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
@@ -62,6 +67,7 @@ function counts(byCode: Record<string, number>, recent = 0) {
 beforeEach(() => {
   mocks.readErrorCounts.mockReset();
   mocks.heartbeatSet.mockReset();
+  mocks.rateLimitStoreStatus = { configured: true, degraded: false };
   vi.stubEnv("CRON_SECRET", SECRET);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -181,6 +187,37 @@ describe("POST /api/admin/errors/watch — thresholds", () => {
         expect.objectContaining({ code: "WHATSAPP_PROVIDER_FAILURE" }),
       ],
     });
+  });
+
+  it("pages when production is running without a shared rate-limit store", async () => {
+    /*
+     * The one Redis outage the runtime store-outage alert cannot catch: with
+     * no store configured there are no store errors to accumulate, and every
+     * API limit silently fails open.
+     */
+    mocks.readErrorCounts.mockResolvedValue(counts({}));
+    mocks.rateLimitStoreStatus = { configured: false, degraded: true };
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      breaches: [
+        expect.objectContaining({
+          code: "RATE_LIMIT_STORE_MISSING",
+          threshold: 1,
+        }),
+      ],
+    });
+  });
+
+  it("stays silent about the store while it is configured", async () => {
+    mocks.readErrorCounts.mockResolvedValue(counts({}));
+    mocks.rateLimitStoreStatus = { configured: true, degraded: false };
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
   });
 
   it("treats one signature failure as visible, not an incident", async () => {

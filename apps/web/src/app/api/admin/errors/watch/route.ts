@@ -30,6 +30,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { verifyCronRequest } from "@/lib/cronAuth";
 import { readErrorCounts, type ErrorCountStatus } from "@/lib/errorTracking";
+import { getRateLimitStoreStatus } from "@/lib/redisRateLimiter";
 import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { withErrorHandler } from "@/utils/errors";
 
@@ -53,6 +54,10 @@ const DEFAULT_THRESHOLDS = {
   // provider failure is already delivery the customer did not get.
   email: 1,
   whatsapp: 1,
+  // A production deployment without a shared store fails every rate limit
+  // open, and it is the one Redis outage the runtime store-outage alert cannot
+  // catch: with no store configured there are no store errors to accumulate.
+  storeMissing: 1,
 };
 
 function threshold(name: string, fallback: number): number {
@@ -135,6 +140,27 @@ function findBreaches(counts: ErrorCountStatus): Breach[] {
       threshold: whatsappThreshold,
       meaning:
         "WhatsApp provider 5xx or network failures this often in 10 minutes",
+    });
+  }
+
+  /*
+   * The store-missing check is config, not a counter: it either holds or it
+   * does not, and paging for it every fifteen minutes is correct — an
+   * unmetered deployment is not a state to sit in. A store that is configured
+   * but failing is covered twice over: the runtime store-outage alert (ten
+   * store errors in five minutes) and this route's own COUNTS_UNREADABLE.
+   */
+  const store = getRateLimitStoreStatus();
+  if (store.degraded) {
+    breaches.push({
+      code: "RATE_LIMIT_STORE_MISSING",
+      count: 1,
+      threshold: threshold(
+        "ERROR_WATCH_STORE_MISSING_THRESHOLD",
+        DEFAULT_THRESHOLDS.storeMissing
+      ),
+      meaning:
+        "production is running without a shared rate-limit store; every API limit is currently unenforced",
     });
   }
 
