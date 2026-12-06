@@ -432,21 +432,22 @@ function currentBucket(now = Date.now()): number {
   return Math.floor(now / BUCKET_MS);
 }
 
-function localKey(
-  bucket: number,
-  category: ErrorCategory,
-  severity: ErrorSeverity
-) {
-  return `${bucket}:${category}:${severity}`;
+function localKey(bucket: number, kind: string, rest: string) {
+  return `${bucket}:${kind}:${rest}`;
 }
 
 async function recordCount(event: TrackedErrorEvent): Promise<void> {
   const bucket = currentBucket();
   const field = `${bucket}:${event.category}:${event.severity}`;
+  const codeField = `${bucket}:code:${event.code}`;
 
   localCounts.set(
     localKey(bucket, event.category, event.severity),
     1 + (localCounts.get(localKey(bucket, event.category, event.severity)) ?? 0)
+  );
+  localCounts.set(
+    localKey(bucket, "code", event.code),
+    1 + (localCounts.get(localKey(bucket, "code", event.code)) ?? 0)
   );
 
   const client = getSharedRedisClient();
@@ -454,6 +455,7 @@ async function recordCount(event: TrackedErrorEvent): Promise<void> {
 
   try {
     await client.hincrby(COUNTER_HASH, field, 1);
+    await client.hincrby(COUNTER_HASH, codeField, 1);
     await client.expire(COUNTER_HASH, COUNTER_TTL_SECONDS);
   } catch (error) {
     // Counting is best-effort; the alert below is not.
@@ -467,43 +469,83 @@ export interface ErrorCountStatus {
   recent: number;
   byCategory: Record<string, number>;
   bySeverity: Record<string, number>;
+  /** Per machine code — what the error-watch thresholds are read from. */
+  byCode: Record<string, number>;
 }
 
-export async function readErrorCounts(
-  now = Date.now()
-): Promise<ErrorCountStatus> {
-  const oldest = currentBucket(now) - (WINDOW_BUCKETS - 1);
+function tallyInto(
+  fields: Iterable<[string, unknown]>,
+  oldest: number
+): ErrorCountStatus {
   const byCategory: Record<string, number> = {};
   const bySeverity: Record<string, number> = {};
+  const byCode: Record<string, number> = {};
   let recent = 0;
 
   const tally = (field: string, raw: unknown) => {
-    const [bucket, category, severity] = field.split(":");
+    const [bucket, kind, rest] = field.split(":");
     if (Number(bucket) < oldest) return;
 
     const count = Number(raw) || 0;
-    recent += count;
-    if (category) byCategory[category] = (byCategory[category] ?? 0) + count;
-    if (severity) bySeverity[severity] = (bySeverity[severity] ?? 0) + count;
+    if (kind === "code") {
+      // `${bucket}:code:${CODE}` — the machine code, for threshold checks. The
+      // same event is also counted under its category, so it must not add to
+      // `recent` again.
+      if (rest) byCode[rest] = (byCode[rest] ?? 0) + count;
+    } else {
+      recent += count;
+      if (kind) byCategory[kind] = (byCategory[kind] ?? 0) + count;
+      if (rest) bySeverity[rest] = (bySeverity[rest] ?? 0) + count;
+    }
   };
+
+  for (const [field, raw] of fields) tally(field, raw);
+  return { recent, byCategory, bySeverity, byCode };
+}
+
+/**
+ * The ten-minute view across instances, from the shared store with this
+ * instance's local counts as a fallback when Redis is unavailable — right for
+ * `/api/health`, where a degraded probe should still say what it saw.
+ */
+export async function readErrorCounts(now?: number): Promise<ErrorCountStatus>;
+
+/**
+ * The same view, but `null` when the shared store could not be read.
+ *
+ * The error-watch cron must not fall back to one instance's local counts: a
+ * count that cannot be read is indistinguishable from an empty one, and
+ * reporting "no breaches" on an unreadable store would hide exactly the
+ * outage the watch exists for.
+ */
+export async function readErrorCounts(
+  now: number | undefined,
+  options: { sharedOnly: true }
+): Promise<ErrorCountStatus | null>;
+
+export async function readErrorCounts(
+  now: number = Date.now(),
+  options: { sharedOnly?: boolean } = {}
+): Promise<ErrorCountStatus | null> {
+  const oldest = currentBucket(now) - (WINDOW_BUCKETS - 1);
 
   const client = getSharedRedisClient();
   if (client) {
     try {
       const stored =
         await client.hgetall<Record<string, unknown>>(COUNTER_HASH);
-      for (const [field, raw] of Object.entries(stored ?? {}))
-        tally(field, raw);
-      return { recent, byCategory, bySeverity };
+      return tallyInto(Object.entries(stored ?? {}), oldest);
     } catch (error) {
       logger.warn("Could not read error counts from the shared store", {
         error: error instanceof Error ? error.message : String(error),
       });
+      if (options.sharedOnly) return null;
     }
+  } else if (options.sharedOnly) {
+    return null;
   }
 
-  for (const [field, count] of localCounts) tally(field, count);
-  return { recent, byCategory, bySeverity };
+  return tallyInto(localCounts, oldest);
 }
 
 /** Test hook. */

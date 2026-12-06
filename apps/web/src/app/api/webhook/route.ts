@@ -175,6 +175,18 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   if (!valid) {
     webhookLogger.warn("PayPal webhook signature verification failed");
+    // Counted per code so the error-watch cron can apply the documented
+    // threshold (more than one verification failure in its window is an
+    // incident, not noise). The single failure is visible here; the pattern is
+    // what pages.
+    void captureServerError(
+      new Error("PayPal webhook signature verification failed."),
+      {
+        category: "payment-settlement",
+        severity: "warning",
+        code: "PAYPAL_WEBHOOK_INVALID_SIGNATURE",
+      }
+    );
     return NextResponse.json(
       {
         success: false,

@@ -20,12 +20,30 @@ import { deliverNotificationOutboxEntry } from "@/lib/notifications/outbox";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
 import { mainPaymentStatusError } from "@/lib/paypal/requestPaymentState";
 import { captureOrderBodySchema, readAndValidateBody } from "@/lib/validation";
+import { captureServerError } from "@/lib/errorTracking";
 
 const fail = (failure: { error: string; status: number }) =>
   NextResponse.json(
     { success: false, error: failure.error },
     { status: failure.status }
   );
+
+/**
+ * Every 5xx this route answers is tracked with one machine code, so the
+ * error-watch cron can apply a threshold to a single number instead of trying
+ * to recognise outages from message text. 4xx responses stay uncounted: a
+ * validation refusal or an App Check rejection is the route working.
+ */
+function trackCapture5xx(status: number, stage: string, detail: string): void {
+  if (status < 500) return;
+
+  void captureServerError(new Error(detail), {
+    category: "payment-settlement",
+    severity: "error",
+    code: "PAYPAL_CAPTURE_ORDER_5XX",
+    context: { stage, status },
+  });
+}
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
   // --- 1. Authenticate the caller ---
@@ -238,15 +256,22 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       expectedPayPalAmount,
     });
 
-    if (!captured.ok)
+    if (!captured.ok) {
+      const status = captured.status ?? 400;
+      trackCapture5xx(
+        status,
+        "capture_paypal",
+        captured.error || "capture failed"
+      );
       return NextResponse.json(
         {
           success: false,
           error:
             captured.error || "Unable to process payment. Please try again.",
         },
-        { status: captured.status ?? 400 }
+        { status }
       );
+    }
 
     const { captureId, capturedAmount, capturedCurrency } = captured;
 
@@ -264,11 +289,18 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         capturedCurrency,
       });
 
-      if (!settlement.ok)
+      if (!settlement.ok) {
+        const status = settlement.status ?? 500;
+        trackCapture5xx(
+          status,
+          "settle_additional_item",
+          settlement.error || "settlement failed"
+        );
         return fail({
           error: settlement.error || "Settlement failed",
-          status: settlement.status ?? 500,
+          status,
         });
+      }
 
       captureSettled = true;
 
@@ -294,11 +326,18 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       expectedPayPalAmount,
     });
 
-    if (!settlement.ok)
+    if (!settlement.ok) {
+      const status = settlement.status ?? 500;
+      trackCapture5xx(
+        status,
+        "settle_main",
+        settlement.error || "settlement failed"
+      );
       return fail({
         error: settlement.error || "Settlement failed",
-        status: settlement.status ?? 500,
+        status,
       });
+    }
 
     captureSettled = true;
 
@@ -321,6 +360,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     });
   } catch (error) {
     console.error("PayPal capture order route error:", error);
+    trackCapture5xx(
+      500,
+      "unhandled_exception",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return NextResponse.json(
       { success: false, error: "Internal server error" },
