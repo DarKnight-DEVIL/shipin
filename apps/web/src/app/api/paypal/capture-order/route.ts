@@ -258,16 +258,13 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     if (!captured.ok) {
       const status = captured.status ?? 400;
-      trackCapture5xx(
-        status,
-        "capture_paypal",
-        captured.error || "capture failed"
-      );
+      const detail =
+        captured.error || "Unable to process payment. Please try again.";
+      trackCapture5xx(status, "capture_paypal", detail);
       return NextResponse.json(
         {
           success: false,
-          error:
-            captured.error || "Unable to process payment. Please try again.",
+          error: detail,
         },
         { status }
       );
@@ -291,15 +288,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
       if (!settlement.ok) {
         const status = settlement.status ?? 500;
-        trackCapture5xx(
-          status,
-          "settle_additional_item",
-          settlement.error || "settlement failed"
-        );
-        return fail({
-          error: settlement.error || "Settlement failed",
-          status,
-        });
+        const detail = settlement.error || "Settlement failed";
+        trackCapture5xx(status, "settle_additional_item", detail);
+        return fail({ error: detail, status });
       }
 
       captureSettled = true;
@@ -328,15 +319,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     if (!settlement.ok) {
       const status = settlement.status ?? 500;
-      trackCapture5xx(
-        status,
-        "settle_main",
-        settlement.error || "settlement failed"
-      );
-      return fail({
-        error: settlement.error || "Settlement failed",
-        status,
-      });
+      const detail = settlement.error || "Settlement failed";
+      trackCapture5xx(status, "settle_main", detail);
+      return fail({ error: detail, status });
     }
 
     captureSettled = true;
@@ -363,7 +348,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     trackCapture5xx(
       500,
       "unhandled_exception",
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.message : String(error)
     );
 
     return NextResponse.json(
