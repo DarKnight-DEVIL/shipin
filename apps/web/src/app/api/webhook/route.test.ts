@@ -278,7 +278,7 @@ describe("POST /api/webhook", () => {
     expect(mocks.verifyPayPalWebhook).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid signature", async () => {
+  it("rejects an invalid signature and counts it for the error watch", async () => {
     mocks.verifyPayPalWebhook.mockResolvedValue(false);
 
     const response = await POST(request(captureEvent()));
@@ -288,6 +288,14 @@ describe("POST /api/webhook", () => {
       code: "INVALID_SIGNATURE",
     });
     expect(console.warn).toHaveBeenCalled();
+    // One failure is logged; the threshold over these counts is what pages.
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "PAYPAL_WEBHOOK_INVALID_SIGNATURE",
+        severity: "warning",
+      })
+    );
   });
 
   it("rejects a body that is not JSON", async () => {

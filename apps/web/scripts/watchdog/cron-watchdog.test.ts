@@ -14,6 +14,7 @@ import {
   alertScriptPath,
   computeStaleJobs,
   computeStaleSchedules,
+  JOB_WORKFLOWS,
 } from "./cron-watchdog.mjs";
 import { CI_ONLY_SCHEDULES, CRON_JOBS } from "../../src/lib/cronJobs.ts";
 
@@ -161,22 +162,15 @@ describe("computeStaleSchedules", () => {
     expect(readdirSync(path.dirname(script))).toContain("cron-alert.mjs");
   });
 
-  it("keeps heartbeat jobs and workflow-only schedules disjoint", () => {
-    // A workflow in both tables would be judged twice and dispatched twice.
-    const heartbeatWorkflows = Object.values({
-      quoteExpiry: "expire-quotes-cron.yml",
-      paypalSweep: "paypal-sweep-cron.yml",
-      notificationOutbox: "notification-outbox-cron.yml",
-      paymentReconcile: "paypal-reconcile-cron.yml",
-      walletInvariants: "wallet-invariants-cron.yml",
-      retentionPurge: "retention-purge.yml",
-      firestoreBackup: "firestore-backup.yml",
-      analyticsDrift: "analytics-drift-cron.yml",
-    });
+  it("maps every heartbeat job to a workflow, and keeps the tables disjoint", () => {
+    // A job without a mapping would be flagged stale and then never recovered;
+    // a workflow in both tables would be judged twice and dispatched twice.
+    expect(Object.keys(JOB_WORKFLOWS).sort()).toEqual(
+      Object.keys(CRON_JOBS).sort()
+    );
 
-    expect(Object.keys(CRON_JOBS)).toHaveLength(heartbeatWorkflows.length);
     for (const workflow of Object.keys(CI_ONLY_SCHEDULES)) {
-      expect(heartbeatWorkflows).not.toContain(workflow);
+      expect(Object.values(JOB_WORKFLOWS)).not.toContain(workflow);
     }
   });
 });

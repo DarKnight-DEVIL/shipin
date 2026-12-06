@@ -52,6 +52,13 @@ export const CRON_JOBS = {
     everyMs: 24 * 60 * MINUTE,
     staleAfterMs: 30 * 60 * MINUTE,
   },
+  /*
+   * The error watch is much faster than the rest: it reads Redis counters and
+   * applies thresholds, so a fifteen-minute cadence keeps payment-path 5xx and
+   * webhook verification failures inside a twenty-minute worst-case alert
+   * latency. One missed tick is not an incident.
+   */
+  errorWatch: { everyMs: 15 * MINUTE, staleAfterMs: 60 * MINUTE },
 } as const;
 
 /*

@@ -46,6 +46,7 @@ still rate-limits them.
 | `/api/admin/analytics` | admin | admin | any |  |
 | `/api/admin/compliance/retention/purge` | machine | public | none | cron HMAC; the proxy classifies it public so the signature is reached |
 | `/api/admin/customers` | admin | admin | any |  |
+| `/api/admin/errors/watch` | machine | public | none | cron HMAC |
 | `/api/admin/notifications/broadcast` | admin | admin | any |  |
 | `/api/admin/notifications/outbox/drain` | machine | public | none | cron HMAC |
 | `/api/admin/payments/reconcile` | machine | public | none | cron HMAC |

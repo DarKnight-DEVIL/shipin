@@ -14,10 +14,14 @@ const mocks = vi.hoisted(() => ({
   sendNotification: vi.fn(),
   getPayPalAccessToken: vi.fn(),
   fetch: vi.fn(),
+  captureServerError: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   requireAuthWithProfile: mocks.requireAuthWithProfile,
+}));
+vi.mock("@/lib/errorTracking", () => ({
+  captureServerError: mocks.captureServerError,
 }));
 vi.mock("@/lib/firebaseAdmin", () => ({
   adminDb: {
@@ -388,6 +392,34 @@ describe("POST /api/paypal/capture-order", () => {
       success: false,
       error: "Unable to process payment. Please try again.",
     });
+    // A PayPal-side 5xx is tracked under the one code the error-watch cron
+    // thresholds on, with the stage that failed.
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "PAYPAL_CAPTURE_ORDER_5XX",
+        category: "payment-settlement",
+        context: expect.objectContaining({
+          stage: "capture_paypal",
+          status: 500,
+        }),
+      })
+    );
+  });
+
+  it("does not track a 4xx refusal as a capture 5xx", async () => {
+    mocks.fetch.mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({ debug_id: "x" }),
+    });
+
+    const response = await POST(request(body));
+
+    expect(response.status).toBe(422);
+    // A declined capture is the route working; it must not feed the outage
+    // threshold.
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
   });
 
   it("requires a completed PayPal status", async () => {

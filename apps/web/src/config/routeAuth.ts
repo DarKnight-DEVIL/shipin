@@ -89,6 +89,11 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // would answer 401 before `verifyCronRequest` could look at the signature. The
   // handler still refuses an unsigned caller.
   "/api/admin/notifications/outbox/drain": "public",
+  // Every-15-minutes threshold check over tracked server errors. Same HMAC
+  // contract as the sweeps above: GitHub Actions has no Firebase session, so
+  // under the admin prefix the proxy would answer 401 before the signature was
+  // checked. The handler still refuses an unsigned caller.
+  "/api/admin/errors/watch": "public",
   // Admin actions on a customer's request: the handler calls requireAdmin, so
   // the classification must say admin — the /api/requests prefix below is the
   // customer default and these exact entries override it. Misclassifying them
@@ -152,6 +157,7 @@ const EXACT_ONLY: ReadonlySet<string> = new Set([
   "/api/admin/wallet/invariants",
   "/api/admin/payments/sweep",
   "/api/admin/notifications/outbox/drain",
+  "/api/admin/errors/watch",
   "/api/notifications/unsubscribe",
 ]);
 

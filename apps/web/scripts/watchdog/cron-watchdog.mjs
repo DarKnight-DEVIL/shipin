@@ -34,8 +34,14 @@ import {
   CRON_JOBS,
 } from "../../src/lib/cronJobs.ts";
 
-/** Scheduled workflow file for each job in `CRON_JOBS`. */
-const JOB_WORKFLOWS = {
+/**
+ * Scheduled workflow file for each job in `CRON_JOBS`.
+ *
+ * Exported so the test can assert the mapping is complete against `CRON_JOBS`
+ * itself instead of a second copy of the list, which is how `errorWatch` ended
+ * up here without the test noticing.
+ */
+export const JOB_WORKFLOWS = {
   quoteExpiry: "expire-quotes-cron.yml",
   paypalSweep: "paypal-sweep-cron.yml",
   notificationOutbox: "notification-outbox-cron.yml",
@@ -44,6 +50,7 @@ const JOB_WORKFLOWS = {
   retentionPurge: "retention-purge.yml",
   firestoreBackup: "firestore-backup.yml",
   analyticsDrift: "analytics-drift-cron.yml",
+  errorWatch: "error-watch-cron.yml",
 };
 
 /**

@@ -312,7 +312,7 @@ describe("alerting", () => {
 });
 
 describe("counts for /api/health", () => {
-  it("tallies by category and severity from the shared store", async () => {
+  it("tallies by category, severity and machine code from the shared store", async () => {
     const bucket = String(Math.floor(Date.now() / (5 * 60 * 1000)));
 
     state.redis = {
@@ -320,6 +320,7 @@ describe("counts for /api/health", () => {
       expire: vi.fn(async () => 1),
       hgetall: vi.fn(async () => ({
         [`${bucket}:payment-drift:critical`]: 2,
+        [`${bucket}:code:PAYPAL_AMOUNT_MISMATCH`]: 2,
         [`${bucket}:cron:error`]: 1,
         [`${Number(bucket) - 9}:payment-drift:critical`]: 99,
       })),
@@ -329,6 +330,7 @@ describe("counts for /api/health", () => {
       recent: 3,
       byCategory: { "payment-drift": 2, cron: 1 },
       bySeverity: { critical: 2, error: 1 },
+      byCode: { PAYPAL_AMOUNT_MISMATCH: 2 },
     });
   });
 
@@ -343,5 +345,38 @@ describe("counts for /api/health", () => {
 
     expect(counts.recent).toBe(2);
     expect(counts.byCategory).toEqual({ "mfa-store": 1, cron: 1 });
+    expect(counts.byCode).toEqual({ A: 1, B: 1 });
+  });
+
+  it("returns null instead of local counts when the shared store is required and broken", async () => {
+    /*
+     * The error-watch cron must never read "no breaches" from a store it could
+     * not see. `/api/health` keeps the local fallback: a degraded probe should
+     * still say what this instance saw.
+     */
+    await captureServerError(new Error("one"), {
+      category: "mfa-store",
+      code: "A",
+    });
+
+    state.redis = {
+      hincrby: vi.fn(async () => 1),
+      expire: vi.fn(async () => 1),
+      hgetall: vi.fn(async () => {
+        throw new Error("upstash unavailable");
+      }),
+    };
+
+    await expect(
+      readErrorCounts(Date.now(), { sharedOnly: true })
+    ).resolves.toBe(null);
+    // Without the flag the probe keeps its local fallback.
+    await expect(readErrorCounts()).resolves.toMatchObject({ recent: 1 });
+  });
+
+  it("returns null when no shared store is configured and one is required", async () => {
+    await expect(
+      readErrorCounts(Date.now(), { sharedOnly: true })
+    ).resolves.toBe(null);
   });
 });

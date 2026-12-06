@@ -77,7 +77,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 
 ## Routes
 
-86 route handlers:
+92 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -87,6 +87,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/admin/analytics` | admin |
 | `/api/admin/compliance/retention/purge` | public |
 | `/api/admin/customers` | admin |
+| `/api/admin/errors/watch` | public |
 | `/api/admin/notifications/broadcast` | admin |
 | `/api/admin/notifications/outbox/drain` | public |
 | `/api/admin/payments/reconcile` | public |
@@ -110,8 +111,8 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin |
 | `/api/admin/requests/quotes/expire` | public |
-| `/api/admin/shipments/[shipmentId]` | admin |
 | `/api/admin/shipments` | admin |
+| `/api/admin/shipments/[shipmentId]` | admin |
 | `/api/admin/shipments/[shipmentId]/requests` | admin |
 | `/api/admin/support/[ticketId]/read` | admin |
 | `/api/admin/support/[ticketId]/resolve` | admin |
@@ -152,8 +153,8 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/r2/view` | customer |
 | `/api/requests` | customer |
 | `/api/requests/[requestId]/additional-items` | customer |
-| `/api/requests/[requestId]/approve-quote` | customer |
 | `/api/requests/[requestId]/approve-international` | customer |
+| `/api/requests/[requestId]/approve-quote` | customer |
 | `/api/requests/[requestId]/partial-refund` | customer |
 | `/api/requests/[requestId]/quote` | admin |
 | `/api/requests/[requestId]/refund` | customer |
