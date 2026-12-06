@@ -14,6 +14,10 @@
  * `requests` older than E2E_FIXTURE_TTL_HOURS (default 6). For each such
  * request it also deletes:
  *   - walletTransactions whose `requestId` is that request
+ *   - paypalPaymentOrders whose `requestId` is that request (the synthetic
+ *     checkout leaves one behind per run; the refund smoke leaves none)
+ *   - walletHolds whose `userId` is that customer, but only when the users doc
+ *     carries the marker (holds carry no marker of their own)
  *   - users/{userId} and wallets/{userId}, but only if those carry the marker
  * Audit log entries are deliberately left alone: they are audit history and
  * must outlive the data they describe.
@@ -154,19 +158,49 @@ async function main() {
       .where("requestId", "==", request.id)
       .get();
 
-    const refs = [request.ref, ...transactions.docs.map((doc) => doc.ref)];
+    // The synthetic checkout leaves a payment order and possibly wallet holds
+    // behind; the refund smoke leaves neither. Both queries are equality-only,
+    // so they need no composite index.
+    const paymentOrders = await db
+      .collection("paypalPaymentOrders")
+      .where("requestId", "==", request.id)
+      .get();
+
+    let holds = { docs: [] };
+    if (customerId) {
+      holds = await db
+        .collection("walletHolds")
+        .where("userId", "==", customerId)
+        .get();
+    }
+
+    const refs = [
+      request.ref,
+      ...transactions.docs.map((doc) => doc.ref),
+      ...paymentOrders.docs.map((doc) => doc.ref),
+    ];
 
     if (customerId) {
+      let accountIsFixture = false;
       for (const collection of ["users", "wallets"]) {
         const doc = await db.collection(collection).doc(customerId).get();
         // Only delete account documents when they are marked fixtures too: a
         // real user must never be swept up because a fixture referenced them.
         if (doc.exists && doc.data()?.e2eFixture === true) {
           refs.push(doc.ref);
+          if (collection === "users") accountIsFixture = true;
         } else if (doc.exists) {
           console.error(
             `keeping ${collection}/${customerId}: not marked as an e2e fixture.`
           );
+        }
+      }
+
+      // Holds carry no marker; they go only when the account they belong to is
+      // itself a confirmed fixture. Once, not once per collection.
+      if (accountIsFixture) {
+        for (const hold of holds.docs) {
+          refs.push(hold.ref);
         }
       }
     }

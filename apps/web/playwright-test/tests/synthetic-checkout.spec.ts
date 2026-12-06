@@ -1,0 +1,246 @@
+/**
+ * Synthetic checkout: the one check that proves payments work end to end.
+ *
+ * Everything else in this repo proves the payment rail with a mocked PayPal
+ * response or a recorded transaction id. This spec creates a *real* PayPal
+ * order against the sandbox API through the staging deployment, has a *real*
+ * sandbox buyer approve it in a browser, and captures through the app's own
+ * route — so the credentials, the API, the pricing, the wallet hold release
+ * and the settlement all run against the services they run against in
+ * production.
+ *
+ *   1. Sign in as the seeded staging customer (Identity Toolkit).
+ *   2. POST /api/paypal/create-order      → orderId (real sandbox API call)
+ *   3. Approve in the sandbox             → browser at
+ *      https://www.sandbox.paypal.com/checkoutnow?token=<orderId>
+ *   4. POST /api/paypal/capture-order     → the app captures and settles
+ *
+ * ---------------------------------------------------------------------------
+ * WHY THIS CANNOT SPEND REAL MONEY, EVEN ON A MISCONFIGURED STAGING
+ * ---------------------------------------------------------------------------
+ * Step 3 only ever happens on the *sandbox* domain, and a live PayPal order
+ * cannot be approved there — the buyer login would fail, and capture is only
+ * attempted after a successful approval. So a staging deployment that points
+ * at live PayPal credentials fails this test at step 3 instead of charging a
+ * real card. The precondition that makes this test meaningful is that
+ * staging's PAYPAL_ENV is `sandbox`; DEPLOYMENT.md records it.
+ *
+ * ---------------------------------------------------------------------------
+ * THE APPROVAL STEP IS THE FRAGILE PART
+ * ---------------------------------------------------------------------------
+ * PayPal's sandbox login and consent pages are theirs, not ours: selectors
+ * change without notice. The steps use tolerant selectors and generous
+ * timeouts, and attach a screenshot on failure. The first run against real
+ * sandbox credentials may need a selector update — that is expected, and the
+ * skip guards below mean the suite stays green until the secrets exist.
+ *
+ * Required environment (seeded by scripts/e2e/seed-checkout-fixture.mjs):
+ *   BASE_URL                          staging origin (or localhost with
+ *                                     E2E_ALLOW_LOCAL_REFUND_SMOKE=1)
+ *   E2E_CHECKOUT_REQUEST_ID           the fixture request
+ *   E2E_CHECKOUT_CUSTOMER_EMAIL       the fixture customer
+ *   E2E_CHECKOUT_CUSTOMER_PASSWORD    its random per-run password
+ *   E2E_FIREBASE_API_KEY              staging web API key (sign-in)
+ *   E2E_PAYPAL_BUYER_EMAIL            sandbox buyer account
+ *   E2E_PAYPAL_BUYER_PASSWORD         its password
+ *   E2E_APPCHECK_DEBUG_TOKEN          registered App Check debug token
+ *   E2E_FIREBASE_PROJECT_ID, E2E_FIREBASE_APP_ID   for the token exchange
+ */
+import { test, expect, type APIRequestContext } from "@playwright/test";
+
+import { appCheckHeader } from "../support/appCheckDebugToken";
+
+const env = process.env;
+const baseUrl = env.BASE_URL ?? "";
+const isRemoteTarget = !!baseUrl && !baseUrl.startsWith("http://localhost");
+const allowLocal = env.E2E_ALLOW_LOCAL_REFUND_SMOKE === "1";
+
+// The approval domain is hard-coded on purpose: see the fail-safe note above.
+const SANDBOX_CHECKOUT_HOST = "https://www.sandbox.paypal.com";
+
+const settings = {
+  requestId: env.E2E_CHECKOUT_REQUEST_ID ?? "",
+  customerEmail: env.E2E_CHECKOUT_CUSTOMER_EMAIL ?? "",
+  customerPassword: env.E2E_CHECKOUT_CUSTOMER_PASSWORD ?? "",
+  firebaseApiKey: env.E2E_FIREBASE_API_KEY ?? "",
+  buyerEmail: env.E2E_PAYPAL_BUYER_EMAIL ?? "",
+  buyerPassword: env.E2E_PAYPAL_BUYER_PASSWORD ?? "",
+};
+
+const missing = [
+  !isRemoteTarget &&
+    !allowLocal &&
+    "BASE_URL (must point at staging, or set E2E_ALLOW_LOCAL_REFUND_SMOKE=1)",
+  !settings.requestId && "E2E_CHECKOUT_REQUEST_ID",
+  !settings.customerEmail && "E2E_CHECKOUT_CUSTOMER_EMAIL",
+  !settings.customerPassword && "E2E_CHECKOUT_CUSTOMER_PASSWORD",
+  !settings.firebaseApiKey && "E2E_FIREBASE_API_KEY",
+  !settings.buyerEmail && "E2E_PAYPAL_BUYER_EMAIL (a sandbox buyer account)",
+  !settings.buyerPassword && "E2E_PAYPAL_BUYER_PASSWORD",
+].filter(Boolean) as string[];
+
+type CreateOrderResponse = {
+  success?: boolean;
+  orderId?: string;
+  paypalAmount?: number;
+  error?: string;
+};
+
+type CaptureResponse = {
+  success?: boolean;
+  error?: string;
+  captureId?: string;
+  amountPaid?: number;
+  paymentMethod?: string;
+};
+
+async function signIn(request: APIRequestContext): Promise<string> {
+  const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${settings.firebaseApiKey}`;
+  const response = await request.post(url, {
+    data: {
+      email: settings.customerEmail,
+      password: settings.customerPassword,
+      returnSecureToken: true,
+    },
+  });
+
+  expect(
+    response.ok(),
+    `customer sign-in failed (HTTP ${response.status()}): ${await response.text()}`
+  ).toBe(true);
+
+  const body = (await response.json()) as { idToken?: string };
+  expect(body.idToken, "Identity Toolkit returned no idToken").toBeTruthy();
+  return body.idToken as string;
+}
+
+const apiHeaders = async (idToken: string) => ({
+  Authorization: `Bearer ${idToken}`,
+  // Staging enforces App Check; the request fixture exchanges the registered
+  // debug token over the REST API (see the refund smoke for the same trade).
+  ...(await appCheckHeader()),
+});
+
+async function attachFailureShot(page: import("@playwright/test").Page) {
+  await test
+    .info()
+    .attach("paypal-page", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    })
+    .catch(() => {});
+}
+
+test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test.skip(
+    missing.length > 0,
+    `synthetic checkout needs: ${missing.join(", ")}`
+  );
+
+  test("creates, approves and captures a sandbox PayPal order", async ({
+    request,
+    page,
+  }) => {
+    const idToken = await signIn(request);
+    const headers = await apiHeaders(idToken);
+
+    // --- 1. Create the order: the app prices it from the stored quote and
+    // calls the sandbox API itself. A failure here is a create-order defect,
+    // not a PayPal-UI problem, and it fails before any browser is involved.
+    const created = await request.post("/api/paypal/create-order", {
+      headers,
+      data: {
+        requestId: settings.requestId,
+        amount: 100,
+        paymentType: "main",
+      },
+    });
+
+    expect(
+      created.ok(),
+      `create-order failed (HTTP ${created.status()}): ${await created.text()}`
+    ).toBe(true);
+
+    const createdBody = (await created.json()) as CreateOrderResponse;
+    const orderId = createdBody.orderId ?? "";
+    expect(orderId, "create-order returned no orderId").toBeTruthy();
+    expect(
+      createdBody.paypalAmount,
+      "create-order returned no paypalAmount to capture against"
+    ).toBeGreaterThan(0);
+
+    // --- 2. Approve as the sandbox buyer. Every selector below belongs to
+    // PayPal's sandbox pages; the failure shot is the diagnostic that matters
+    // when they change.
+    await page.goto(`${SANDBOX_CHECKOUT_HOST}/checkoutnow?token=${orderId}`, {
+      waitUntil: "domcontentloaded",
+    });
+
+    const emailField = page
+      .locator("#email, input[name='login_email'], input[type='email']")
+      .first();
+    await emailField.waitFor({ state: "visible", timeout: 90_000 });
+    await emailField.fill(settings.buyerEmail);
+
+    const nextButton = page.locator("#btnNext").first();
+    if (await nextButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await nextButton.click();
+    }
+
+    const passwordField = page.locator("#password").first();
+    await passwordField.waitFor({ state: "visible", timeout: 90_000 });
+    await passwordField.fill(settings.buyerPassword);
+
+    const loginButton = page
+      .locator("#btnLogin, button[type='submit'], #splitLoginAction")
+      .first();
+    await loginButton.click();
+
+    // The consent button's id has changed more than once; the text fallbacks
+    // cover the variants seen in the sandbox ("Pay Now", "Agree & Pay",
+    // "Continue"). Whichever shows, clicking it is what approves the order.
+    const consent = page
+      .locator(
+        "#payment-submit-btn, [data-testid='submitButtonInitial'], " +
+          "button:has-text('Agree & Pay'), button:has-text('Pay Now'), " +
+          "button:has-text('Continue')"
+      )
+      .first();
+    await consent.waitFor({ state: "visible", timeout: 90_000 });
+    await consent.click();
+
+    // Approval is complete when PayPal stops asking for it. With no return_url
+    // the sandbox parks on a confirmation page; the capture below is the real
+    // proof, and ORDER_NOT_APPROVED from it means this wait was not enough.
+    await page.waitForLoadState("domcontentloaded").catch(() => {});
+    await page.waitForTimeout(3_000);
+
+    // --- 3. Capture through the app's own route. This is the step the whole
+    // check exists for: real capture at PayPal, real settlement in Firestore.
+    const captured = await request.post("/api/paypal/capture-order", {
+      headers,
+      data: {
+        requestId: settings.requestId,
+        orderID: orderId,
+        amount: createdBody.paypalAmount,
+        paymentType: "main",
+      },
+    });
+
+    if (!captured.ok()) {
+      await attachFailureShot(page);
+    }
+
+    const captureBody = (await captured.json()) as CaptureResponse;
+    expect(
+      captured.ok(),
+      `capture-order failed (HTTP ${captured.status()}): ${JSON.stringify(captureBody)}`
+    ).toBe(true);
+    expect(captureBody.success).toBe(true);
+    expect(captureBody.captureId, "capture returned no captureId").toBeTruthy();
+    expect(captureBody.paymentMethod).toBe("paypal");
+    expect(captureBody.amountPaid).toBeGreaterThan(0);
+  });
+});

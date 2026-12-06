@@ -107,6 +107,22 @@ does not hold. Run them before promoting a deploy.
    rules. App Check verification is exercised by the signed-in staging E2E,
    which exchanges a real debug token with the Firebase project.
 
+5. **Synthetic checkout.** `synthetic-checkout-cron.yml` runs nightly against
+   staging and the PayPal sandbox: it creates a real order, a sandbox buyer
+   approves it in a browser, and the app captures and settles it. It *skips*
+   with a visible warning until its secrets exist (unlike the provider
+   contracts, which fail closed, this one cannot half-run — there is nothing to
+   assert until a browser can log a buyer in). Two of the secrets need a human:
+
+   | Secret | What it is |
+   | --- | --- |
+   | `E2E_PAYPAL_BUYER_EMAIL` / `E2E_PAYPAL_BUYER_PASSWORD` | A **sandbox** *personal* (buyer) account created in the PayPal developer dashboard, with its password confirmed. Never a live account. |
+   | staging's `PAYPAL_ENV` | Must be `sandbox` with sandbox client id/secret. The spec is fail-safe even if it is not — a live order cannot be approved on the sandbox domain, so the run fails at approval rather than capturing — but a staging that cannot create sandbox orders makes the check meaningless. |
+
+   The rest reuse the staging secrets the refund smoke already uses
+   (`E2E_STAGING_URL`, the staging service account triple, the App Check debug
+   token, `E2E_FIREBASE_API_KEY`, `E2E_FIREBASE_APP_ID`).
+
 ### Domains and origins
 
 This app is reachable from more than one hostname, and origin handling is
@@ -519,6 +535,7 @@ and the CI `e2e` job runs the same files, so a documented suite cannot rot unexe
 | `admin-refund-local.spec.ts` | Refund authorization on the emulators: 401 / 403 / 404, no money moved | local + CI |
 | `signed-in-smoke.spec.ts` | Signed-in admin area and dashboard reads | `test:e2e:signed-in` + CI staging |
 | `admin-refund.spec.ts` | Full refund chain, real PayPal sandbox | CI staging only |
+| `synthetic-checkout.spec.ts` | Create → sandbox buyer approval → capture, end to end | nightly cron (staging); skips until the buyer secrets exist |
 | `auth-flow.spec.ts` | Public auth pages | Manual only — its 45s wait exceeds Playwright's 30s default timeout, so it is not wired into a runner yet |
 
 ### Integration Test Coverage

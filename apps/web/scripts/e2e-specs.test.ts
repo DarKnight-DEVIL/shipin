@@ -20,9 +20,9 @@ import { describe, expect, it } from "vitest";
 
 const SPEC_DIR = path.resolve(import.meta.dirname, "../playwright-test/tests");
 const RUNNER = path.resolve(import.meta.dirname, "e2e-local.mjs");
-const CI_WORKFLOW = path.resolve(
+const WORKFLOW_DIR = path.resolve(
   import.meta.dirname,
-  "../../../.github/workflows/ci.yml"
+  "../../../.github/workflows"
 );
 
 /** Suites that intentionally never run in CI, with the reason. */
@@ -43,12 +43,18 @@ describe("Playwright suite wiring", () => {
   });
 
   it("names every spec in the CI runner, in a workflow, or in the exclusion list", () => {
-    const workflow = readFileSync(CI_WORKFLOW, "utf8");
+    // Any scheduled workflow counts, not just ci.yml: the synthetic checkout
+    // runs nightly from its own cron file, and a spec only a cron runs is
+    // exactly as reachable as one a PR runs.
+    const workflows = readdirSync(WORKFLOW_DIR)
+      .filter((file) => file.endsWith(".yml") || file.endsWith(".yaml"))
+      .map((file) => readFileSync(path.join(WORKFLOW_DIR, file), "utf8"))
+      .join("\n");
 
     const unreferenced = specs.filter(
       (file) =>
         !runner.includes(`tests/${file}`) &&
-        !workflow.includes(`tests/${file}`) &&
+        !workflows.includes(`tests/${file}`) &&
         !(file in EXCLUDED)
     );
 

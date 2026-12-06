@@ -484,7 +484,8 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch, any refund that does not add up, or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
-| Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
+| Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` || Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
+| Synthetic checkout (`synthetic-checkout-cron.yml`) | nightly 02:17 UTC, GitHub Actions, against staging | the run goes red and posts to `ALERT_WEBHOOK_URL`; the Playwright report attaches a screenshot of the PayPal page when the approval step is the failure. It **skips with a `::warning::` and a job summary** while its secrets are unset, and the watchdog re-dispatches it from run history when a schedule starves — it records no heartbeat, because it writes staging, not production |
 
 **What proves the wallet rail.** `apps/web/tests/rules/wallet-path.test.ts`
 (`npm run test:rules`) seeds a funded wallet with the same helpers the
@@ -662,9 +663,21 @@ These are the gaps that the Discord alert alone will not catch. Add in this orde
    it.
 4. **Latency budget** — alert when p95 on `/api/paypal/*` exceeds 3 s in the
    platform request metrics.
-5. **Synthetic checkout** — a scheduled sandbox end-to-end (create order →
-   capture) is the only thing that proves payments work end to end; not yet
-   implemented.
+5. **Synthetic checkout — built (2026-12-06), waiting on two human steps.**
+   `synthetic-checkout-cron.yml` runs nightly against staging: it creates a
+   real PayPal order through the sandbox API, a sandbox buyer approves it in a
+   browser, and the app's own `capture-order` route settles the request — then
+   a service-account script verifies the request is actually `paid` with a
+   `captureId` on its payment order, because "the API answered 200" and "the
+   money settled" are different claims. It cannot spend real money by
+   construction: the approval only ever happens on the sandbox domain, which a
+   live order cannot be approved on. It **skips with a visible warning** until
+   two secrets exist that need a human: a sandbox buyer account
+   (`E2E_PAYPAL_BUYER_EMAIL` / `E2E_PAYPAL_BUYER_PASSWORD` in GitHub) and
+   staging's `PAYPAL_ENV=sandbox` with sandbox client credentials (see
+   DEPLOYMENT.md → Synthetic checkout). Until then the alert-watch and the
+   refund smoke carry the payment signal, and this row stays honest about what
+   is not yet proven nightly.
 
 ---
 
