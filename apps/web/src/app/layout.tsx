@@ -117,13 +117,18 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link rel="dns-prefetch" href="https://www.gstatic.com" />
+        {/*
+         * No preconnect to Google. The fonts are self-hosted at build time by
+         * `next/font/google`, so nothing is fetched from Google at runtime —
+         * but a preconnect would still open a connection and hand Google the
+         * visitor's IP, which is exactly what LG München penalised
+         * (3 O 17493/20, 2022) when a site loaded fonts from Google. The
+         * preconnects were removed for that reason; the CSP no longer allows
+         * the font origins either, so a reintroduced <link> fails visibly.
+         *
+         * The PayPal hint stays: the SDK is loaded on checkout, and the
+         * connection is one the customer's own payment made necessary.
+         */}
         <link rel="dns-prefetch" href="https://www.paypal.com" />
       </head>
       <body className="min-h-full flex flex-col">

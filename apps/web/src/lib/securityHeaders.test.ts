@@ -304,6 +304,34 @@ describe("getProductionCSP", () => {
     expect(connectSrc).toContain("https://www.paypal.com");
     expect(connectSrc).toContain("https://www.sandbox.paypal.com");
   });
+
+  it("names no Google font origin, because the fonts are self-hosted", async () => {
+    /*
+     * LG München (3 O 17493/20, 2022) made a site operator pay for loading
+     * Google Fonts from Google: the visitor's IP reached Google without
+     * consent. `next/font/google` downloads and self-hosts at build time, so
+     * the policy must not keep the Google origins alive — if a <link> or an
+     * @import ever comes back, the browser refuses it instead of leaking.
+     */
+    const { getProductionCSP: prodCsp } = await importWithEnv({
+      isDevelopment: false,
+      isProduction: true,
+    });
+    const { getDevCSP: devCsp } = await importWithEnv({
+      isDevelopment: true,
+      isProduction: false,
+    });
+
+    for (const policy of [
+      prodCsp(),
+      devCsp(),
+      SECURITY_HEADERS["Content-Security-Policy"],
+    ]) {
+      expect(policy).not.toContain("fonts.googleapis.com");
+      expect(policy).not.toContain("fonts.gstatic.com");
+      expect(cspSources(policy, "font-src")).toEqual(["'self'"]);
+    }
+  });
 });
 
 describe("getSecureCookieOptions", () => {

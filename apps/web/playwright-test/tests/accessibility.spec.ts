@@ -42,6 +42,7 @@ const PUBLIC_PAGES = [
   "/terms",
   "/refund-policy",
   "/cookie-policy",
+  "/accessibility",
   "/licences",
   "/subprocessors",
   "/dhl-vs-forwarder",

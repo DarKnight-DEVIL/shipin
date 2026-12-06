@@ -48,6 +48,11 @@ const ROUTE_SUMMARY: Record<
     summary:
       "The single cookie ShipIN sets, the cookieless analytics used, and every service that receives customer data.",
   },
+  "/accessibility": {
+    title: "Accessibility",
+    summary:
+      "The standard ShipIN aims at (WCAG 2.2 AA), what the automated suite checks on every change, the known limitations and how to report a barrier.",
+  },
   "/licences": {
     title: "Fonts, Icons and Image Licences",
     summary:
