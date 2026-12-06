@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   serverEnv: {} as Record<string, string | undefined>,
   fetchWithTimeout: vi.fn(),
   logError: vi.fn(),
+  captureServerError: vi.fn(),
 }));
 
 vi.mock("@/config/env", () => ({
@@ -17,6 +18,10 @@ vi.mock("@/config/env", () => ({
 }));
 
 vi.mock("@/lib/http", () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
+
+vi.mock("@/lib/errorTracking", () => ({
+  captureServerError: mocks.captureServerError,
+}));
 
 vi.mock("@/lib/logger", () => ({
   childLogger: () => ({
@@ -41,6 +46,7 @@ beforeEach(() => {
   mocks.serverEnv.WHATSAPP_API_VERSION = "v20.0";
   mocks.fetchWithTimeout.mockReset();
   mocks.logError.mockReset();
+  mocks.captureServerError.mockReset();
   mocks.fetchWithTimeout.mockResolvedValue({
     ok: true,
     status: 200,
@@ -138,6 +144,63 @@ describe("sendWhatsAppTemplate", () => {
   });
 });
 
+describe("sendWhatsAppTemplate provider-failure tracking", () => {
+  // Distinct recipients: the outbound limiter is per destination and shared
+  // across this file, and these sends must not consume the retry tests' budget.
+  it("tracks a provider 5xx that exhausted its retries", async () => {
+    const params = { ...baseParams, to: "+91 98000 00001" };
+    mocks.fetchWithTimeout.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+    });
+
+    await expect(sendWhatsAppTemplate(params)).rejects.toMatchObject({
+      code: "EXTERNAL_SERVICE_ERROR",
+    });
+
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "WHATSAPP_PROVIDER_FAILURE",
+        category: "notification-outbox",
+        context: { status: 500 },
+      })
+    );
+  });
+
+  it("tracks a dropped connection as a provider failure", async () => {
+    mocks.fetchWithTimeout.mockRejectedValue(new Error("socket hung up"));
+    const params = { ...baseParams, to: "+91 98000 00002" };
+
+    await expect(sendWhatsAppTemplate(params)).rejects.toMatchObject({
+      code: "EXTERNAL_SERVICE_ERROR",
+    });
+
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "WHATSAPP_PROVIDER_FAILURE",
+        context: { status: "network" },
+      })
+    );
+  });
+
+  it("does not track a rejected template — that is a caller problem, not an outage", async () => {
+    mocks.fetchWithTimeout.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: "Invalid template" } }),
+    });
+
+    await expect(sendWhatsAppTemplate(baseParams)).rejects.toMatchObject({
+      message: "Invalid template",
+    });
+
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
+  });
+});
+
 describe("sendWhatsAppTemplate retries", () => {
   it("retries a transient failure and returns the eventual success", async () => {
     mocks.fetchWithTimeout
@@ -175,8 +238,9 @@ describe("sendWhatsAppTemplate retries", () => {
       status: 400,
       json: async () => ({ error: { message: "Invalid template" } }),
     });
+    const params = { ...baseParams, to: "+91 98000 00003" };
 
-    await expect(sendWhatsAppTemplate(baseParams)).rejects.toMatchObject({
+    await expect(sendWhatsAppTemplate(params)).rejects.toMatchObject({
       message: "Invalid template",
     });
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);

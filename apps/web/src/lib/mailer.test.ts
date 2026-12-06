@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   createTransport: vi.fn(),
   sendMail: vi.fn(),
   logError: vi.fn(),
+  captureServerError: vi.fn(),
 }));
 
 vi.mock("@/config/env", () => ({
@@ -33,6 +34,10 @@ vi.mock("resend", () => ({
 
 vi.mock("nodemailer", () => ({
   default: { createTransport: mocks.createTransport },
+}));
+
+vi.mock("@/lib/errorTracking", () => ({
+  captureServerError: mocks.captureServerError,
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -64,6 +69,7 @@ beforeEach(() => {
   mocks.logError.mockReset();
   mocks.sendMail.mockResolvedValue({ messageId: "smtp-message-id" });
   mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+  mocks.captureServerError.mockReset();
 });
 
 describe("sendMail", () => {
@@ -241,6 +247,76 @@ describe("sendMail", () => {
         subject: "Quote ready",
       })
     );
+  });
+});
+
+describe("sendMail delivery-failure tracking", () => {
+  it("tracks an SMTP send that did not go out", async () => {
+    mocks.env.SMTP_EMAIL = "team@shipin.app";
+    mocks.env.SMTP_PASSWORD = "app-password";
+    mocks.sendMail.mockRejectedValue(new Error("SMTP handshake failed"));
+
+    const { sendMail } = await loadMailer();
+
+    await expect(sendMail(message)).rejects.toThrow("SMTP handshake failed");
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "EMAIL_PROVIDER_FAILURE",
+        category: "notification-outbox",
+        context: expect.objectContaining({ provider: "smtp" }),
+      })
+    );
+  });
+
+  it("tracks a Resend failure with no SMTP fallback to fall back to", async () => {
+    // SMTP_EMAIL must exist (the sender address is validated before any
+    // provider call); the missing password is what makes the fallback absent.
+    mocks.env.RESEND_API_KEY = "re_123";
+    mocks.env.SMTP_EMAIL = "team@shipin.app";
+    mocks.send.mockRejectedValue(new Error("network down"));
+
+    const { sendMail } = await loadMailer();
+
+    await expect(sendMail(message)).rejects.toThrow(
+      "SMTP fallback is not configured"
+    );
+    expect(mocks.captureServerError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        code: "EMAIL_PROVIDER_FAILURE",
+        context: expect.objectContaining({ provider: "resend" }),
+      })
+    );
+  });
+
+  it("does not track a Resend failure that SMTP rescued", async () => {
+    mocks.env.RESEND_API_KEY = "re_123";
+    mocks.env.SMTP_EMAIL = "team@shipin.app";
+    mocks.env.SMTP_PASSWORD = "app-password";
+    mocks.send.mockRejectedValue(new Error("network down"));
+
+    const { sendMail } = await loadMailer();
+
+    await expect(sendMail(message)).resolves.toEqual({
+      id: "smtp-message-id",
+      provider: "smtp",
+    });
+    // The mail went out; the outage threshold counts undelivered mail.
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
+  });
+
+  it("does not track an unconfigured sender as a provider failure", async () => {
+    mocks.env.RESEND_API_KEY = "dummy_for_build";
+    mocks.env.SMTP_EMAIL = "team@shipin.app";
+    mocks.env.SMTP_PASSWORD = "dummy_for_build";
+
+    const { sendMail } = await loadMailer();
+
+    await expect(sendMail(message)).rejects.toThrow(
+      "Email sending not configured"
+    );
+    expect(mocks.captureServerError).not.toHaveBeenCalled();
   });
 });
 
