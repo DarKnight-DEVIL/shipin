@@ -245,6 +245,12 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "none",
     note: "cron HMAC",
   },
+  {
+    path: "/api/admin/errors/watch",
+    audience: "machine",
+    ownership: "none",
+    note: "cron HMAC",
+  },
 
   // -------------------------------------------------------------------- auth
   { path: "/api/auth/login-intent", audience: "public", ownership: "none" },

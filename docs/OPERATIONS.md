@@ -484,6 +484,7 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Wallet ledger invariants (`wallet-invariants-cron.yml` → `POST /api/admin/wallet/invariants`) | daily, GitHub Actions | 409 on any balance/ledger/hold mismatch, any refund that does not add up, or a truncated scan; posts to `ALERT_WEBHOOK_URL` and writes the drift report to the job summary. The sweep reads every collection to the end, so truncation means the wall-clock budget ran out: the response names the collection and the reason, and `WALLET_SWEEP_BUDGET_MS` (with the route's `maxDuration`) is the knob |
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
+| Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
 
 **What proves the wallet rail.** `apps/web/tests/rules/wallet-path.test.ts`
 (`npm run test:rules`) seeds a funded wallet with the same helpers the
@@ -597,10 +598,20 @@ origins), not the Firebase aliases.
 
 These are the gaps that the Discord alert alone will not catch. Add in this order:
 
-1. **Payment degradation** — alert on `POST /api/paypal/capture-order`
-   and `/api/webhook`: alert when the 5xx
-   rate exceeds 2% over 5 minutes, or when `paypal` webhook verification
-   failures exceed 1.
+1. **Payment degradation — done (2026-12-06).** The capture route and the
+   webhook now track their failures under one machine code each
+   (`PAYPAL_CAPTURE_ORDER_5XX`, `PAYPAL_WEBHOOK_INVALID_SIGNATURE`) through
+   `captureServerError`, which pages the operator channel once per class, and
+   `error-watch-cron.yml` applies the threshold every 15 minutes: a page when
+   either code reaches 2 in the ten-minute counter window.
+
+   **The documented "5xx rate exceeds 2% over 5 minutes" became an absolute
+   count, on purpose.** A rate needs a denominator, and the only way to get one
+   is a counter write on the hottest money path per request — not worth it for
+   an alert, when capture volume is per payment and a 2% rate over five minutes
+   reads as "0 or 1 events" almost every night. The absolute threshold is
+   stricter at this volume. Revisit when platform request metrics land (item 4
+   below); the thresholds are env-tunable without a deploy.
 
    Each event is **claimed** before it is processed: `paypalWebhookEvents/{eventId}`
    is written inside a transaction first, so two simultaneous deliveries cannot both
@@ -615,7 +626,7 @@ These are the gaps that the Discord alert alone will not catch. Add in this orde
    processed as a new event. PayPal always sends `id`, so this firing means something
    between PayPal and the route rewrote the payload: treat it as an incident, not as
    noise.
-2. **Email/WhatsApp delivery** — count `EXTERNAL_SERVICE_ERROR` from
+2. **Email/WhatsApp delivery (next)** — count `EXTERNAL_SERVICE_ERROR` from
    `src/lib/mailer.ts` and `src/lib/whatsapp.ts`; alert on any 5xx from the
    provider in production.
 3. **Redis fail-closed** — alert on `status == "degraded"` from
