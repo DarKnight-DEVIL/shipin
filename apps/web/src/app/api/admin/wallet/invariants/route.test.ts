@@ -715,6 +715,77 @@ describe("POST /api/admin/wallet/invariants — verdict", () => {
     expect(response.status).toBe(200);
   });
 
+  it("pages the refunded-request scan past its first page", async () => {
+    // 201 refunded requests is two pages: the scan must advance its cursor, or a
+    // request on the second page is never judged. None of them carries a
+    // payment, so the expected verdict is clean with the full count.
+    for (let index = 0; index < 201; index += 1) {
+      request(`req-${String(index).padStart(4, "0")}`, {
+        status: "refunded",
+      });
+    }
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.checked.refundedRequests).toBe(201);
+    expect(body.drift).toEqual([]);
+  });
+
+  it("names the requests collection when the refund scan hits the document cap", async () => {
+    vi.stubEnv("WALLET_SWEEP_MAX_DOCS", "200");
+    for (let index = 0; index < 201; index += 1) {
+      request(`req-${String(index).padStart(4, "0")}`, {
+        status: "refunded",
+      });
+    }
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.code).toBe("WALLET_SWEEP_TRUNCATED");
+    expect(body.truncation.requests.reason).toContain("document cap (200)");
+    expect(body.checked.refundedRequests).toBe(200);
+    // A partial scan is never compared: a request past the cap could be the
+    // one that does not add up.
+    expect(body.drift).toEqual([]);
+  });
+
+  it("ignores a refunded request whose refund amounts are not numbers", async () => {
+    // toMinor maps garbage to zero cents; the mismatch still fires with the
+    // honest reading rather than crashing or passing the request silently.
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 104.7 },
+      partialRefunds: [{ amount: "not-a-number" }],
+    });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.drift).toEqual([
+      expect.objectContaining({ kind: "refund_total_mismatch" }),
+    ]);
+    expect(body.drift[0].detail).toContain("0.00 of 104.70");
+  });
+
+  it("ignores a refunded request that took no money", async () => {
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amountPaid: 0 },
+    });
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ drift: [] });
+  });
+
   it("stores the verdict for the next run and for operators", async () => {
     wallet({ balance: 100 });
     ledgerEntry("w1", 100);
