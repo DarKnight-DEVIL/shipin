@@ -284,18 +284,27 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       await page.getByRole("button", { name: "Log In" }).click();
     }
 
-    // The consent button's id has changed more than once; the text fallbacks
-    // cover the variants seen in the sandbox ("Pay Now", "Agree & Pay",
-    // "Continue"). Whichever shows, clicking it is what approves the order.
-    const consent = page
-      .locator(
-        "#payment-submit-btn, [data-testid='submitButtonInitial'], " +
-          "button:has-text('Agree & Pay'), button:has-text('Pay Now'), " +
-          "button:has-text('Continue')"
-      )
-      .first();
-    await consent.waitFor({ state: "visible", timeout: 90_000 });
-    await consent.click();
+    // The consent flow is a two-step walk on the sandbox: "Review Order"
+    // first (seen live: the review page with the buyer's chosen payment
+    // source), then the final pay button. Neither the button ids nor the
+    // labels are stable ("Pay Now", "Agree & Pay", "Continue", "Complete
+    // Purchase"), so click whichever consent-family button is visible, up to
+    // three times, until the redirect out of PayPal carries the PayerID.
+    for (let step = 0; step < 3; step++) {
+      const consent = page
+        .locator(
+          "#payment-submit-btn, [data-testid='submitButtonInitial'], " +
+            "button:has-text('Agree & Pay'), button:has-text('Pay Now'), " +
+            "button:has-text('Continue'), button:has-text('Review Order'), " +
+            "button:has-text('Complete Purchase')"
+        )
+        .first();
+      if (!(await consent.isVisible({ timeout: 15_000 }).catch(() => false))) {
+        break;
+      }
+      await consent.click();
+      await page.waitForLoadState("domcontentloaded").catch(() => {});
+    }
 
     // Approval is complete when PayPal redirects back out of its checkout:
     // the return URL carries PayerID= for a completed approval. A fixed sleep
