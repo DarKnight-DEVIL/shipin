@@ -243,3 +243,53 @@ describe("a staged failure names the step", () => {
     });
   });
 });
+
+describe("edge cases the walk must survive", () => {
+  it("skips a listing entry with no key", async () => {
+    // R2 can hand back an entry without a Key; it is not deletable and not an
+    // orphan, and it must not crash the pass or count as scanned.
+    mocks.listSend.mockResolvedValue({
+      IsTruncated: false,
+      Contents: [
+        { LastModified: old() },
+        { Key: "inspection/req-1/kept.jpg", LastModified: old() },
+      ],
+    });
+
+    const body = await (await POST(request())).json();
+
+    expect(body.data).toMatchObject({ scanned: 1, orphans: 0 });
+  });
+
+  it("treats a request document that vanished as unreferenced", async () => {
+    // The document read is per request id; a request deleted between listing
+    // and reading still leaves its objects orphaned, not crash the walk.
+    mocks.listSend.mockResolvedValue(page(["inspection/req-1/orphan.mp4"]));
+    mocks.getAll.mockImplementation(async () => [
+      { exists: false, id: "req-1" },
+    ]);
+
+    const body = await (await POST(request())).json();
+
+    expect(body.data).toMatchObject({ scanned: 1, orphans: 1 });
+    expect(body.data.orphanKeys).toEqual(["inspection/req-1/orphan.mp4"]);
+  });
+
+  it("lets a failure that is not a stage failure keep its own handler", async () => {
+    // Only SweepStageError becomes SWEEP_STAGE_FAILED. A failure outside any
+    // stage - here, an SDK response whose shape breaks while the page is being
+    // read - is rethrown so the generic handler reports it as itself.
+    mocks.listSend.mockResolvedValue({
+      get Contents(): unknown {
+        throw new Error("malformed page");
+      },
+    });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "INTERNAL_ERROR",
+    });
+  });
+});
