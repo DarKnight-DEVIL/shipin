@@ -113,8 +113,10 @@ type CreateOrderResponse = {
 type CaptureResponse = {
   success?: boolean;
   error?: string;
+  code?: string;
   captureId?: string;
-  amountPaid?: number;
+  /** The route exposes the captured figure as paypalAmount (not amountPaid). */
+  paypalAmount?: number;
   paymentMethod?: string;
 };
 
