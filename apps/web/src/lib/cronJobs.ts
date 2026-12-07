@@ -16,18 +16,23 @@ const MINUTE = 60 * 1000;
 /**
  * How often each job should run, and how late is late.
  *
- * `staleAfterMs` is three missed hourly ticks for the hourly jobs, so one
- * delayed run is not an incident, and 30 hours for the daily ones, so a normal
- * drift in GitHub's scheduler does not flap the probe.
+ * `staleAfterMs` is six missed hourly ticks for the hourly jobs and 30 hours
+ * for the daily ones, so a normal drift in GitHub's scheduler does not flap
+ * the probe. The hourly window was three ticks until the first days of real
+ * data showed GitHub's scheduler starving hourly crons by six to ten hours
+ * daily; paging on the scheduler's own gaps trained everyone to ignore the
+ * watchdog, so the owner raised the window to six hours — a genuinely dead
+ * hourly job is now detected twice as late, accepted as the price of an
+ * alarm that means something.
  *
  * `firestoreBackup` is written by `scripts/backup/firestore-backup.ts` rather
  * than a route, but it is the same signal from the same document: a skipped
  * nightly snapshot is exactly as invisible as a skipped sweep.
  */
 export const CRON_JOBS = {
-  quoteExpiry: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  paypalSweep: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
-  notificationOutbox: { everyMs: 60 * MINUTE, staleAfterMs: 3 * 60 * MINUTE },
+  quoteExpiry: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
+  paypalSweep: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
+  notificationOutbox: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
   paymentReconcile: {
     everyMs: 24 * 60 * MINUTE,
     staleAfterMs: 30 * 60 * MINUTE,
