@@ -1,0 +1,221 @@
+name: Staging Bootstrap
+
+# One-off, idempotent bootstrapper for the staging deployment the synthetic
+# checkout runs against. Re-runnable: an existing project is reused, env vars
+# are upserted, and the deploy is a normal production deploy of the same commit.
+#
+# What it wires, and from where:
+#   - Firebase (Auth, Firestore, App Check)  <- the E2E_FIREBASE_ADMIN_* secrets
+#     (the staging project the App Check debug token is already registered on)
+#   - PayPal                                  <- the PAYPAL_CONTRACT_* secrets,
+#     which are a SANDBOX application by policy (DEPLOYMENT.md); PAYPAL_ENV is
+#     forced to sandbox so no code path can reach the live API
+#   - R2                                      <- the R2_CONTRACT_* secrets (the
+#     sandbox contract bucket), so staging never writes into production storage
+#   - alerting                                <- the same ALERT_WEBHOOK_URL
+#   - mail                                    <- deliberately unconfigured: the
+#     mailer treats the build placeholders as "not configured", so staging
+#     queues receipts instead of half-sending them
+#
+# Deliberate deviations from a production deployment, all E2E-suite flags:
+#   - RATE_LIMIT_STORE_OPTIONAL=1 and MFA_DENYLIST_OPTIONAL=1 (no Upstash on
+#     staging; rate limits fall back to in-memory, which is fine for a target
+#     one workflow hits at a time)
+#
+# The only human input is that VERCEL_TOKEN must be able to manage projects on
+# the team; everything else is already in the repository's secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    name: Create, configure and deploy staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --workspace @shipin/web --no-audit --no-fund
+
+      - name: Create or reuse the staging project, mirroring production settings
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          STAGING_NAME: shipin-staging
+        run: |
+          set -euo pipefail
+          api() { curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$@"; }
+
+          # Mirror the production project's build shape (framework, root
+          # directory, commands): a staging build that builds differently from
+          # production proves nothing about production.
+          MAIN=$(api "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")
+          FRAMEWORK=$(echo "$MAIN" | jq -r '.framework // "nextjs"')
+          ROOT_DIR=$(echo "$MAIN" | jq -r '.rootDirectory // ""')
+          BUILD_CMD=$(echo "$MAIN" | jq -r '.buildCommand // ""')
+          INSTALL_CMD=$(echo "$MAIN" | jq -r '.installCommand // ""')
+          echo "production project: framework=$FRAMEWORK rootDirectory=$ROOT_DIR"
+
+          EXISTING=$(api "https://api.vercel.com/v9/projects?teamId=$VERCEL_ORG_ID&search=$STAGING_NAME")
+          PROJECT_ID=$(echo "$EXISTING" | jq -r --arg n "$STAGING_NAME" '.projects[] | select(.name == $n) | .id' | head -1)
+
+          if [ -z "$PROJECT_ID" ]; then
+            PAYLOAD=$(jq -n --arg n "$STAGING_NAME" --arg f "$FRAMEWORK" \
+              '{name: $n, framework: $f}')
+            CREATED=$(api -X POST "https://api.vercel.com/v9/projects?teamId=$VERCEL_ORG_ID" \
+              -H "Content-Type: application/json" -d "$PAYLOAD")
+            PROJECT_ID=$(echo "$CREATED" | jq -r '.id')
+            echo "created project $STAGING_NAME ($PROJECT_ID)"
+          else
+            echo "reusing project $STAGING_NAME ($PROJECT_ID)"
+          fi
+
+          SETTINGS=$(jq -n --arg f "$FRAMEWORK" --arg r "$ROOT_DIR" \
+            --arg b "$BUILD_CMD" --arg i "$INSTALL_CMD" \
+            '{framework: $f, rootDirectory: $r, buildCommand: (if $b == "" then null else $b end), installCommand: (if $i == "" then null else $i end)}')
+          api -X PATCH "https://api.vercel.com/v9/projects/$PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            -H "Content-Type: application/json" -d "$SETTINGS" > /dev/null
+
+          echo "STAGING_PROJECT_ID=$PROJECT_ID" >> "$GITHUB_ENV"
+
+      - name: Upsert the staging environment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          STAGING_PROJECT_ID: ${{ env.STAGING_PROJECT_ID }}
+          FB_PROJECT: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
+          FB_CLIENT_EMAIL: ${{ secrets.E2E_FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FB_PRIVATE_KEY: ${{ secrets.E2E_FIREBASE_ADMIN_PRIVATE_KEY }}
+          FB_API_KEY: ${{ secrets.E2E_FIREBASE_API_KEY }}
+          FB_APP_ID: ${{ secrets.E2E_FIREBASE_APP_ID }}
+          PP_CLIENT_ID: ${{ secrets.PAYPAL_CONTRACT_CLIENT_ID }}
+          PP_CLIENT_SECRET: ${{ secrets.PAYPAL_CONTRACT_CLIENT_SECRET }}
+          R2_ACCOUNT: ${{ secrets.R2_CONTRACT_ACCOUNT_ID }}
+          R2_KEY_ID: ${{ secrets.R2_CONTRACT_ACCESS_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_CONTRACT_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_CONTRACT_BUCKET }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+
+          SENDER_ID=$(echo "$FB_APP_ID" | cut -d: -f2)
+          STAGING_URL="https://shipin-staging.vercel.app"
+          SESSION_SECRET=$(openssl rand -hex 48)
+
+          upsert() {
+            local name="$1" value="$2" type="${3:-encrypted}"
+            local payload
+            payload=$(jq -n --arg k "$name" --arg v "$value" --arg t "$type" \
+              '{key: $k, value: $v, type: $t, target: ["production"]}')
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -X POST "https://api.vercel.com/v10/projects/$STAGING_PROJECT_ID/env?teamId=$VERCEL_ORG_ID&upsert=true" \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$payload")
+            if [ "$code" != "200" ]; then
+              echo "::error::env upsert failed for $name (HTTP $code)"
+              exit 1
+            fi
+            echo "  $name ($type)"
+          }
+
+          echo "staging environment:"
+          # Firebase: the staging project, server and client side.
+          upsert FIREBASE_ADMIN_PROJECT_ID "$FB_PROJECT"
+          upsert FIREBASE_ADMIN_CLIENT_EMAIL "$FB_CLIENT_EMAIL"
+          upsert FIREBASE_ADMIN_PRIVATE_KEY "$FB_PRIVATE_KEY"
+          upsert NEXT_PUBLIC_FIREBASE_API_KEY "$FB_API_KEY" plain
+          upsert NEXT_PUBLIC_FIREBASE_PROJECT_ID "$FB_PROJECT" plain
+          upsert NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN "$FB_PROJECT.firebaseapp.com" plain
+          upsert NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID "$SENDER_ID" plain
+          upsert NEXT_PUBLIC_FIREBASE_APP_ID "$FB_APP_ID" plain
+          # App Check: no reCAPTCHA site key on staging, so the client runs its
+          # documented debug path and the specs inject the registered token.
+          upsert NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG "true" plain
+
+          # PayPal: the sandbox contract application, and only the sandbox.
+          upsert PAYPAL_ENV "sandbox" plain
+          upsert PAYPAL_CLIENT_ID "$PP_CLIENT_ID"
+          upsert PAYPAL_CLIENT_SECRET "$PP_CLIENT_SECRET"
+          upsert NEXT_PUBLIC_PAYPAL_CLIENT_ID "$PP_CLIENT_ID" plain
+          upsert PAYPAL_WEBHOOK_ID "staging-no-webhooks"
+
+          # R2: the sandbox contract bucket, never production storage.
+          upsert R2_ACCOUNT_ID "$R2_ACCOUNT"
+          upsert R2_ACCESS_KEY_ID "$R2_KEY_ID"
+          upsert R2_SECRET_ACCESS_KEY "$R2_SECRET"
+          upsert R2_BUCKET_NAME "$R2_BUCKET"
+
+          # Origin, alerting, and the boot-required secrets staging has no real
+          # value for: the mailer treats the build placeholders as "not
+          # configured" and queues receipts instead of half-sending them.
+          upsert APP_URL "$STAGING_URL" plain
+          upsert NEXT_PUBLIC_APP_URL "$STAGING_URL" plain
+          upsert ALERT_WEBHOOK_URL "$ALERT_WEBHOOK_URL"
+          upsert MFA_SESSION_SECRET "$SESSION_SECRET"
+          upsert SMTP_EMAIL "staging@shipin.invalid" plain
+          upsert SMTP_PASSWORD "dummy_for_build"
+          upsert RESEND_API_KEY "dummy_for_build"
+
+          # E2E-suite opt-outs: no Upstash on staging, so the rate limiter and
+          # the MFA denylist fall back per their documented flags.
+          upsert RATE_LIMIT_STORE_OPTIONAL "1" plain
+          upsert MFA_DENYLIST_OPTIONAL "1" plain
+
+      - name: Link and deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          STAGING_PROJECT_ID: ${{ env.STAGING_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p .vercel
+          printf '{"projectId":"%s","orgId":"%s"}' "$STAGING_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
+
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN" 2>&1 | tee deploy.log
+
+          URL=$(grep -aoE "https://[a-z0-9-]+\.vercel\.app" deploy.log | tail -1)
+          if [ -z "$URL" ]; then
+            echo "::error::The deploy finished but no vercel.app URL was printed."
+            exit 1
+          fi
+          echo "STAGING_URL=$URL" >> "$GITHUB_ENV"
+          echo "staging deployed at $URL"
+
+      - name: Probe the deployment before handing it over
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -s -o /tmp/health.json -w '%{http_code}' \
+              "${STAGING_URL}/api/health" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "staging /api/health answered 200 on attempt $attempt"
+              cat /tmp/health.json | head -c 600
+              echo
+              exit 0
+            fi
+            echo "attempt $attempt: HTTP $code; waiting for the deployment to warm up"
+            sleep 20
+          done
+          echo "::error::${STAGING_URL}/api/health never answered 200. The deployment exists but is not booting - check the build logs above."
+          exit 1
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Staging bootstrap"
+            echo ""
+            echo "Project: `shipin-staging`, URL: ${STAGING_URL:-not deployed}"
+            echo ""
+            echo "Next step: set the repository secret \`E2E_STAGING_URL\` to ${STAGING_URL:-the deployed URL}, then dispatch \`Synthetic Checkout Cron\`."
+          } >> "$GITHUB_STEP_SUMMARY"
