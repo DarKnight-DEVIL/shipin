@@ -149,7 +149,7 @@ jobs:
           fi
 
           text="ShipIN synthetic checkout failed - payments are not proven end to end tonight. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          payload=$(jq -n --arg text "$text" '{text: $text}')
+          payload=$(jq -n --arg text "$text" '{content: $text}')
 
           delivered=0
           for attempt in 1 2 3; do

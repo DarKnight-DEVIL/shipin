@@ -145,7 +145,7 @@ jobs:
           # Posted with curl rather than scripts/cron-alert.mjs: this job never
           # checks the repository out, so a local script would not be there.
           text="ShipIN inspection object sweep failed - unreferenced uploads were not removed and the cursor did not advance. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          payload=$(jq -n --arg text "$text" '{text: $text}')
+          payload=$(jq -n --arg text "$text" '{content: $text}')
 
           delivered=0
           for attempt in 1 2 3; do

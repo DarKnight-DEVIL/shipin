@@ -57,7 +57,33 @@ interface SweepState {
  * advanced, so the next run retries the same page instead of moving past
  * objects it did not manage to remove.
  */
-const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
+/**
+ * A failure that names the phase it happened in.
+ *
+ * This job has no browser to look at and its only reader is a CI log: the
+ * generic handler's `INTERNAL_ERROR` says "something threw" and nothing more,
+ * which is how the first real dispatch ended. The stage and the underlying
+ * message (no request data, no URLs) make the next failure diagnosable from the
+ * workflow output alone.
+ */
+class SweepStageError extends Error {
+  readonly stage: string;
+
+  constructor(stage: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.stage = stage;
+  }
+}
+
+async function stage<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw new SweepStageError(name, error);
+  }
+}
+
+const sweepInspectionObjects = async (request: Request): Promise<Response> => {
   if (!(await verifyCronRequest(request, process.env.CRON_SECRET))) {
     return NextResponse.json(
       { success: false, error: "Authentication required." },
@@ -69,10 +95,10 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
   const dryRun = url.searchParams.get("dryRun") !== "false";
 
   const stateRef = adminDb.doc(STATE_DOC);
-  const stateSnapshot = await stateRef.get();
+  const stateSnapshot = await stage("read_cursor", () => stateRef.get());
   const savedCursor = (stateSnapshot.data() as SweepState | undefined)?.cursor;
 
-  const bucket = getR2BucketName();
+  const bucket = await stage("resolve_bucket", async () => getR2BucketName());
   const client = getR2Client();
 
   const objects: InspectionObject[] = [];
@@ -81,13 +107,15 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
   let nextCursor: string | undefined;
 
   while (pages < SWEEP_MAX_PAGES) {
-    const page = await client.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        Prefix: "inspection/",
-        MaxKeys: SWEEP_PAGE_SIZE,
-        ContinuationToken: cursor,
-      })
+    const page = await stage("list_objects", () =>
+      client.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: "inspection/",
+          MaxKeys: SWEEP_PAGE_SIZE,
+          ContinuationToken: cursor,
+        })
+      )
     );
 
     for (const item of page.Contents ?? []) {
@@ -123,8 +151,10 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
   for (let index = 0; index < requestIds.length; index += READ_CHUNK) {
     const chunk = requestIds.slice(index, index + READ_CHUNK);
 
-    const snapshots = await adminDb.getAll(
-      ...chunk.map((id) => adminDb.collection("requests").doc(id))
+    const snapshots = await stage("read_request_documents", () =>
+      adminDb.getAll(
+        ...chunk.map((id) => adminDb.collection("requests").doc(id))
+      )
     );
 
     for (const snapshot of snapshots) {
@@ -144,7 +174,9 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
   let failed = 0;
 
   if (!dryRun && orphans.length > 0) {
-    const outcome = await deleteR2Objects(orphans);
+    const outcome = await stage("delete_objects", () =>
+      deleteR2Objects(orphans)
+    );
     deleted = outcome.deleted;
     failed = outcome.failed;
   }
@@ -154,17 +186,15 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
    * the page rather than walking past an object it failed to delete.
    */
   if (failed === 0) {
-    if (nextCursor) {
-      await stateRef.set(
-        { cursor: nextCursor, updatedAt: new Date().toISOString() },
+    await stage("store_cursor", () =>
+      stateRef.set(
+        {
+          cursor: nextCursor ?? null,
+          updatedAt: new Date().toISOString(),
+        },
         { merge: true }
-      );
-    } else {
-      await stateRef.set(
-        { cursor: null, updatedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    }
+      )
+    );
   }
 
   const result = {
@@ -181,22 +211,56 @@ const sweepInspectionObjects = withErrorHandler(async (request: Request) => {
     passComplete: !nextCursor,
   };
 
-  await recordAdminAudit({
-    actorUid: "cron",
-    actorEmail: "cron@shipin",
-    action: "compliance.inspection_object_sweep",
-    targetType: "system",
-    targetId: "inspection/",
-    detail: result,
-  });
+  await stage("record_audit", () =>
+    recordAdminAudit({
+      actorUid: "cron",
+      actorEmail: "cron@shipin",
+      action: "compliance.inspection_object_sweep",
+      targetType: "system",
+      targetId: "inspection/",
+      detail: result,
+    })
+  );
 
   return NextResponse.json(
     { success: true, data: { ...result, orphanKeys: orphans.slice(0, 50) } },
     { status: 200, headers: NO_STORE }
   );
-});
+};
+
+/** Turn a staged failure into a diagnosable 500 instead of the generic one. */
+const sweepWithStages = async (request: Request): Promise<Response> => {
+  try {
+    return await sweepInspectionObjects(request);
+  } catch (error) {
+    if (error instanceof SweepStageError) {
+      console.error("[inspection-object-sweep] stage failed:", {
+        stage: error.stage,
+        message: error.message,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          error: "The sweep could not complete one of its steps.",
+          code: "SWEEP_STAGE_FAILED",
+          stage: error.stage,
+          // Safe to publish: R2 and Firestore messages name the operation and
+          // the reason, not the data or a signed URL.
+          detail: error.message.slice(0, 300),
+        },
+        { status: 500, headers: NO_STORE }
+      );
+    }
+
+    throw error;
+  }
+};
 
 export const POST = withCronHeartbeat(
   "inspectionObjectSweep",
-  (request: Request) => sweepInspectionObjects(request)
+  // The generic handler wraps the staged one, not the other way round: inside,
+  // it would rewrite every stage failure to INTERNAL_ERROR before the wrapper
+  // could read it.
+  withErrorHandler(sweepWithStages)
 );

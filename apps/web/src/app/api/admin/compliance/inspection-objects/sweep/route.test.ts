@@ -223,3 +223,23 @@ describe("POST /api/admin/compliance/inspection-objects/sweep", () => {
     expect(mocks.stateSet).not.toHaveBeenCalled();
   });
 });
+
+describe("a staged failure names the step", () => {
+  it("reports the stage and the reason instead of a bare INTERNAL_ERROR", async () => {
+    // The job's only reader is a CI log. The first real dispatch answered
+    // INTERNAL_ERROR and nothing else, which cost three deploy cycles to
+    // diagnose; a stage name makes the next one a one-line answer.
+    mocks.listSend.mockRejectedValue(new Error("AccessDenied: list denied"));
+
+    const response = await POST(request());
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toMatchObject({
+      success: false,
+      code: "SWEEP_STAGE_FAILED",
+      stage: "list_objects",
+      detail: "AccessDenied: list denied",
+    });
+  });
+});
