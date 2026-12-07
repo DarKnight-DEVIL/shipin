@@ -91,9 +91,12 @@ async function main() {
     );
   }
 
-  if (payment.status !== "paid") {
+  // The capture path writes payment.status "completed" (settleMainPayment);
+  // the wallet-complete path is the other legitimate settled shape. The
+  // request-level status is the authoritative paid signal - verified above.
+  if (payment.status !== "completed" && payment.status !== "paid") {
     problems.push(
-      `payment.status is ${JSON.stringify(payment.status)}, expected "paid"`
+      `payment.status is ${JSON.stringify(payment.status)}, expected completed or paid`
     );
   }
 
