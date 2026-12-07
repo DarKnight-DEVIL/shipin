@@ -57,8 +57,9 @@ export const JOB_WORKFLOWS = {
 /**
  * Which jobs are overdue, by the same rule the health probe uses.
  *
- * `staleAfterMs` is three missed hourly ticks for the hourly jobs and 30 hours
- * for the daily ones (see `src/lib/cronJobs.ts`). A job with no heartbeat
+ * `staleAfterMs` is six missed hourly ticks for the hourly jobs and 30 hours
+ * for the daily ones (see `src/lib/cronJobs.ts` - the hourly window follows
+ * GitHub's real schedule gaps, not the nominal cadence). A job with no heartbeat
  * field counts as stale once the document exists — it has never reported.
  * Exported for tests.
  */

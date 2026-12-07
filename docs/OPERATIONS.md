@@ -463,7 +463,9 @@ Every scheduled HTTP job records the time it last finished with a 2xx in
 `system/cronHeartbeats`. `/api/health` reports `crons.jobs[]` with
 `lastSuccessAt` and `ageMinutes`, lists overdue jobs in `crons.stale`, and
 turns `status` to `degraded` when any job is past its interval in
-`src/lib/cronHeartbeat.ts` (three missed hourly ticks, 30 hours for the daily
+`src/lib/cronHeartbeat.ts` (six missed hourly ticks - raised from three after
+GitHub's scheduler proved to starve hourly crons by six to ten hours a day, an
+owner call recorded in `src/lib/cronJobs.ts` - and 30 hours for the daily
 jobs). This is the only signal for a run GitHub *skipped*: a failed run turns
 its workflow red, but a schedule that never fired produces no alert at all.
 

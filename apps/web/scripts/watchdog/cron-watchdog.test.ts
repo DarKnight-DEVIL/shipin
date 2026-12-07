@@ -50,12 +50,12 @@ describe("computeStaleJobs", () => {
     );
   });
 
-  it("uses three hours for hourly jobs and thirty hours for daily ones", () => {
+  it("uses six hours for hourly jobs and thirty hours for daily ones", () => {
     const heartbeats = {
       ...allFresh(),
-      // 4h old: stale for an hourly job, irrelevant for a daily one.
-      quoteExpiry: NOW - 4 * 60 * MINUTE,
-      paymentReconcile: NOW - 4 * 60 * MINUTE,
+      // 7h old: stale for an hourly job (window 6h), irrelevant for a daily one.
+      quoteExpiry: NOW - 7 * 60 * MINUTE,
+      paymentReconcile: NOW - 7 * 60 * MINUTE,
     };
     const stale = computeStaleJobs(heartbeats, NOW);
     expect(stale.map((entry) => entry.job)).toEqual(["quoteExpiry"]);

@@ -152,15 +152,16 @@ describe("readCronFreshness", () => {
   });
 
   it("reports a skipped run as stale once it passes the interval", async () => {
-    // Two hourly ticks missed.
-    freshAll({ paypalSweep: NOW - 3 * 60 * MINUTE - 1 });
+    // Six hourly ticks missed - the window the owner set after GitHub's
+    // scheduler proved to starve hourly crons for six to ten hours a day.
+    freshAll({ paypalSweep: NOW - 6 * 60 * MINUTE - 1 });
 
     const report = await readCronFreshness(NOW);
 
     expect(report.stale).toEqual(["paypalSweep"]);
     expect(
       report.jobs.find((job) => job.job === "paypalSweep")?.ageMinutes
-    ).toBe(180);
+    ).toBe(360);
   });
 
   it("does not treat never-run jobs as stale before heartbeats are live", async () => {
