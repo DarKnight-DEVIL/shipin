@@ -80,6 +80,22 @@ function positiveInt(raw, name, fallback) {
   return value;
 }
 
+/**
+ * Like positiveInt but 0 is valid: the synthetic checkout sets
+ * E2E_FIXTURE_TTL_HOURS=0 to mean "this run's fixtures are sweepable at once"
+ * (the seeder accepts the same value), and rejecting 0 here made the sweep
+ * step fail after every otherwise-green checkout run.
+ */
+function nonNegativeInt(raw, name, fallback) {
+  if (raw === undefined || raw === "") return fallback;
+
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    fail(`${name} must be a non-negative integer (got "${raw}").`);
+  }
+  return value;
+}
+
 async function deleteInChunks(db, refs) {
   for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = db.batch();
@@ -111,7 +127,7 @@ async function main() {
     );
   }
 
-  const ttlHours = positiveInt(
+  const ttlHours = nonNegativeInt(
     process.env.E2E_FIXTURE_TTL_HOURS,
     "E2E_FIXTURE_TTL_HOURS",
     6
