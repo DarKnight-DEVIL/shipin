@@ -236,10 +236,9 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     await passwordField.waitFor({ state: "visible", timeout: 90_000 });
     await passwordField.fill(settings.buyerPassword);
 
-    const loginButton = page
-      .locator("#btnLogin, button[type='submit'], #splitLoginAction")
-      .first();
-    await loginButton.click();
+    // The password step's submit is a plain button labelled "Log In" - no id,
+    // no type=submit (the old ids are gone from PayPal's sign-in).
+    await page.getByRole("button", { name: "Log In" }).click();
 
     // Signed in when PayPal shows the account shell. Waiting for the shell is
     // what makes the next navigation a checkout-on-session instead of a
@@ -280,10 +279,9 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       const againPassword = page.locator("input[type='password']").first();
       await againPassword.waitFor({ state: "visible", timeout: 90_000 });
       await againPassword.fill(settings.buyerPassword);
-      await page
-        .locator("#btnLogin, button[type='submit'], #splitLoginAction")
-        .first()
-        .click();
+      // The password step's submit is a plain button labelled "Log In" - no id,
+      // no type=submit (the old ids are gone from PayPal's sign-in).
+      await page.getByRole("button", { name: "Log In" }).click();
     }
 
     // The consent button's id has changed more than once; the text fallbacks
