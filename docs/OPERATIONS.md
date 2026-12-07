@@ -1332,6 +1332,14 @@ open. A request with no payment, or one not marked `refunded`, is not judged: a
 partial refund in progress has not closed the request, and a comped request took
 no money to return.
 
+**The one exception is a documented waiver.** When a closure without money is an
+owner decision, the request carries `refundDecision: { kind: "waived", decidedBy,
+decidedAt, reason }`, and the sweep counts it in `checked.waivedRefunds` and
+names it in `waivedRequests` instead of flagging it. It stays visible — a waiver
+is a fact about the business, not a silence the sweep should learn to keep — and
+a `kind: "waived"` written without a `decidedAt` does not count: it is flagged
+like any other mismatch.
+
 `apps/web/tests/rules/refund-overlap.test.ts` leaves a request in exactly that
 state and asserts the sweep reports it with the right `kind` and `requestId`.
 
