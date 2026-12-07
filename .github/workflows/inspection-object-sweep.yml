@@ -60,17 +60,31 @@ jobs:
           # No --fail-with-body: the body is the diagnosis. A 4xx/5xx from the
           # endpoint names the reason (and the route keeps error bodies small and
           # secret-free), so the status is checked after the body is captured.
+          # The status comes from -w, not from the exit code: curl exit 0 with a
+          # 3xx answer (curl does not follow redirects) produced an empty body
+          # and a misleading "HTTP 0" the first time this ran into one.
           status=0
-          curl -sS -X POST \
+          http_code=$(curl -sS -X POST \
             -H "x-cron-timestamp: $TIMESTAMP" \
             -H "x-cron-signature: $SIGNATURE" \
             -o "$RESPONSE_FILE" \
-            "${{ secrets.PRODUCTION_URL }}${PATHNAME}" || status=$?
-          echo "SWEEP_HTTP_STATUS=$status" >> "$GITHUB_ENV"
+            -w '%{http_code}' \
+            "${{ secrets.PRODUCTION_URL }}${PATHNAME}") || status=$?
+          if [ -z "$http_code" ] || [ "$http_code" = "000" ]; then
+            http_code=0
+          fi
+          echo "SWEEP_HTTP_STATUS=$http_code" >> "$GITHUB_ENV"
 
           if [ "$status" -ne 0 ]; then
-            echo "::error::The sweep endpoint could not be reached (curl exit $status)."
+            echo "::error::The sweep endpoint could not be reached (curl exit $status, last status $http_code)."
             exit "$status"
+          fi
+
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "::error::The sweep endpoint answered HTTP $http_code with an empty or non-2xx body - a redirect here would mean the production domain stopped pointing at the app. Response body:"
+            head -c 2000 "$RESPONSE_FILE"
+            echo
+            exit 1
           fi
 
       - name: Refuse to read a silent run as clean
