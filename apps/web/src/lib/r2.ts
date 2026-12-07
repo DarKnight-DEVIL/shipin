@@ -17,9 +17,7 @@ export function getR2Client(): S3Client {
   // change, and falls back to the Cloudflare account endpoint.
   cachedClient = new S3Client({
     region: serverEnv.R2_REGION || "auto",
-    endpoint:
-      serverEnv.R2_ENDPOINT ||
-      `https://${serverEnv.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    endpoint: getR2Endpoint(),
     credentials: {
       accessKeyId: serverEnv.R2_ACCESS_KEY_ID,
       secretAccessKey: serverEnv.R2_SECRET_ACCESS_KEY,
@@ -27,4 +25,30 @@ export function getR2Client(): S3Client {
   });
 
   return cachedClient;
+}
+
+function getR2Endpoint(): string {
+  return (
+    serverEnv.R2_ENDPOINT ||
+    `https://${serverEnv.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
+  );
+}
+
+/**
+ * The hostname the R2 client actually talks to, for diagnosing endpoint
+ * mistakes. A jurisdiction-restricted bucket is invisible on the default
+ * account endpoint and answers "bucket does not exist"; a mistyped
+ * R2_ENDPOINT dies in the TLS handshake. Both are easier to see when the
+ * sweep's failure names the host - the hostname is configuration, not a
+ * secret, and carries no credential material.
+ */
+export function getR2EndpointHost(): string {
+  const endpoint = getR2Endpoint();
+  try {
+    return new URL(endpoint).hostname;
+  } catch {
+    // A malformed value is itself the diagnosis; surface it rather than
+    // throwing from an error path.
+    return endpoint.slice(0, 100);
+  }
 }
