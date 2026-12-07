@@ -50,7 +50,9 @@ variable is missing. Only an env-less check build outside Vercel (a bare
 
 Inspection **photos** are uploaded through `/api/r2/upload`, so the bytes never leave a serverless function and this section does not apply to them. Inspection **clips** are different: `/api/r2/upload-url` only mints a presigned PUT, and the browser sends the bytes directly to R2. That PUT is a cross-origin XHR, so the **bucket must allow `PUT` from the site's origin** — a rule that exists only in Cloudflare, not in this repository.
 
-1. Create the bucket and an R2 API token with Object Read & Write on that one bucket, then set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` (table above).
+1. Create the bucket and an R2 API token with Object Read & Write **and Object Read/List** on that one bucket, then set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` (table above).
+
+   The **List** permission is the one that gets missed: Cloudflare scopes R2 tokens per operation, and Object Read & Write does not include listing a bucket's keys. The nightly inspection-object sweep (`inspection-object-sweep.yml`) lists `inspection/` to find uploads no request document references, and without List it fails with `SWEEP_STAGE_FAILED` / stage `list_objects` / `Access Denied` — `/api/health` then reads degraded, on purpose, because an unreachable sweep means uploaded evidence can outlive the retention the Privacy Policy promises. Verify with `npm run check:r2-cors` (which exercises the same credentials) or a one-off `workflow_dispatch`.
 2. Add a CORS rule on the bucket (Settings → CORS Policy). List every origin the app is served from — the production domain(s) accepted by `src/lib/cors.ts` plus `http://localhost:3000` for local work — and nothing more:
 
    ```json
