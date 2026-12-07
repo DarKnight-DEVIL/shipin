@@ -217,6 +217,27 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       waitUntil: "domcontentloaded",
     });
 
+    /*
+     * PayPal's checkout does not always open on the account login: it can
+     * start on the guest page ("Check out as a guest … Pay With Card") with a
+     * Log In escape hatch. The guest flow cannot approve a PayPal order — the
+     * fixture buyer has no card — and driving it silently leaves the buyer
+     * stuck there while the capture comes back ORDER_NOT_APPROVED. So when the
+     * guest page is what opened, take the escape hatch first.
+     */
+    if (
+      await page
+        .getByText("Check out as a guest")
+        .first()
+        .isVisible({ timeout: 10_000 })
+        .catch(() => false)
+    ) {
+      const loginEscape = page
+        .locator("a:has-text('Log In'), button:has-text('Log In')")
+        .first();
+      await loginEscape.click();
+    }
+
     const emailField = page
       .locator("#email, input[name='login_email'], input[type='email']")
       .first();
