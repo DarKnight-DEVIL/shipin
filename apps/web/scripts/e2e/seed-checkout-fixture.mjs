@@ -131,11 +131,18 @@ async function main() {
 
   // A customer who can actually sign in: the spec drives the real login path,
   // and the password is random per run and only ever lives in this job. The
-  // Auth emulator answers createUser the same way when e2e-local starts it.
+  // account is created email-verified on purpose — the app refuses payment
+  // actions for unverified accounts (EMAIL_VERIFICATION_REQUIRED), and a
+  // fixture that cannot pay proves nothing. The Auth emulator answers
+  // createUser the same way when e2e-local starts it.
   const password = `e2e-${randomUUID()}`;
   const email = `e2e-checkout-${randomUUID()}@shipin.invalid`;
 
-  const user = await getAuth().createUser({ email, password });
+  const user = await getAuth().createUser({
+    email,
+    password,
+    emailVerified: true,
+  });
   const customerId = user.uid;
   const now = Timestamp.now();
   const request = buildRequest(now);
