@@ -60,6 +60,7 @@ jobs:
           # directory, commands): a staging build that builds differently from
           # production proves nothing about production.
           MAIN=$(api "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")
+          echo "main project lookup: $(echo "$MAIN" | head -c 300)"
           FRAMEWORK=$(echo "$MAIN" | jq -r '.framework // "nextjs"')
           ROOT_DIR=$(echo "$MAIN" | jq -r '.rootDirectory // ""')
           BUILD_CMD=$(echo "$MAIN" | jq -r '.buildCommand // ""')
@@ -67,17 +68,24 @@ jobs:
           echo "production project: framework=$FRAMEWORK rootDirectory=$ROOT_DIR"
 
           EXISTING=$(api "https://api.vercel.com/v9/projects?teamId=$VERCEL_ORG_ID&search=$STAGING_NAME")
+          echo "project search: $(echo "$EXISTING" | head -c 300)"
           PROJECT_ID=$(echo "$EXISTING" | jq -r --arg n "$STAGING_NAME" '.projects[] | select(.name == $n) | .id' | head -1)
 
-          if [ -z "$PROJECT_ID" ]; then
+          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "null" ]; then
             PAYLOAD=$(jq -n --arg n "$STAGING_NAME" --arg f "$FRAMEWORK" \
               '{name: $n, framework: $f}')
             CREATED=$(api -X POST "https://api.vercel.com/v9/projects?teamId=$VERCEL_ORG_ID" \
               -H "Content-Type: application/json" -d "$PAYLOAD")
+            echo "project create: $(echo "$CREATED" | head -c 300)"
             PROJECT_ID=$(echo "$CREATED" | jq -r '.id')
             echo "created project $STAGING_NAME ($PROJECT_ID)"
           else
             echo "reusing project $STAGING_NAME ($PROJECT_ID)"
+          fi
+
+          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "null" ]; then
+            echo "::error::Could not create or find $STAGING_NAME. If VERCEL_TOKEN is a project-scoped token (the Vercel deploy action kind), create the project in the Vercel dashboard and/or issue a team-scoped token, then re-run."
+            exit 1
           fi
 
           SETTINGS=$(jq -n --arg f "$FRAMEWORK" --arg r "$ROOT_DIR" \
