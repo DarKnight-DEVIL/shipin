@@ -130,7 +130,7 @@ jobs:
               -H "Authorization: Bearer $VERCEL_TOKEN" \
               -H "Content-Type: application/json" \
               -d "$payload")
-            if [ "$code" != "200" ]; then
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
               echo "::error::env upsert failed for $name (HTTP $code)"
               exit 1
             fi
