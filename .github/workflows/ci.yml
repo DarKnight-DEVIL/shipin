@@ -501,6 +501,12 @@ jobs:
         if: env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != '' && env.E2E_FIREBASE_ADMIN_PROJECT_ID != '' && env.E2E_REFUND_REQUEST_ID == ''
         run: node apps/web/scripts/e2e/seed-refund-fixture.mjs >> "$GITHUB_ENV"
         env:
+          # The job-level FIRESTORE_EMULATOR_HOST is for the local emulator
+          # suite above; these staging steps talk to the real staging project,
+          # so the variable is blanked here - an empty value is falsy for both
+          # firebase-admin and the client SDK. It leaked unnoticed until
+          # E2E_STAGING_URL existed, because every staging step was skipped.
+          FIRESTORE_EMULATOR_HOST: ""
           FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.E2E_FIREBASE_ADMIN_CLIENT_EMAIL }}
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.E2E_FIREBASE_ADMIN_PRIVATE_KEY }}
@@ -514,6 +520,12 @@ jobs:
         if: env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != '' && env.E2E_FIREBASE_ADMIN_PROJECT_ID != ''
         run: npx playwright test --config=apps/web/playwright.config.ts apps/web/playwright-test/tests/admin-refund.spec.ts
         env:
+          # The job-level FIRESTORE_EMULATOR_HOST is for the local emulator
+          # suite above; these staging steps talk to the real staging project,
+          # so the variable is blanked here - an empty value is falsy for both
+          # firebase-admin and the client SDK. It leaked unnoticed until
+          # E2E_STAGING_URL existed, because every staging step was skipped.
+          FIRESTORE_EMULATOR_HOST: ""
           BASE_URL: ${{ env.E2E_STAGING_URL }}
           PLAYWRIGHT_MANAGE_WEBSERVER: "0"
           # Staging enforces App Check, which a CI browser cannot attest. The
@@ -532,6 +544,12 @@ jobs:
         if: env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != ''
         run: npx playwright test --config=apps/web/playwright.config.ts apps/web/playwright-test/tests/signed-in-smoke.spec.ts
         env:
+          # The job-level FIRESTORE_EMULATOR_HOST is for the local emulator
+          # suite above; these staging steps talk to the real staging project,
+          # so the variable is blanked here - an empty value is falsy for both
+          # firebase-admin and the client SDK. It leaked unnoticed until
+          # E2E_STAGING_URL existed, because every staging step was skipped.
+          FIRESTORE_EMULATOR_HOST: ""
           BASE_URL: ${{ env.E2E_STAGING_URL }}
           PLAYWRIGHT_MANAGE_WEBSERVER: "0"
           # See the refund step: the smoke cannot pass App Check attestation
@@ -550,6 +568,12 @@ jobs:
         if: env.E2E_STAGING_URL != ''
         run: npx playwright test --config=apps/web/playwright.config.ts apps/web/playwright-test/tests/staging-posture.spec.ts
         env:
+          # The job-level FIRESTORE_EMULATOR_HOST is for the local emulator
+          # suite above; these staging steps talk to the real staging project,
+          # so the variable is blanked here - an empty value is falsy for both
+          # firebase-admin and the client SDK. It leaked unnoticed until
+          # E2E_STAGING_URL existed, because every staging step was skipped.
+          FIRESTORE_EMULATOR_HOST: ""
           BASE_URL: ${{ env.E2E_STAGING_URL }}
           PLAYWRIGHT_MANAGE_WEBSERVER: "0"
 
@@ -562,6 +586,12 @@ jobs:
         if: always() && env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != '' && env.E2E_FIREBASE_ADMIN_PROJECT_ID != ''
         run: node apps/web/scripts/e2e/cleanup-refund-fixtures.mjs --apply
         env:
+          # The job-level FIRESTORE_EMULATOR_HOST is for the local emulator
+          # suite above; these staging steps talk to the real staging project,
+          # so the variable is blanked here - an empty value is falsy for both
+          # firebase-admin and the client SDK. It leaked unnoticed until
+          # E2E_STAGING_URL existed, because every staging step was skipped.
+          FIRESTORE_EMULATOR_HOST: ""
           FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.E2E_FIREBASE_ADMIN_CLIENT_EMAIL }}
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.E2E_FIREBASE_ADMIN_PRIVATE_KEY }}
