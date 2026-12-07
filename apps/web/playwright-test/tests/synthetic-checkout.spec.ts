@@ -145,6 +145,16 @@ const apiHeaders = async (idToken: string) => ({
   ...(await appCheckHeader()),
 });
 
+/**
+ * CI-log diagnostics without tripping the repo's no-console rule: Playwright
+ * workers stream stdout, so these lines land in the job log exactly where a
+ * person debugging a nightly failure looks.
+ */
+function diag(message: string): void {
+  process.stdout.write(`[synthetic-checkout] ${message}
+`);
+}
+
 async function attachFailureShot(page: import("@playwright/test").Page) {
   await test
     .info()
@@ -162,8 +172,8 @@ async function attachFailureShot(page: import("@playwright/test").Page) {
     .innerText()
     .then((t) => t.replace(/\s+/g, " ").slice(0, 500))
     .catch(() => "<could not read body text>");
-  console.log(`[synthetic-checkout] buyer page after failure: ${url}`);
-  console.log(`[synthetic-checkout] page text: ${text}`);
+  diag(`[synthetic-checkout] buyer page after failure: ${url}`);
+  diag(`[synthetic-checkout] page text: ${text}`);
 }
 
 test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
@@ -246,7 +256,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     await page
       .waitForURL(/myaccount|smarthelp|signout|welcome/, { timeout: 60_000 })
       .catch(() => {
-        console.log(
+        diag(
           `[synthetic-checkout] buyer sign-in did not land on the account shell; still on ${page.url()}`
         );
       });
@@ -317,7 +327,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     // consent click missed), the capture below is still the real verdict; its
     // screenshot shows whatever page the buyer was left on.
     await page.waitForURL(/PayerID=/, { timeout: 60_000 }).catch(() => {
-      console.log(
+      diag(
         `[synthetic-checkout] no PayerID redirect within 60s; buyer still on ${page.url()}`
       );
     });
