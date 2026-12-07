@@ -105,6 +105,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Captures PayPal has not finished deciding. The webhook queues them and the
+    // daily reconciliation reads them, both through the Admin SDK. An explicit
+    // deny keeps a future wildcard from exposing which captures are in flight;
+    // no browser path has any business here.
+    match /paypalPendingCaptures/{captureId} {
+      allow read, write: if false;
+    }
+
     // --------------------------------------------------------------- requests
     match /requests/{requestId} {
       allow read: if isAdmin() || isSelf(resource.data.userId);

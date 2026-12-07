@@ -35,6 +35,8 @@ export type AdminAuditAction =
   | "request.warehouse_checklist"
   | "request.warehouse_inspection"
   | "request.warehouse_inspection_photos"
+  | "request.warehouse_inspection_videos"
+  | "request.warehouse_inspection_video_removed"
   | "request.warehouse_storage_timer"
   | "request.additional_items_updated"
   | "shipment.updated"
@@ -47,7 +49,8 @@ export type AdminAuditAction =
   // Irreversible: the reason and the address typed to confirm go into detail.
   | "user.account.delete"
   // Irreversible deletion with no human actor: which pass, what it destroyed.
-  | "compliance.retention_purge";
+  | "compliance.retention_purge"
+  | "compliance.inspection_object_sweep";
 
 export interface AdminAuditEvent {
   actorUid: string;

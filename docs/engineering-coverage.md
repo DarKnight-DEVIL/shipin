@@ -67,7 +67,7 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 41 | Memory leaks | Partial | In-memory limiters prune expired buckets; no long-lived process on Vercel | No soak test |
 | 42 | Garbage collection | N/A | Node runtime | — |
 | 43 | Thread safety | In place | Single-threaded event loop; shared state is Firestore/Redis | — |
-| 44 | Backpressure | Partial | Rate limits, bounded request bodies, drain budgets (`WALLET_SWEEP_BUDGET_MS`, `maxDuration`) | No shedding by queue depth |
+| 44 | Backpressure | Partial | Rate limits, bounded request bodies, drain budgets (`WALLET_SWEEP_BUDGET_MS`, `maxDuration`) | No shedding by queue depth; rate limits are per client IP with no global budget or circuit breaker, so a surge spread across many IPs is not bounded at the edge |
 | 45 | Autoscaling | N/A | Vercel functions | — |
 | 46 | Horizontal scaling | In place | Platform-scaled, stateless handlers | State lives in Firestore/Redis |
 | 47 | Vertical scaling | N/A | Platform | — |

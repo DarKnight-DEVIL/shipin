@@ -48,6 +48,12 @@
  * and no ledger entry. This job therefore also reports a stale pending capture
  * and a completed top-up whose credit is missing. `requestId` is empty for
  * those cases; the top-up order id keys them.
+ *
+ * A fourth shape is a capture PayPal has not decided: `PAYMENT.CAPTURE.PENDING`
+ * is queued in `paypalPendingCaptures/{captureId}` by the webhook and resolved
+ * when the final delivery arrives. This job reports a row that is still pending
+ * after a day — the customer may have been charged, and no other code path
+ * reads the queue.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -89,6 +95,17 @@ const MAX_STORED_DRIFT = 50;
 /** A capture still pending after this long needs a human, not more retries. */
 const STALE_CAPTURE_PENDING_MS = 30 * 60 * 1000;
 
+/**
+ * A capture PayPal has left PENDING for this long is worth reporting.
+ *
+ * PayPal resolves most captures within hours; eChecks can legitimately stay
+ * pending for several days. A day is short enough to catch a capture that was
+ * silently abandoned, long enough not to page on a normal eCheck — and because
+ * the job is daily, anything below a day would flag a capture that simply had
+ * not had its first daily run yet.
+ */
+const STALE_PENDING_CAPTURE_MS = 24 * 60 * 60 * 1000;
+
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 type DriftKind =
@@ -100,12 +117,15 @@ type DriftKind =
   | "request_paid_order_not_completed"
   | "topup_capture_pending_uncredited"
   | "topup_completed_uncredited"
-  | "topup_completed_unverifiable";
+  | "topup_completed_unverifiable"
+  | "capture_pending_unsettled";
 
 interface Drift {
   kind: DriftKind;
   orderId: string;
   requestId: string;
+  /** Set for `capture_pending_unsettled`: the queue row's document id. */
+  captureId?: string;
   detail: string;
   /**
    * When this pair was first reported. Carried forward across runs so an open
@@ -227,6 +247,73 @@ async function scanPendingTopups(): Promise<Scan> {
     rows: snapshot.docs.map((doc) => ({ id: doc.id, snapshot: doc })),
     truncated: snapshot.size === PAGE_SIZE,
   };
+}
+
+/**
+ * Captures PayPal has not finished deciding, queued by the webhook.
+ *
+ * Equality only: an `orderBy` on `receivedAt` would need a composite index, and
+ * the staleness comparison happens per row below instead. The collection holds
+ * one row per in-flight capture, so the page cap is generous.
+ */
+async function scanPendingCaptures(): Promise<Scan> {
+  const snapshot = await adminDb
+    .collection("paypalPendingCaptures")
+    .where("status", "==", "pending")
+    // firestore-list: internal — in-flight captures only; stale rows are reported.
+    .limit(PAGE_SIZE)
+    .get();
+
+  return {
+    rows: snapshot.docs.map((doc) => ({ id: doc.id, snapshot: doc })),
+    truncated: snapshot.size === PAGE_SIZE,
+  };
+}
+
+/**
+ * Report one queued capture that PayPal has not settled.
+ *
+ * `receivedAt` is written once, on the first PENDING delivery, so the age here
+ * is how long PayPal has been deciding — a redelivered event does not restart
+ * it. A row with no readable timestamp is reported rather than skipped: an
+ * undateable capture is exactly the one nobody can triage.
+ */
+async function inspectPendingCapture(
+  captureId: string,
+  snapshot: DocumentSnapshot,
+  drift: Drift[],
+  now: Date
+): Promise<void> {
+  if (snapshot.get("status") !== "pending") return;
+
+  const receivedAt = asDate(snapshot.get("receivedAt"));
+
+  if (
+    receivedAt &&
+    now.getTime() - receivedAt.getTime() < STALE_PENDING_CAPTURE_MS
+  ) {
+    return;
+  }
+
+  const orderId =
+    typeof snapshot.get("orderId") === "string"
+      ? (snapshot.get("orderId") as string)
+      : "";
+  const requestId =
+    typeof snapshot.get("requestId") === "string"
+      ? (snapshot.get("requestId") as string)
+      : "";
+  const since = receivedAt ? receivedAt.toISOString() : "an unrecorded time";
+
+  drift.push({
+    kind: "capture_pending_unsettled",
+    orderId,
+    requestId,
+    captureId,
+    detail: `capture ${captureId}${
+      orderId ? ` for order ${orderId}` : ""
+    } has been PENDING at PayPal since ${since}; no COMPLETED, DENIED or REFUNDED delivery has arrived`,
+  });
 }
 
 /**
@@ -482,7 +569,15 @@ async function inspectPaidRequest(
 }
 
 /** Identity of one open case: the same pair may change kind as it evolves. */
-function driftKey(entry: Pick<Drift, "orderId" | "requestId">): string {
+function driftKey(
+  entry: Pick<Drift, "orderId" | "requestId" | "kind" | "captureId">
+): string {
+  // A capture case has no request pair to key on, and two captures can share an
+  // order, so the capture id is the identity.
+  if (entry.kind === "capture_pending_unsettled") {
+    return `capture:${entry.captureId ?? ""}`;
+  }
+
   return `${entry.orderId}|${entry.requestId}`;
 }
 
@@ -496,6 +591,24 @@ function driftKey(entry: Pick<Drift, "orderId" | "requestId">): string {
  */
 async function recheckOpenCase(entry: Drift, now: Date): Promise<Drift[]> {
   const fresh: Drift[] = [];
+
+  // A queued capture is re-derived from its own row: it drops out the moment
+  // the webhook records a final answer, and stays reported while it is pending.
+  if (entry.kind === "capture_pending_unsettled") {
+    const captureId = entry.captureId ?? "";
+    if (!captureId) return fresh;
+
+    const snapshot = await adminDb
+      .collection("paypalPendingCaptures")
+      .doc(captureId)
+      .get();
+
+    if (snapshot.exists) {
+      await inspectPendingCapture(captureId, snapshot, fresh, now);
+    }
+
+    return fresh;
+  }
 
   // Top-up cases live in their own collection and have no request pair to
   // re-derive from; re-inspecting the order is the whole recheck.
@@ -589,6 +702,7 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
   const paidRequests = await scanPaidRequests(cutoff);
   const completedTopups = await scanCompletedTopups(cutoff);
   const pendingTopups = await scanPendingTopups();
+  const pendingCaptures = await scanPendingCaptures();
 
   const drift: Drift[] = [];
 
@@ -608,11 +722,16 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
     await inspectTopupOrder(id, snapshot, drift, now);
   }
 
+  for (const { id, snapshot } of pendingCaptures.rows) {
+    await inspectPendingCapture(id, snapshot, drift, now);
+  }
+
   const truncated =
     orders.truncated ||
     paidRequests.truncated ||
     completedTopups.truncated ||
-    pendingTopups.truncated;
+    pendingTopups.truncated ||
+    pendingCaptures.truncated;
 
   // Everything the window actually offered for inspection. Zero means the run
   // proved the pipeline, not the money - see `noActivity` below.
@@ -620,7 +739,8 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
     orders.rows.length +
     paidRequests.rows.length +
     completedTopups.rows.length +
-    pendingTopups.rows.length;
+    pendingTopups.rows.length +
+    pendingCaptures.rows.length;
 
   const statusRef = adminDb.collection("system").doc("paymentReconciliation");
   const previousRun = await statusRef.get();
@@ -681,6 +801,7 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
       paypalPaidRequests: paidRequests.rows.length,
       completedTopups: completedTopups.rows.length,
       pendingTopups: pendingTopups.rows.length,
+      pendingCaptures: pendingCaptures.rows.length,
     },
     driftCount: driftNow.length,
     carriedForward,
@@ -733,6 +854,7 @@ const reconcilePayments = withErrorHandler(async (request: NextRequest) => {
       paypalPaidRequests: paidRequests.rows.length,
       completedTopups: completedTopups.rows.length,
       pendingTopups: pendingTopups.rows.length,
+      pendingCaptures: pendingCaptures.rows.length,
     },
     checkedTotal,
     noActivity: checkedTotal === 0,

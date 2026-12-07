@@ -94,6 +94,22 @@ describe("photo keys", () => {
     ).toEqual(["inspection/r1/a.jpg", "inspection/r1/b.jpg", "labels/r1.pdf"]);
   });
 
+  it("includes inspection clips, which are always stored as objects", () => {
+    expect(
+      collectPhotoKeys({
+        inspectionVideos: [
+          {
+            id: "v1",
+            url: "inspection/r1/v1.mp4",
+            sizeBytes: 10,
+            contentType: "video/mp4",
+          },
+          { id: "v2", url: "inspection/r1/v2.webm" },
+        ],
+      })
+    ).toEqual(["inspection/r1/v1.mp4", "inspection/r1/v2.webm"]);
+  });
+
   it("returns nothing for a request with no photos", () => {
     expect(collectPhotoKeys(undefined)).toEqual([]);
     expect(collectPhotoKeys({})).toEqual([]);

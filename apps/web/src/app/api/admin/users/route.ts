@@ -11,6 +11,7 @@ import {
 import { childLogger } from "../../../../lib/logger";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { adminUserRoleBodySchema, readAndValidateBody } from "@/lib/validation";
+import { recordAdminRead } from "@/lib/adminReadMetrics";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -88,6 +89,14 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const snapshot = await query.get();
+
+  // Firestore documents only: the `getUsers` calls below read Firebase Auth,
+  // which is a different quota and not what a Firestore cache would save.
+  await recordAdminRead({
+    route: "users",
+    docsRead: snapshot.size,
+    limit: params.limit,
+  });
 
   /*
    * Auth is the source of truth for `emailVerified`; Firestore is not updated when

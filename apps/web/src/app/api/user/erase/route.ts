@@ -266,6 +266,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           additionalNotes: FieldValue.delete(),
           // Pointers are cleared only after R2 confirmed every delete.
           "warehouse.inspectionPhotos": [],
+          "warehouse.inspectionVideos": [],
           "warehouse.photos": [],
           "warehouse.shippingLabel": null,
           erasureRequestId: requestId,

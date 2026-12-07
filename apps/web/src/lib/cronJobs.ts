@@ -37,6 +37,15 @@ export const CRON_JOBS = {
     staleAfterMs: 30 * 60 * MINUTE,
   },
   retentionPurge: { everyMs: 24 * 60 * MINUTE, staleAfterMs: 30 * 60 * MINUTE },
+  /*
+   * Uploads written to R2 but never recorded on a request have no document to
+   * expire them, so this sweep is the only thing that removes them. Missing it
+   * silently means the bucket keeps data the policy says it drops.
+   */
+  inspectionObjectSweep: {
+    everyMs: 24 * 60 * MINUTE,
+    staleAfterMs: 30 * 60 * MINUTE,
+  },
   firestoreBackup: {
     everyMs: 24 * 60 * MINUTE,
     staleAfterMs: 30 * 60 * MINUTE,

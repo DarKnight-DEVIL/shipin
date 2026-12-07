@@ -83,6 +83,12 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "none",
     note: "cron HMAC; the proxy classifies it public so the signature is reached",
   },
+  {
+    path: "/api/admin/compliance/inspection-objects/sweep",
+    audience: "machine",
+    ownership: "none",
+    note: "cron HMAC; deletes only objects older than the grace window that no request references",
+  },
   { path: "/api/admin/customers", audience: "admin", ownership: "any" },
   {
     path: "/api/admin/notifications/broadcast",
@@ -204,6 +210,18 @@ export const POLICY: readonly PolicyEntry[] = [
     path: "/api/admin/requests/[requestId]/warehouse/inspection/photos",
     audience: "admin",
     ownership: "any",
+  },
+  {
+    path: "/api/admin/requests/[requestId]/warehouse/inspection/videos",
+    audience: "admin",
+    ownership: "any",
+    note: "records a clip only after a HEAD confirms the stored type and size",
+  },
+  {
+    path: "/api/admin/requests/[requestId]/warehouse/inspection/videos/[videoId]",
+    audience: "admin",
+    ownership: "any",
+    note: "deletes the object first; the entry is cleared only after storage confirms",
   },
   {
     path: "/api/admin/requests/[requestId]/warehouse/storage-timer",
@@ -343,6 +361,12 @@ export const POLICY: readonly PolicyEntry[] = [
     audience: "admin",
     ownership: "any",
     note: "admin action on the customer prefix; routeAuth classifies it admin via an exact entry",
+  },
+  {
+    path: "/api/r2/upload-url",
+    audience: "admin",
+    ownership: "any",
+    note: "mints a short-lived presigned PUT for an inspection clip; the same admin gate as the photo upload",
   },
   {
     path: "/api/r2/view",

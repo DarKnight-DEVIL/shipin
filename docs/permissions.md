@@ -44,6 +44,7 @@ still rate-limits them.
 | `/api/addresses/[addressId]` | customer | customer | self |  |
 | `/api/addresses/[addressId]/default` | customer | customer | self |  |
 | `/api/admin/analytics` | admin | admin | any |  |
+| `/api/admin/compliance/inspection-objects/sweep` | machine | public | none | cron HMAC; deletes only objects older than the grace window that no request references |
 | `/api/admin/compliance/retention/purge` | machine | public | none | cron HMAC; the proxy classifies it public so the signature is reached |
 | `/api/admin/customers` | admin | admin | any |  |
 | `/api/admin/errors/watch` | machine | public | none | cron HMAC |
@@ -68,6 +69,8 @@ still rate-limits them.
 | `/api/admin/requests/[requestId]/warehouse/checklist` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/warehouse/inspection` | admin | admin | any |  |
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin | admin | any |  |
+| `/api/admin/requests/[requestId]/warehouse/inspection/videos` | admin | admin | any | records a clip only after a HEAD confirms the stored type and size |
+| `/api/admin/requests/[requestId]/warehouse/inspection/videos/[videoId]` | admin | admin | any | deletes the object first; the entry is cleared only after storage confirms |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin | admin | any |  |
 | `/api/admin/requests/quotes/expire` | machine | public | none | cron HMAC |
 | `/api/admin/shipments` | admin | admin | any |  |
@@ -109,6 +112,7 @@ still rate-limits them.
 | `/api/profile` | customer | customer | self |  |
 | `/api/profile/preferences` | customer | customer | self |  |
 | `/api/r2/upload` | admin | admin | any | admin action on the customer prefix; routeAuth classifies it admin via an exact entry |
+| `/api/r2/upload-url` | admin | admin | any | mints a short-lived presigned PUT for an inspection clip; the same admin gate as the photo upload |
 | `/api/r2/view` | customer | customer | self-or-staff | owner reads their photos; a staff read takes the admin gate |
 | `/api/requests` | customer | customer | self |  |
 | `/api/requests/[requestId]/additional-items` | customer | customer | self |  |

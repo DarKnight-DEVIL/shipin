@@ -48,6 +48,9 @@ export default function RequestDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
   const [inspectionUrls, setInspectionUrls] = useState<string[]>([]);
+  const [inspectionVideos, setInspectionVideos] = useState<
+    { url: string; caption?: string }[]
+  >([]);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState(0);
 
@@ -84,9 +87,16 @@ export default function RequestDetailsPage() {
   }, [requestId]);
 
   useEffect(() => {
-    async function loadInspectionPhotos() {
-      if (!request?.warehouse?.inspectionPhotos?.length) {
+    async function loadInspectionMedia() {
+      const photoKeys = request?.warehouse?.inspectionPhotos ?? [];
+      const videos = request?.warehouse?.inspectionVideos ?? [];
+      const videoKeys = videos
+        .map((video) => video.url)
+        .filter((key): key is string => Boolean(key));
+
+      if (photoKeys.length === 0 && videoKeys.length === 0) {
         setInspectionUrls([]);
+        setInspectionVideos([]);
         return;
       }
 
@@ -98,10 +108,10 @@ export default function RequestDetailsPage() {
 
         const appCheckToken = await getAppCheckToken();
 
-        const keys = request.warehouse.inspectionPhotos;
+        const keys = [...photoKeys, ...videoKeys];
 
         // One request for the whole set: the route authorizes the request and
-        // runs its gate once, instead of once per photo.
+        // runs its gate once, instead of once per photo or clip.
         const res = await fetch("/api/r2/view", {
           method: "POST",
           headers: {
@@ -124,16 +134,23 @@ export default function RequestDetailsPage() {
         const urls = data.urls as Record<string, string> | undefined;
 
         setInspectionUrls(
-          keys
+          photoKeys
             .map((key) => urls?.[key])
             .filter((url): url is string => Boolean(url))
         );
+
+        setInspectionVideos(
+          videos.flatMap((video) => {
+            const url = urls?.[video.url];
+            return url ? [{ url, caption: video.caption }] : [];
+          })
+        );
       } catch (error) {
-        console.error("Failed to load inspection photos:", error);
+        console.error("Failed to load inspection media:", error);
       }
     }
 
-    loadInspectionPhotos();
+    loadInspectionMedia();
   }, [request]);
 
   const handleApproveQuote = async () => {
@@ -396,6 +413,36 @@ export default function RequestDetailsPage() {
                 slides={inspectionUrls.map((url) => ({ src: url }))}
                 index={selectedPhoto}
               />
+            </section>
+          )}
+
+          {inspectionVideos.length > 0 && (
+            <section className="app-panel p-5 sm:p-6">
+              <h2 className="app-section-title mb-3.5">Inspection video</h2>
+
+              <div className="space-y-4">
+                {/*
+                  Presigned R2 URL, same as the photos above: it streams
+                  directly from storage, expires in an hour (`r2UrlPolicy.ts`),
+                  and never passes through a serverless function.
+                */}
+                {inspectionVideos.map((video) => (
+                  <figure key={video.url} className="space-y-2">
+                    <video
+                      controls
+                      preload="metadata"
+                      src={video.url}
+                      className="aspect-video w-full rounded-lg bg-black"
+                    />
+
+                    {video.caption && (
+                      <figcaption className="text-sm text-slate-400">
+                        {video.caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </div>
             </section>
           )}
 

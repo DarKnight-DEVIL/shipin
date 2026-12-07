@@ -42,7 +42,9 @@
     "NEXT_PHASE",
     "APP_CHECK_ENFORCEMENT",
     "RATE_LIMIT_STORE_OPTIONAL",
-    "APP_CHECK_ALERT_WEBHOOK_URL"
+    "APP_CHECK_ALERT_WEBHOOK_URL",
+    "ADMIN_READ_METRICS",
+    "ADMIN_READ_METRICS_SAMPLE_RATE"
   ],
   "globalDependencies": [".env*", "apps/*/.env*", "tsconfig.json"],
   "tasks": {

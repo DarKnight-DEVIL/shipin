@@ -39,6 +39,7 @@ export const DYNAMIC_APP_ROUTES: readonly string[] = [
  */
 export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/",
+  "/accessibility",
   "/addresses",
   "/calculator",
   "/cookie-policy",

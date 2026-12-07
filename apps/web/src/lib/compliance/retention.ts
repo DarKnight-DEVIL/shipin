@@ -7,7 +7,7 @@
  * policy table is the only other place to edit.
  */
 
-/** Inspection and packing photos: 24 months after delivery. */
+/** Inspection and packing photos, and inspection clips: 24 months after delivery. */
 export const PHOTO_RETENTION_MONTHS = 24;
 
 /** Support conversations: 24 months after the ticket is resolved. */
@@ -96,12 +96,13 @@ export function isPastRetention(
 }
 
 /**
- * The R2 key for one stored photo entry.
+ * The R2 key for one stored photo or video entry.
  *
  * `warehouse.inspectionPhotos` has held two shapes: a bare key string (what the
  * request page presigns) and an object `{ id, url, caption, uploadedAt }` (what
- * the admin upload route appends). Both must be deletable, and anything else is
- * ignored rather than guessed at.
+ * the admin upload route appends). Inspection clips are always the object shape
+ * (`warehouse.inspectionVideos`), with the key in the same `url` field. Both
+ * must be deletable, and anything else is ignored rather than guessed at.
  */
 export function photoStorageKey(entry: unknown): string | null {
   if (typeof entry === "string") {
@@ -123,6 +124,7 @@ export function collectPhotoKeys(warehouse: unknown): string[] {
 
   const record = warehouse as {
     inspectionPhotos?: unknown;
+    inspectionVideos?: unknown;
     photos?: unknown;
     packingPhotos?: unknown;
     shippingLabel?: unknown;
@@ -132,6 +134,7 @@ export function collectPhotoKeys(warehouse: unknown): string[] {
 
   for (const list of [
     record.inspectionPhotos,
+    record.inspectionVideos,
     record.photos,
     record.packingPhotos,
   ]) {

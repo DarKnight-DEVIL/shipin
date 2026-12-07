@@ -307,6 +307,23 @@ export interface WarehouseChecklist {
   readyForShipment: boolean;
 }
 
+/**
+ * One inspection clip stored in R2.
+ *
+ * `url` is the object key, not a public URL: the customer reads it through
+ * /api/r2/view, which presigns per ownership. The stored metadata comes from a
+ * HEAD of the object at append time (see the warehouse inspection videos
+ * route), so it describes what R2 holds.
+ */
+export interface InspectionVideo {
+  id: string;
+  url: string;
+  caption?: string;
+  sizeBytes?: number;
+  contentType?: string;
+  uploadedAt?: Timestamp;
+}
+
 export interface WarehouseRecord {
   location?: string;
   shelf?: string;
@@ -322,6 +339,7 @@ export interface WarehouseRecord {
 
   // Inspection
   inspectionPhotos?: string[];
+  inspectionVideos?: InspectionVideo[];
 
   // Checklist
   checklist?: WarehouseChecklist;

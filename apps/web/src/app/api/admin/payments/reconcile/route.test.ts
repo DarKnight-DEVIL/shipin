@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
     orders: [] as FakeDoc[],
     requests: [] as FakeDoc[],
     topups: [] as FakeDoc[],
+    pendingCaptures: [] as FakeDoc[],
     transactions: [] as FakeDoc[],
     writes: [] as Array<{ path: string; value: Record<string, unknown> }>,
     /** `system/*` documents, which is where the last verdict is stored. */
@@ -81,9 +82,11 @@ const mocks = vi.hoisted(() => {
           ? state.requests
           : name === "walletTopupOrders"
             ? state.topups
-            : name === "walletTransactions"
-              ? state.transactions
-              : [];
+            : name === "paypalPendingCaptures"
+              ? state.pendingCaptures
+              : name === "walletTransactions"
+                ? state.transactions
+                : [];
 
     const filters: FakeFilter[] = [];
 
@@ -211,6 +214,26 @@ function topupOrder(
   });
 }
 
+/** A capture PayPal reported as PENDING, queued by the webhook. */
+function pendingCapture(
+  overrides: Partial<FakeDoc["fields"]> = {},
+  id = "CAPTURE-P1"
+) {
+  mocks.state.pendingCaptures.push({
+    id,
+    fields: {
+      captureId: id,
+      orderId: "ORDER-1",
+      requestId: "req-1",
+      amount: 104.92,
+      currency: "USD",
+      status: "pending",
+      receivedAt: daysAgo(2),
+      ...overrides,
+    },
+  });
+}
+
 function topupCredit(captureId = "CAPTURE-TOPUP-1") {
   mocks.state.transactions.push({
     id: captureId,
@@ -241,6 +264,7 @@ beforeEach(() => {
   mocks.state.orders = [];
   mocks.state.requests = [];
   mocks.state.topups = [];
+  mocks.state.pendingCaptures = [];
   mocks.state.transactions = [];
   mocks.state.writes = [];
   mocks.state.system = {};
@@ -312,6 +336,7 @@ describe("POST /api/admin/payments/reconcile — agreement", () => {
       paypalPaidRequests: 1,
       completedTopups: 0,
       pendingTopups: 0,
+      pendingCaptures: 0,
     });
   });
 
@@ -470,6 +495,7 @@ describe("POST /api/admin/payments/reconcile — unresolved drift", () => {
       paypalPaidRequests: 0,
       completedTopups: 0,
       pendingTopups: 0,
+      pendingCaptures: 0,
     });
     expect(secondBody.drift).toEqual([
       expect.objectContaining({
@@ -692,6 +718,7 @@ describe("POST /api/admin/payments/reconcile — window and summary", () => {
             paypalPaidRequests: 1,
             completedTopups: 0,
             pendingTopups: 0,
+            pendingCaptures: 0,
           },
           truncated: false,
         }),
@@ -769,6 +796,7 @@ describe("POST /api/admin/payments/reconcile — defensive reads", () => {
       paypalPaidRequests: 2000,
       completedTopups: 0,
       pendingTopups: 0,
+      pendingCaptures: 0,
     });
   });
 
@@ -848,6 +876,7 @@ describe("POST /api/admin/payments/reconcile — wallet top-ups", () => {
     expect(body.checked).toMatchObject({
       completedTopups: 1,
       pendingTopups: 0,
+      pendingCaptures: 0,
     });
   });
 
@@ -1080,6 +1109,72 @@ describe("POST /api/admin/payments/reconcile — carried-case ageing", () => {
       requestId: "req-9",
       firstSeenAt: seen.toISOString(),
     });
+  });
+});
+
+describe("POST /api/admin/payments/reconcile — pending captures", () => {
+  it("reports a capture PayPal left PENDING for more than a day", async () => {
+    // The webhook queued it; PayPal never sent a final delivery. Without this
+    // report the charge exists only in PayPal's dashboard.
+    pendingCapture();
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.code).toBe("PAYMENT_DRIFT");
+    expect(body.checked.pendingCaptures).toBe(1);
+    expect(body.drift).toEqual([
+      expect.objectContaining({
+        kind: "capture_pending_unsettled",
+        captureId: "CAPTURE-P1",
+        orderId: "ORDER-1",
+        requestId: "req-1",
+      }),
+    ]);
+  });
+
+  it("does not report a capture that only just went pending", async () => {
+    pendingCapture({ receivedAt: minutesAgo(30) });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.drift).toEqual([]);
+    // Counted as checked: a window that only saw a pending capture is not
+    // "no activity".
+    expect(body.checked.pendingCaptures).toBe(1);
+    expect(body.noActivity).toBe(false);
+  });
+
+  it("stops reporting once the webhook recorded a final answer", async () => {
+    pendingCapture({ status: "completed", resolvedAt: daysAgo(1) });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.checked.pendingCaptures).toBe(0);
+    expect(body.drift).toEqual([]);
+  });
+
+  it("drops a carried capture case on the run after it was resolved", async () => {
+    // First run reports it and stores the open case.
+    pendingCapture();
+    const first = await POST(signedRequest());
+    expect(first.status).toBe(409);
+
+    // The webhook then records PayPal's final answer; the row leaves the
+    // pending scan, so only the carried-case recheck can retire it.
+    mocks.state.pendingCaptures[0].fields.status = "denied";
+
+    const second = await POST(signedRequest());
+    const secondBody = await second.json();
+
+    expect(second.status).toBe(200);
+    expect(secondBody.drift).toEqual([]);
+    expect(secondBody.carriedForward).toBe(0);
   });
 });
 
