@@ -180,7 +180,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
   }) => {
     // Playwright's default 30s is for fast UI tests; this one signs in, walks
     // a third-party approval flow and captures — all of it external latency.
-    test.setTimeout(480_000);
+    test.setTimeout(300_000);
 
     const idToken = await signIn(request);
     const headers = await apiHeaders(idToken);
