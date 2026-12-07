@@ -422,6 +422,24 @@ describe("POST /api/paypal/capture-order", () => {
     expect(mocks.captureServerError).not.toHaveBeenCalled();
   });
 
+  it("echoes PayPal's issue code on a capture refusal", async () => {
+    mocks.fetch.mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        name: "UNPROCESSABLE_ENTITY",
+        details: [{ issue: "INSTRUMENT_DECLINED" }],
+      }),
+    });
+
+    const response = await POST(request(body));
+
+    expect(response.status).toBe(422);
+    const payload = await response.json();
+    expect(payload.error).toContain("Unable to process payment");
+    expect(payload.code).toBe("INSTRUMENT_DECLINED");
+  });
+
   it("requires a completed PayPal status", async () => {
     mocks.fetch.mockResolvedValue({
       ok: true,

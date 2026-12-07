@@ -265,6 +265,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         {
           success: false,
           error: detail,
+          /*
+           * PayPal's own issue code when it gave one (INSTRUMENT_DECLINED,
+           * ORDER_NOT_APPROVED): the same code PayPal's checkout shows
+           * shoppers, so it is safe to expose, and it lets a failed capture
+           * be diagnosed from outside the server - which is exactly what the
+           * synthetic checkout needs when the sandbox refuses an approval.
+           */
+          ...(captured.code ? { code: captured.code } : {}),
         },
         { status }
       );
