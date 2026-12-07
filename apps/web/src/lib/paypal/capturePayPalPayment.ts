@@ -16,6 +16,9 @@ import type { PaymentFailure } from "./types";
 
 interface PayPalCaptureBody {
   status?: string;
+  /** PayPal error bodies carry a name (e.g. UNPROCESSABLE_ENTITY) and details. */
+  name?: string;
+  details?: Array<{ issue?: string }>;
   purchase_units?: Array<{
     payments?: {
       captures?: Array<{
@@ -74,10 +77,22 @@ export async function capturePayPalPayment({
   if (!paypalResponse.ok) {
     console.error("PayPal capture error:", paypalData);
 
+    /*
+     * PayPal's issue code (e.g. INSTRUMENT_DECLINED, ORDER_NOT_APPROVED) is
+     * the same detail its own checkout surfaces to shoppers, so it is safe to
+     * hand back: the route echoes it in the 4xx body and the synthetic
+     * checkout can diagnose a declined capture from the outside. Without it a
+     * refusal is invisible behind the generic customer message.
+     */
+    const paypalIssue =
+      paypalData.details?.find((detail) => detail.issue)?.issue ??
+      paypalData.name;
+
     return {
       ok: false,
       status: paypalResponse.status,
       error: "Unable to process payment. Please try again.",
+      ...(paypalIssue ? { code: paypalIssue } : {}),
     };
   }
 

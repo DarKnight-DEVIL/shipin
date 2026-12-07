@@ -125,9 +125,27 @@ describe("capturePayPalPayment", () => {
       ok: false,
       status: 422,
       error: "Unable to process payment. Please try again.",
+      code: "UNPROCESSABLE_ENTITY",
     });
     expect(consoleError).toHaveBeenCalledWith("PayPal capture error:", {
       name: "UNPROCESSABLE_ENTITY",
+    });
+  });
+
+  it("surfaces PayPal's specific issue over the body name", async () => {
+    mocks.fetchWithTimeout.mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        name: "UNPROCESSABLE_ENTITY",
+        details: [{ issue: "INSTRUMENT_DECLINED", description: "x" }],
+      }),
+    });
+
+    await expect(capturePayPalPayment(input)).resolves.toMatchObject({
+      ok: false,
+      status: 422,
+      code: "INSTRUMENT_DECLINED",
     });
   });
 
