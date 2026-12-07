@@ -130,6 +130,15 @@ jobs:
           E2E_SEED_CONFIRM: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           E2E_FIXTURE_TTL_HOURS: 0
 
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-checkout-report
+          path: apps/web/playwright-report
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Page on failure
         if: failure()
         env:

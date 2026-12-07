@@ -153,6 +153,17 @@ async function attachFailureShot(page: import("@playwright/test").Page) {
       contentType: "image/png",
     })
     .catch(() => {});
+  // The report lives only on the runner; the CI log is what a person reads.
+  // Where the buyer is and what the page says turns ORDER_NOT_APPROVED from a
+  // guess into a diagnosis.
+  const url = page.url();
+  const text = await page
+    .locator("body")
+    .innerText()
+    .then((t) => t.replace(/\s+/g, " ").slice(0, 500))
+    .catch(() => "<could not read body text>");
+  console.log(`[synthetic-checkout] buyer page after failure: ${url}`);
+  console.log(`[synthetic-checkout] page text: ${text}`);
 }
 
 test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
@@ -246,7 +257,11 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     // ORDER_NOT_APPROVED. If no redirect arrives (no return_url, or the
     // consent click missed), the capture below is still the real verdict; its
     // screenshot shows whatever page the buyer was left on.
-    await page.waitForURL(/PayerID=/, { timeout: 60_000 }).catch(() => {});
+    await page.waitForURL(/PayerID=/, { timeout: 60_000 }).catch(() => {
+      console.log(
+        `[synthetic-checkout] no PayerID redirect within 60s; buyer still on ${page.url()}`
+      );
+    });
     await page.waitForLoadState("domcontentloaded").catch(() => {});
 
     // --- 3. Capture through the app's own route. This is the step the whole
