@@ -57,11 +57,21 @@ jobs:
           # human-triggered run cannot delete anything by accident.
           PATHNAME="/api/admin/compliance/inspection-objects/sweep?dryRun=false"
           SIGNATURE=$(echo -n "POST|${PATHNAME}|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
-          curl --fail-with-body -sS -X POST \
+          # No --fail-with-body: the body is the diagnosis. A 4xx/5xx from the
+          # endpoint names the reason (and the route keeps error bodies small and
+          # secret-free), so the status is checked after the body is captured.
+          status=0
+          curl -sS -X POST \
             -H "x-cron-timestamp: $TIMESTAMP" \
             -H "x-cron-signature: $SIGNATURE" \
             -o "$RESPONSE_FILE" \
-            "${{ secrets.PRODUCTION_URL }}${PATHNAME}"
+            "${{ secrets.PRODUCTION_URL }}${PATHNAME}" || status=$?
+          echo "SWEEP_HTTP_STATUS=$status" >> "$GITHUB_ENV"
+
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The sweep endpoint could not be reached (curl exit $status)."
+            exit "$status"
+          fi
 
       - name: Refuse to read a silent run as clean
         run: |
@@ -77,8 +87,9 @@ jobs:
           # numbers so the job summary says what was actually read.
           success=$(jq -r '.success // false' "$response_file")
           if [ "$success" != "true" ]; then
-            echo "::error::The sweep did not report success; see the body below."
+            echo "::error::The sweep did not report success (HTTP $SWEEP_HTTP_STATUS). Response body:"
             head -c 2000 "$response_file"
+            echo
             exit 1
           fi
 
