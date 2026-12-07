@@ -51,6 +51,7 @@ export const JOB_WORKFLOWS = {
   firestoreBackup: "firestore-backup.yml",
   analyticsDrift: "analytics-drift-cron.yml",
   errorWatch: "error-watch-cron.yml",
+  inspectionObjectSweep: "inspection-object-sweep.yml",
 };
 
 /**

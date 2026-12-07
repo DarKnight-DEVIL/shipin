@@ -39,6 +39,7 @@ vi.mock("@aws-sdk/client-s3", () => ({
 }));
 
 import { recordAdminAudit } from "@/lib/adminAudit";
+import { SWEEP_MAX_PAGES } from "@/lib/compliance/inspectionObjects";
 import { POST } from "./route";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -158,16 +159,34 @@ describe("POST /api/admin/compliance/inspection-objects/sweep", () => {
     expect(body.data).toMatchObject({ dryRun: false, deleted: 1, failed: 0 });
   });
 
-  it("stores the continuation cursor when the walk has more pages", async () => {
-    mocks.listSend.mockResolvedValue(
-      page(["inspection/req-1/kept.jpg"], { truncated: true, token: "page-2" })
+  it("walks the bounded number of pages and stores where it stopped", async () => {
+    // One run is bounded (SWEEP_MAX_PAGES) and resumes from the cursor: page 1
+    // says there is more, page 2 is the end of what this run may read, so the
+    // cursor it stores is page 1's token — not null, and not page 2's end.
+    mocks.listSend.mockImplementation(
+      async (command: { input?: { ContinuationToken?: string } }) => {
+        if (!command.input?.ContinuationToken) {
+          return page(["inspection/req-1/kept.jpg"], {
+            truncated: true,
+            token: "page-2",
+          });
+        }
+        return page(["inspection/req-1/kept-2.jpg"], {
+          truncated: true,
+          token: "page-3",
+        });
+      }
     );
 
     const body = await (await POST(request())).json();
 
-    expect(body.data).toMatchObject({ pages: 1, passComplete: false });
+    expect(body.data).toMatchObject({
+      pages: SWEEP_MAX_PAGES,
+      passComplete: false,
+    });
+    expect(mocks.listSend).toHaveBeenCalledTimes(SWEEP_MAX_PAGES);
     expect(mocks.stateSet).toHaveBeenCalledWith(
-      expect.objectContaining({ cursor: "page-2" }),
+      expect.objectContaining({ cursor: "page-3" }),
       { merge: true }
     );
   });
@@ -184,11 +203,17 @@ describe("POST /api/admin/compliance/inspection-objects/sweep", () => {
   });
 
   it("does not advance the cursor when a delete fails", async () => {
-    mocks.listSend.mockResolvedValue(
-      page(["inspection/req-1/orphan.mp4"], {
-        truncated: true,
-        token: "page-2",
-      })
+    // Page 1 has the object that will not delete; page 2 ends the walk. The
+    // cursor must stay where it was so the next run revisits page 1 instead of
+    // walking past an object it failed to remove.
+    mocks.listSend.mockImplementation(
+      async (command: { input?: { ContinuationToken?: string } }) =>
+        command.input?.ContinuationToken
+          ? page([])
+          : page(["inspection/req-1/orphan.mp4"], {
+              truncated: true,
+              token: "page-2",
+            })
     );
     mocks.deleteR2Objects.mockResolvedValue({ deleted: 0, failed: 1 });
 

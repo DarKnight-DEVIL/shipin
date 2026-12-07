@@ -122,7 +122,10 @@ describe("POST /api/r2/upload-url", () => {
       Bucket: "shipin-bucket",
       Key: payload.key,
       ContentType: "video/mp4",
-      ContentLength: payload.sizeBytes,
+      // Pinned to the declared size: a signature that carries it cannot be
+      // reused for a larger body, which is the whole point of asking for the
+      // size up front (and of capping it).
+      ContentLength: 1024,
       Metadata: { requestid: "req-1" },
     });
     expect(mocks.getSignedUrl).toHaveBeenCalledWith(
