@@ -65,7 +65,31 @@ const settings = {
   firebaseApiKey: env.E2E_FIREBASE_API_KEY ?? "",
   buyerEmail: env.E2E_PAYPAL_BUYER_EMAIL ?? "",
   buyerPassword: env.E2E_PAYPAL_BUYER_PASSWORD ?? "",
+  /** The quote total the seeder wrote; keep in sync with E2E_SEED_GRAND_TOTAL. */
+  grandTotal: Number(env.E2E_SEED_GRAND_TOTAL ?? 100),
 };
+
+/*
+ * What the customer pays for a grandTotal quote, PayPal-only.
+ *
+ * ShipIN does not absorb PayPal's fee (calculateProcessingFee, absorbFee:
+ * false): the client declares the PayPal share up front and the wallet covers
+ * the rest, so a PayPal-only checkout must declare the grossed-up total —
+ * (amount + fixed) / (1 - percentage), computed on integer cents like the
+ * route does. Duplicated here rather than imported because the spec runs
+ * outside the app's tsconfig; if the constants drift, create-order answers
+ * 400 and this comment is where to look.
+ */
+const PAYPAL_PERCENTAGE = 0.044;
+const PAYPAL_FIXED_FEE_CENTS = 30;
+
+function paypalOnlyTotal(grandTotal: number): number {
+  const grandTotalCents = Math.round(grandTotal * 100);
+  const totalCents = Math.round(
+    (grandTotalCents + PAYPAL_FIXED_FEE_CENTS) / (1 - PAYPAL_PERCENTAGE)
+  );
+  return totalCents / 100;
+}
 
 const missing = [
   !isRemoteTarget &&
@@ -153,7 +177,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       headers,
       data: {
         requestId: settings.requestId,
-        amount: 100,
+        amount: paypalOnlyTotal(settings.grandTotal),
         paymentType: "main",
       },
     });
