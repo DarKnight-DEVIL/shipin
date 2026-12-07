@@ -235,11 +235,15 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     await consent.waitFor({ state: "visible", timeout: 90_000 });
     await consent.click();
 
-    // Approval is complete when PayPal stops asking for it. With no return_url
-    // the sandbox parks on a confirmation page; the capture below is the real
-    // proof, and ORDER_NOT_APPROVED from it means this wait was not enough.
+    // Approval is complete when PayPal redirects back out of its checkout:
+    // the return URL carries PayerID= for a completed approval. A fixed sleep
+    // after the click races the SPA's own round trips — the first live run
+    // captured three seconds into the approval and PayPal answered
+    // ORDER_NOT_APPROVED. If no redirect arrives (no return_url, or the
+    // consent click missed), the capture below is still the real verdict; its
+    // screenshot shows whatever page the buyer was left on.
+    await page.waitForURL(/PayerID=/, { timeout: 60_000 }).catch(() => {});
     await page.waitForLoadState("domcontentloaded").catch(() => {});
-    await page.waitForTimeout(3_000);
 
     // --- 3. Capture through the app's own route. This is the step the whole
     // check exists for: real capture at PayPal, real settlement in Firestore.
