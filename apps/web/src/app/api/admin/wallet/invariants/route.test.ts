@@ -814,3 +814,51 @@ describe("POST /api/admin/wallet/invariants — verdict", () => {
     ]);
   });
 });
+
+describe("POST /api/admin/wallet/invariants — documented waivers", () => {
+  it("counts a documented waiver instead of flagging it, and names it", async () => {
+    // The closure was an owner decision recorded on the request: who decided
+    // and when. The sweep does not judge it, but it must not go silent either —
+    // the count and the id stay in the response and the stored verdict.
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 2 },
+      refundDecision: {
+        kind: "waived",
+        decidedBy: "owner",
+        decidedAt: "2026-12-07T09:00:00.000Z",
+        reason: "closure accepted without a PayPal refund",
+      },
+    });
+
+    const response = await POST(signedRequest());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.checked.waivedRefunds).toBe(1);
+    expect(body.waivedRequests).toEqual(["req-1"]);
+    expect(body.drift).toEqual([]);
+    expect(mocks.state.system.walletInvariants.waivedRequestIds).toEqual([
+      "req-1",
+    ]);
+  });
+
+  it("still flags a waiver claim with no decision behind it", async () => {
+    // `kind: "waived"` without who or when is not a decision — it is someone
+    // learning the sweep's vocabulary and using it to silence a real gap.
+    request("req-1", {
+      userId: "w1",
+      status: "refunded",
+      payment: { amount: 2 },
+      refundDecision: { kind: "waived", reason: "trust me" },
+    });
+
+    const response = await POST(signedRequest());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      drift: [expect.objectContaining({ kind: "refund_total_mismatch" })],
+    });
+  });
+});

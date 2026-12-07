@@ -384,6 +384,8 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
   );
 
   const drift: WalletDrift[] = [];
+  // Waived closures, for the same visibility reason as the drift entries.
+  const waived: string[] = [];
 
   /*
    * A truncated ledger or hold scan has an incomplete sum, so every balance
@@ -474,6 +476,26 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
       // over-refund, and flagging it would be noise on every comped request.
       if (paidMinor <= 0) continue;
 
+      /*
+       * A documented waiver is an owner decision recorded on the request: this
+       * closure was accepted without the money moving, and the record says who
+       * decided and why. The sweep does not judge it — but it does not stay
+       * silent either: waived requests are counted in `checked.waivedRefunds`
+       * and named in the response, so the number of closures that returned no
+       * money is always visible. A waiver written without a decision date does
+       * not count and is still flagged.
+       */
+      const decision = request.get("refundDecision");
+      if (
+        typeof decision === "object" &&
+        decision !== null &&
+        (decision as Record<string, unknown>).kind === "waived" &&
+        typeof (decision as Record<string, unknown>).decidedAt === "string"
+      ) {
+        waived.push(request.id);
+        continue;
+      }
+
       const userId = request.get("userId");
       const owner = typeof userId === "string" && userId ? userId : "unknown";
       const paid = toDecimal(paidMinor);
@@ -507,6 +529,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
     activeHolds: activeHolds.matched,
     holds: holds.docs.length,
     refundedRequests: refunded.docs.length,
+    waivedRefunds: waived.length,
   };
 
   await adminDb
@@ -522,6 +545,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
       driftTruncated: truncated
         ? Boolean(previousRun.get("driftTruncated"))
         : drift.length > MAX_STORED_DRIFT,
+      ...(waived.length > 0 ? { waivedRequestIds: waived } : {}),
       truncated,
       truncation,
     });
@@ -539,6 +563,10 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
         : undefined,
     checked,
     drift,
+    // Waived closures stay visible in the response and the stored verdict: an
+    // owner decision to close without paying is a fact about the business, not
+    // a silence the sweep should learn to keep.
+    ...(waived.length > 0 ? { waivedRequests: waived } : {}),
     driftTruncated: drift.length > MAX_STORED_DRIFT,
     truncated,
     ...(truncated ? { truncation } : {}),
