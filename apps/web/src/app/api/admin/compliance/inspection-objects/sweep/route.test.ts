@@ -25,6 +25,7 @@ vi.mock("@/lib/firebaseAdmin", () => ({
 vi.mock("@/lib/r2", () => ({
   getR2Client: () => ({ send: mocks.listSend }),
   getR2BucketName: () => "shipin-bucket",
+  getR2EndpointHost: () => "account-123.r2.cloudflarestorage.com",
 }));
 vi.mock("@/lib/r2Delete", () => ({
   deleteR2Objects: mocks.deleteR2Objects,
@@ -239,7 +240,9 @@ describe("a staged failure names the step", () => {
       success: false,
       code: "SWEEP_STAGE_FAILED",
       stage: "list_objects",
-      detail: "AccessDenied: list denied",
+      // The endpoint host prefixes the reason: a jurisdiction or typo mistake
+      // in R2_ENDPOINT is invisible without it.
+      detail: "account-123.r2.cloudflarestorage.com: AccessDenied: list denied",
     });
   });
 });

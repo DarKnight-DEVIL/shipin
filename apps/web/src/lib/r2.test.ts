@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   serverEnv: {
     R2_ACCOUNT_ID: "account-123",
     R2_ACCESS_KEY_ID: "access-key",
-    R2_SECRET_ACCESS_KEY: "secret-key",
+    R2_SECRET_ACCESS_KEY: "mock-secret-key",
     R2_BUCKET_NAME: "shipin-bucket",
     R2_REGION: "auto",
     R2_ENDPOINT: "",
@@ -54,7 +54,7 @@ describe("getR2Client", () => {
       endpoint: "https://account-123.r2.cloudflarestorage.com",
       credentials: {
         accessKeyId: "access-key",
-        secretAccessKey: "secret-key",
+        secretAccessKey: "mock-secret-key",
       },
     });
   });
@@ -88,5 +88,40 @@ describe("getR2Client", () => {
 
     expect(second).toBe(first);
     expect(mocks.S3Client).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getR2EndpointHost", () => {
+  it("falls back to the account endpoint hostname", async () => {
+    const { getR2EndpointHost } = await loadModule();
+
+    expect(getR2EndpointHost()).toBe("account-123.r2.cloudflarestorage.com");
+  });
+
+  it("reports the configured endpoint's host, for a jurisdiction bucket", async () => {
+    mocks.serverEnv.R2_ENDPOINT =
+      "https://account-123.apac.r2.cloudflarestorage.com";
+
+    try {
+      const { getR2EndpointHost } = await loadModule();
+
+      expect(getR2EndpointHost()).toBe(
+        "account-123.apac.r2.cloudflarestorage.com"
+      );
+    } finally {
+      mocks.serverEnv.R2_ENDPOINT = "";
+    }
+  });
+
+  it("surfaces a malformed endpoint instead of throwing", async () => {
+    mocks.serverEnv.R2_ENDPOINT = "not a url";
+
+    try {
+      const { getR2EndpointHost } = await loadModule();
+
+      expect(getR2EndpointHost()).toBe("not a url");
+    } finally {
+      mocks.serverEnv.R2_ENDPOINT = "";
+    }
   });
 });

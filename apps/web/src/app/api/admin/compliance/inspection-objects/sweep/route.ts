@@ -5,7 +5,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyCronRequest } from "@/lib/cronAuth";
 import { withCronHeartbeat } from "@/lib/cronHeartbeat";
 import { recordAdminAudit } from "@/lib/adminAudit";
-import { getR2BucketName, getR2Client } from "@/lib/r2";
+import { getR2BucketName, getR2Client, getR2EndpointHost } from "@/lib/r2";
 import { deleteR2Objects } from "@/lib/r2Delete";
 import { collectPhotoKeys } from "@/lib/compliance/retention";
 import {
@@ -246,8 +246,10 @@ const sweepWithStages = async (request: Request): Promise<Response> => {
           code: "SWEEP_STAGE_FAILED",
           stage: error.stage,
           // Safe to publish: R2 and Firestore messages name the operation and
-          // the reason, not the data or a signed URL.
-          detail: error.message.slice(0, 300),
+          // the reason, not the data or a signed URL. The endpoint host is
+          // configuration, not a secret - a jurisdiction or typo mistake in
+          // R2_ENDPOINT is invisible without it (TLS failures name no host).
+          detail: `${getR2EndpointHost()}: ${error.message.slice(0, 300)}`,
         },
         { status: 500, headers: NO_STORE }
       );
