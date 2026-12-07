@@ -77,7 +77,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 
 ## Routes
 
-92 route handlers:
+96 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -85,6 +85,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/addresses/[addressId]` | customer |
 | `/api/addresses/[addressId]/default` | customer |
 | `/api/admin/analytics` | admin |
+| `/api/admin/compliance/inspection-objects/sweep` | public |
 | `/api/admin/compliance/retention/purge` | public |
 | `/api/admin/customers` | admin |
 | `/api/admin/errors/watch` | public |
@@ -109,6 +110,8 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/admin/requests/[requestId]/warehouse/checklist` | admin |
 | `/api/admin/requests/[requestId]/warehouse/inspection` | admin |
 | `/api/admin/requests/[requestId]/warehouse/inspection/photos` | admin |
+| `/api/admin/requests/[requestId]/warehouse/inspection/videos` | admin |
+| `/api/admin/requests/[requestId]/warehouse/inspection/videos/[videoId]` | admin |
 | `/api/admin/requests/[requestId]/warehouse/storage-timer` | admin |
 | `/api/admin/requests/quotes/expire` | public |
 | `/api/admin/shipments` | admin |
@@ -150,6 +153,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/profile` | customer |
 | `/api/profile/preferences` | customer |
 | `/api/r2/upload` | admin |
+| `/api/r2/upload-url` | admin |
 | `/api/r2/view` | customer |
 | `/api/requests` | customer |
 | `/api/requests/[requestId]/additional-items` | customer |

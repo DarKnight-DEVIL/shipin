@@ -485,6 +485,7 @@ while a run whose upload failed stays stale instead of claiming a backup.
 | Firestore backup (`firestore-backup.yml` → `npm run backup:firestore`) | nightly 02:40 UTC, GitHub Actions | the run goes red and posts to `ALERT_WEBHOOK_URL`; a *skipped* run leaves `firestoreBackup` in `system/cronHeartbeats` older than 30 hours, which `/api/health` reports as stale |
 | Analytics counters (`analytics-drift-cron.yml` → `npm run check:analytics-counters -- --heartbeat=analyticsDrift`) | daily 04:05 UTC, GitHub Actions | migration 009 recomputes `analytics/current`, every month and every customer counter from `requests` and compares field by field, writing nothing; any difference exits non-zero, so the run goes red and posts the drift list to `ALERT_WEBHOOK_URL` and the job summary. A missing summary reports `analytics/current is missing`. A successful check records `analyticsDrift` in `system/cronHeartbeats`, so a *skipped* run goes stale in `/api/health` and the watchdog re-dispatches it; the run also fails if it scanned 0 requests, because a wrong project reads exactly like a clean one. The repair is manual: `npm run migrate -- 009-analytics-counters` rewrites the counters from `requests` |
 | Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` || Error watch (`error-watch-cron.yml` → `POST /api/admin/errors/watch`) | every 15 min at 9/24/39/54 past, GitHub Actions | 409 `THRESHOLD_BREACH` when `PAYPAL_CAPTURE_ORDER_5XX` or `PAYPAL_WEBHOOK_INVALID_SIGNATURE` reached its threshold in the ten-minute counter window (`ERROR_WATCH_CAPTURE_5XX_THRESHOLD` / `ERROR_WATCH_WEBHOOK_SIGNATURE_THRESHOLD`, default 2; `ERROR_WATCH_EMAIL_THRESHOLD` / `ERROR_WATCH_WHATSAPP_THRESHOLD`, default 1 for the delivery providers; `ERROR_WATCH_STORE_MISSING_THRESHOLD`, default 1, when production is running without a shared rate-limit store); 500 `COUNTS_UNREADABLE` when the shared Redis counters could not be read, because "no breaches" on an unreadable store is how the outage hides. Individual failures also page once per class through `captureServerError`; this page means the *count* crossed its threshold. Thresholds are absolute counts, not a percentage — see the route docblock for why. A clean run records `errorWatch` in `system/cronHeartbeats` |
+| Inspection object sweep (`inspection-object-sweep.yml` → `POST /api/admin/compliance/inspection-objects/sweep?dryRun=false`) | daily 03:10 UTC, GitHub Actions | deletes R2 objects under `inspection/` that no request document references and that are older than the 24-hour grace window; the run goes red on a delete failure and posts to `ALERT_WEBHOOK_URL`. A *skipped* run leaves `inspectionObjectSweep` stale in `/api/health`, because unreferenced uploads have no document to expire them and this is the only thing that removes them |
 | Synthetic checkout (`synthetic-checkout-cron.yml`) | nightly 02:17 UTC, GitHub Actions, against staging | the run goes red and posts to `ALERT_WEBHOOK_URL`; the Playwright report attaches a screenshot of the PayPal page when the approval step is the failure. It **skips with a `::warning::` and a job summary** while its secrets are unset, and the watchdog re-dispatches it from run history when a schedule starves — it records no heartbeat, because it writes staging, not production |
 
 **What proves the wallet rail.** `apps/web/tests/rules/wallet-path.test.ts`
@@ -1111,7 +1112,8 @@ them: every inspection photo and support transcript was kept forever.
   Same `CRON_SECRET` timestamp + HMAC scheme as the quote sweep; the endpoint is
   `public` in `routeAuth.ts` because GitHub Actions has no Firebase session.
 - **Deletes:** R2 objects referenced by `warehouse.inspectionPhotos`,
-  `warehouse.photos` and `warehouse.shippingLabel` for requests delivered more
+  `warehouse.inspectionVideos`, `warehouse.photos` and `warehouse.shippingLabel`
+  for requests delivered more
   than 24 months ago (then clears those pointers and stamps
   `retention.photosPurgedAt`); `supportTickets` documents — with their
   `supportMessages` — resolved more than 24 months ago.
@@ -1142,6 +1144,123 @@ curl -sS -X POST -H "x-cron-timestamp: $TS" -H "x-cron-signature: $SIG" \
 The response reports `photos` and `support` counts plus `passComplete`. An empty
 run with `scanned: 0` on both is the healthy steady state; a run where
 `objectsFailed` keeps growing means R2 credentials or bucket policy are wrong.
+
+## 10a. Inspection clip uploads fail in the browser, not the server (R2 CORS)
+
+Clips are PUT from the browser to a presigned R2 URL (`/api/r2/upload-url`), so
+the bucket needs a CORS rule allowing `PUT` from the site origin with
+`Content-Type` in the allowed headers. The rule lives in Cloudflare and nowhere
+in this repository; it is documented in `DEPLOYMENT.md` →
+*Cloudflare R2 bucket setup*. A new environment can be fully provisioned —
+credentials valid, routes deployed, panel rendered — and still have every clip
+upload fail, because the browser refuses the request before it is sent.
+
+**What the failure looks like**
+
+| Signal | Meaning |
+| --- | --- |
+| Toast: "Unable to upload the inspection clip. The upload could not reach storage." | The presigned PUT was blocked. CORS, not credentials |
+| Browser console: `blocked by CORS policy` on `…r2.cloudflarestorage.com/…` | The rule is missing or the origin is not listed |
+| No new object under `inspection/<requestId>/` | Confirms nothing was written; the request document is unchanged, so there is no half-recorded clip |
+| `/api/r2/upload-url` answers 200 with a `key` and `uploadUrl` | The server side is healthy — the failure is downstream of it |
+
+**What it is not.** A 500 from `/api/r2/upload-url` ("Unable to prepare the video
+upload.") is a credential or signing problem and affects presigned reads too; a
+`400 VIDEO_NOT_UPLOADED` from the append route means the PUT reached a different
+key than the one recorded. CORS never produces either.
+
+**Verification is only meaningful from a browser.** `curl` bypasses CORS
+entirely, so a scripted PUT plus a successful append HEAD will happily record a
+clip that the admin panel cannot upload. Use the panel, or run the preflight
+check against the bucket:
+
+```bash
+cd apps/web
+npm run check:r2-cors -- --origin https://shipin.example.com
+```
+
+It exits non-zero with the rule to paste when the origin, `PUT` or `Content-Type`
+is missing from the response, and passes silently otherwise. Add
+`http://localhost:3000` to the rule for local work.
+
+Photos are unaffected: `/api/r2/upload` proxies those bytes through the function,
+so no preflight is involved. Reads are unaffected too — the presigned GET is
+loaded by `<img>`/`<video>`, which do not require CORS.
+
+## 10b. Unreferenced inspection objects (uploads with no document)
+
+A clip or photo is written to R2 before it is recorded on a request, so there is
+a window — and a failure mode — in which an object exists with nothing pointing
+at it: the browser PUT succeeded and the append call never ran, or a rejected
+upload's delete failed. The retention purge works from documents, so it can
+never see these, and they would sit in the bucket forever. That is a breach of
+the 24-month storage period and of the erasure promise, not merely a cost.
+
+**What removes them:** `.github/workflows/inspection-object-sweep.yml`, daily at
+03:10 UTC, calling `POST /api/admin/compliance/inspection-objects/sweep` with
+`?dryRun=false` and the same `CRON_SECRET` timestamp + HMAC scheme as the purge.
+
+**Rules that make the deletion safe, in order:**
+
+- **24-hour grace** (`INSPECTION_ORPHAN_GRACE_MS`): a presigned PUT lives five
+  minutes and an append follows immediately, so anything younger than a day is
+  treated as an upload still in progress.
+- **"Referenced" means the exact key is listed** in `warehouse.inspectionPhotos`,
+  `warehouse.inspectionVideos`, `warehouse.photos`, `warehouse.packingPhotos` or
+  `warehouse.shippingLabel` — read through the same `collectPhotoKeys()` the
+  purge uses. A request document merely *existing* is not enough: an upload that
+  was never appended belongs to a real request and is exactly what this finds.
+- **Bounded walk**: at most four pages of 250 keys per run, resuming from a
+  cursor in `system/inspectionObjectSweep`; the cursor is cleared when a pass
+  completes, and is **not advanced when a delete fails**, so the same page is
+  retried instead of walked past.
+- **Dry run by default**: `?dryRun=false` is required to delete, so a manual call
+  without it only reports. Each run writes one `adminAuditLog` row
+  (`compliance.inspection_object_sweep`) with the counts, the page count, the
+  cursor state and whether it was a dry run.
+
+- **Lifecycle rule backstop**: An R2 bucket lifecycle rule on the `inspection/`
+  prefix expires objects after 730 days (24 months), the published Privacy Policy
+  retention period. This is a complementary backstop to the daily sweep — it
+  does not delete live referenced objects, but guarantees that anything the sweep
+  misses (a failed delete, a skipped cron run, a bucket restored from backup)
+  cannot accumulate past the retention period. Configure it in the Cloudflare
+  dashboard (R2 → bucket → Settings → Object lifecycle rules) or via the S3 API:
+
+  ```json
+  {
+    "Rules": [
+      {
+        "ID": "inspection-retention-24m",
+        "Filter": { "Prefix": "inspection/" },
+        "Expiration": { "Days": 730 },
+        "Status": "Enabled"
+      }
+    ]
+  }
+  ```
+
+  Because the lifecycle rule is age-based and not reference-aware, it only
+  kicks in at 24 months — well after the sweep has had many chances to reclaim
+  the object. It never deletes live inspection photos or clips, which are always
+  referenced by a request document and are also covered by the daily sweep once
+  the request is purged.
+
+Manual dry run against production:
+
+```bash
+TS=$(date +%s%3N)
+PATHNAME=/api/admin/compliance/inspection-objects/sweep
+SIG=$(printf '%s|' "POST|$PATHNAME|$TS|" | openssl dgst -sha256 -hmac "$CRON_SECRET" | sed 's/^.* //')
+curl -sS -X POST -H "x-cron-timestamp: $TS" -H "x-cron-signature: $SIG" \
+  "$PRODUCTION_URL$PATHNAME"
+```
+
+The response reports `scanned`, `tooYoung`, `candidates`, `referenced`,
+`orphans`, `deleted`, `failed` and `orphanKeys` (first 50). A healthy steady
+state is `orphans: 0`; a number that keeps growing means the append step is
+failing in the browser — check the CORS rule in §10a before treating it as a
+storage problem.
 
 ## 11. Credential rotation
 

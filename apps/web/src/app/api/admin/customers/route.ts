@@ -9,6 +9,7 @@ import {
   parseAdminPageParams,
   toAdminPage,
 } from "@/lib/adminPagination";
+import { recordAdminRead } from "@/lib/adminReadMetrics";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -124,7 +125,16 @@ async function handleGetCustomers(request: NextRequest): Promise<NextResponse> {
 
   const usersSnap = await usersQuery.get();
 
-  const walletMap = await loadWalletBalances(usersSnap.docs.map((d) => d.id));
+  const walletReads = await loadWalletBalances(usersSnap.docs.map((d) => d.id));
+  const walletMap = walletReads.balances;
+
+  // Counts the wallet `in` queries too: this page is the one that reads two
+  // collections, so user documents alone would understate its cost.
+  await recordAdminRead({
+    route: "customers",
+    docsRead: usersSnap.size + walletReads.docsRead,
+    limit: params.limit,
+  });
 
   const page = toAdminPage(usersSnap.docs, params.limit, (doc) => {
     const d = doc.data() as Record<string, unknown>;
@@ -156,10 +166,10 @@ const IN_QUERY_CHUNK = 30;
 
 async function loadWalletBalances(
   userIds: string[]
-): Promise<Map<string, number>> {
+): Promise<{ balances: Map<string, number>; docsRead: number }> {
   const walletMap = new Map<string, number>();
 
-  if (userIds.length === 0) return walletMap;
+  if (userIds.length === 0) return { balances: walletMap, docsRead: 0 };
 
   const chunks: string[][] = [];
   for (let i = 0; i < userIds.length; i += IN_QUERY_CHUNK) {
@@ -172,7 +182,11 @@ async function loadWalletBalances(
     )
   );
 
+  let docsRead = 0;
+
   for (const snapshot of snapshots) {
+    docsRead += snapshot.size;
+
     for (const doc of snapshot.docs) {
       // ADR-0008: read either representation; the admin list only displays it.
       const bal = toDecimal(storedMinor(doc.data(), "balance"));
@@ -182,7 +196,7 @@ async function loadWalletBalances(
     }
   }
 
-  return walletMap;
+  return { balances: walletMap, docsRead };
 }
 
 export const GET = async (request: NextRequest): Promise<NextResponse> => {

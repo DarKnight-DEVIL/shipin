@@ -610,11 +610,15 @@ describe("POST /api/webhook", () => {
 
     await POST(request(captureEvent()));
 
-    // The claim is its own transaction, so the ordering guarantee is checked on the
-    // settlement's documents only.
-    const settlementOps = mocks.ops.filter(
-      (op) => !op.slice(op.indexOf(":") + 1).startsWith("paypalWebhookEvents/")
-    );
+    // The claim and the pending-capture resolution are their own transactions, so
+    // the ordering guarantee is checked on the settlement's documents only.
+    const settlementOps = mocks.ops.filter((op) => {
+      const path = op.slice(op.indexOf(":") + 1);
+      return (
+        !path.startsWith("paypalWebhookEvents/") &&
+        !path.startsWith("paypalPendingCaptures/")
+      );
+    });
     const firstWrite = settlementOps.findIndex((op) => op.startsWith("write:"));
     const lastRead = settlementOps.reduce(
       (last, op, index) => (op.startsWith("read:") ? index : last),
@@ -1106,5 +1110,109 @@ describe("POST /api/webhook", () => {
       code: "INVALID_SIGNATURE",
     });
     expect(mocks.verifyPayPalWebhook).not.toHaveBeenCalled();
+  });
+
+  describe("PAYMENT.CAPTURE.PENDING", () => {
+    const pendingEvent = (resource: Record<string, unknown> = {}) => ({
+      id: "EV-PENDING-1",
+      event_type: "PAYMENT.CAPTURE.PENDING",
+      resource: {
+        id: "CAPTURE-P1",
+        amount: { value: "104.92", currency_code: "usd" },
+        supplementary_data: { related_ids: { order_id: "ORDER-1" } },
+        ...resource,
+      },
+    });
+
+    it("queues the capture with its order and request for the daily reconciler", async () => {
+      seedOrder();
+      seedRequest();
+
+      const response = await POST(request(pendingEvent()));
+
+      expect(response.status).toBe(200);
+      expect(mocks.docs["paypalPendingCaptures/CAPTURE-P1"]).toMatchObject({
+        captureId: "CAPTURE-P1",
+        orderId: "ORDER-1",
+        requestId: "req-1",
+        amount: 104.92,
+        currency: "USD",
+        status: "pending",
+      });
+    });
+
+    it("does not restart the age of a capture PayPal already queued", async () => {
+      seedOrder();
+      seedRequest();
+      mocks.docs["paypalPendingCaptures/CAPTURE-P2"] = {
+        status: "pending",
+        receivedAt: "FIRST-SEEN",
+        orderId: "ORDER-1",
+        requestId: "req-1",
+      };
+
+      await POST(
+        request({
+          ...pendingEvent({ id: "CAPTURE-P2" }),
+          id: "EV-PENDING-2",
+        })
+      );
+
+      expect(mocks.docs["paypalPendingCaptures/CAPTURE-P2"]).toMatchObject({
+        receivedAt: "FIRST-SEEN",
+      });
+    });
+
+    it("marks the queued capture completed when the settlement succeeds", async () => {
+      seedOrder();
+      seedRequest();
+      mocks.docs["paypalPendingCaptures/CAPTURE-1"] = {
+        status: "pending",
+        receivedAt: "FIRST-SEEN",
+        orderId: "ORDER-1",
+        requestId: "req-1",
+      };
+
+      const response = await POST(request(captureEvent()));
+
+      expect(response.status).toBe(200);
+      expect(mocks.docs["paypalPendingCaptures/CAPTURE-1"]).toMatchObject({
+        status: "completed",
+      });
+    });
+
+    it("marks a denied capture denied so it stops being reported", async () => {
+      mocks.docs["paypalPendingCaptures/CAPTURE-3"] = {
+        status: "pending",
+        receivedAt: "FIRST-SEEN",
+      };
+
+      const response = await POST(
+        request({
+          id: "EV-DENIED-1",
+          event_type: "PAYMENT.CAPTURE.DENIED",
+          resource: { id: "CAPTURE-3" },
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(mocks.docs["paypalPendingCaptures/CAPTURE-3"]).toMatchObject({
+        status: "denied",
+        receivedAt: "FIRST-SEEN",
+      });
+    });
+
+    it("acknowledges a PENDING body without a capture id instead of retrying forever", async () => {
+      const response = await POST(
+        request({
+          id: "EV-PENDING-NOID",
+          event_type: "PAYMENT.CAPTURE.PENDING",
+          resource: { amount: { value: "1.00", currency_code: "USD" } },
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(mocks.captureServerError).toHaveBeenCalled();
+    });
   });
 });

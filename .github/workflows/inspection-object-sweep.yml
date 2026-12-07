@@ -1,0 +1,134 @@
+name: Inspection Object Sweep
+
+# Uploads written straight to R2 that were never recorded on a request have no
+# document to expire them, so the retention purge can never see them. This job is
+# the only thing that removes that class of object — without it, storage keeps
+# data the Privacy Policy says is deleted.
+
+on:
+  schedule:
+    # 03:10 UTC daily — after the retention purge (02:40), so objects the purge
+    # has just unreferenced are picked up on the following run, not this one.
+    - cron: "10 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep-inspection-objects:
+    name: Sweep unreferenced inspection objects
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify required secrets
+        env:
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          missing=""
+
+          if [ -z "$PRODUCTION_URL" ]; then missing="$missing PRODUCTION_URL"; fi
+          if [ -z "$CRON_SECRET" ]; then missing="$missing CRON_SECRET"; fi
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. The inspection object sweep cannot run, so unreferenced uploads stay in the bucket forever."
+            exit 1
+          fi
+
+          case "$PRODUCTION_URL" in
+            https://*) ;;
+            *)
+              echo "::error::PRODUCTION_URL must be an https:// URL (got a value without that scheme)."
+              exit 1
+              ;;
+          esac
+
+      - name: Call the sweep endpoint
+        run: |
+          RESPONSE_FILE="$RUNNER_TEMP/inspection-sweep-response.json"
+          echo "SWEEP_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"
+          TIMESTAMP=$(date +%s%3N)
+          PAYLOAD=""
+          PATHNAME="/api/admin/compliance/inspection-objects/sweep"
+          SIGNATURE=$(echo -n "POST|${PATHNAME}|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          # dryRun=false is required: the endpoint reports by default so a
+          # human-triggered run cannot delete anything by accident.
+          curl --fail-with-body -sS -X POST \
+            -H "x-cron-timestamp: $TIMESTAMP" \
+            -H "x-cron-signature: $SIGNATURE" \
+            -o "$RESPONSE_FILE" \
+            "${{ secrets.PRODUCTION_URL }}${PATHNAME}?dryRun=false"
+
+      - name: Refuse to read a silent run as clean
+        run: |
+          response_file="${SWEEP_RESPONSE_FILE:-}"
+
+          if [ ! -f "$response_file" ]; then
+            echo "::error::The sweep returned no response body, so nothing can be concluded from this run."
+            exit 1
+          fi
+
+          # `scanned: 0` is not proof of a clean bucket: a wrong bucket name,
+          # a rotated credential or an empty listing all report it. Publish the
+          # numbers so the job summary says what was actually read.
+          success=$(jq -r '.success // false' "$response_file")
+          if [ "$success" != "true" ]; then
+            echo "::error::The sweep did not report success; see the body below."
+            head -c 2000 "$response_file"
+            exit 1
+          fi
+
+          scanned=$(jq -r '.data.scanned // "missing"' "$response_file")
+          deleted=$(jq -r '.data.deleted // "missing"' "$response_file")
+          failed=$(jq -r '.data.failed // "missing"' "$response_file")
+          orphans=$(jq -r '.data.orphans // "missing"' "$response_file")
+          pages=$(jq -r '.data.pages // "missing"' "$response_file")
+          complete=$(jq -r '.data.passComplete // "missing"' "$response_file")
+
+          if [ "$scanned" = "missing" ] || [ "$pages" = "missing" ]; then
+            echo "::error::The response carries no scan counts, so this run proves nothing about the bucket."
+            exit 1
+          fi
+
+          {
+            echo "### Inspection object sweep"
+            echo ""
+            echo "| reading | value |"
+            echo "| --- | --- |"
+            echo "| pages walked | $pages |"
+            echo "| objects scanned | $scanned |"
+            echo "| orphans found | $orphans |"
+            echo "| deleted | $deleted |"
+            echo "| delete failures | $failed |"
+            echo "| pass complete | $complete |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "scanned $scanned object(s) over $pages page(s); $orphans orphan(s), $deleted deleted, $failed failed."
+
+      - name: Report a failed run
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          {
+            echo "### Inspection object sweep failed"
+            echo ""
+            echo "Uploads that were written to R2 but never recorded on a request"
+            echo "were not removed on this run, so the bucket is retaining objects"
+            echo "no retention rule can reach. Scheduled runs can be delayed or"
+            echo "skipped by GitHub - check the run history before assuming the"
+            echo "endpoint is down."
+            echo ""
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then
+            echo "::error::ALERT_WEBHOOK_URL is not set, so this failure reached nobody. Configure the repository secret (see DEPLOYMENT.md -> Cron alerting)."
+            exit 1
+          fi
+
+          node scripts/cron-alert.mjs \
+            --title "Inspection object sweep failed" \
+            --detail "The cursor only advances on a clean pass, so the next run retries the same objects rather than skipping them. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --color red

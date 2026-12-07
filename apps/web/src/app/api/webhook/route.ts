@@ -17,6 +17,10 @@ import { deliverNotificationOutboxEntry } from "@/lib/notifications/outbox";
 import { roundMoney, sameCents, toNumber } from "@/lib/paypal/amounts";
 import { settleMainPayment } from "@/lib/paypal/settleMainPayment";
 import { settleAdditionalItemPayment } from "@/lib/paypal/settlement";
+import {
+  recordPendingCapture,
+  resolvePendingCapture,
+} from "@/lib/paypal/pendingCaptures";
 
 // PayPal Webhook ID from the developer dashboard.
 // Should be set in environment variables: PAYPAL_WEBHOOK_ID
@@ -319,14 +323,38 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   // Process the event
   try {
     switch (event.event_type) {
-      case "PAYMENT.CAPTURE.COMPLETED":
-        await handleCaptureCompleted(event.resource as Record<string, unknown>);
+      case "PAYMENT.CAPTURE.COMPLETED": {
+        const capture = event.resource as Record<string, unknown>;
+        await handleCaptureCompleted(capture);
+        // PayPal's final answer: stop reporting the capture as in flight. Only
+        // after settlement succeeded — a throw above leaves the row pending so
+        // the next delivery (or the reconciler) still sees the gap.
+        await resolvePendingCapture(captureIdOf(capture), "completed");
+        break;
+      }
+
+      case "PAYMENT.CAPTURE.PENDING":
+        // Queue it: the daily reconciler reads this collection, and without the
+        // row a capture PayPal resolves without a COMPLETED delivery is invisible
+        // on our side.
+        await handleCapturePending(
+          event.resource as Record<string, unknown>,
+          eventId
+        );
         break;
 
       case "PAYMENT.CAPTURE.DENIED":
+        await resolvePendingCapture(
+          captureIdOf(event.resource as Record<string, unknown>),
+          "denied"
+        );
+        break;
+
       case "PAYMENT.CAPTURE.REFUNDED":
-      case "PAYMENT.CAPTURE.PENDING":
-        // Log but don't auto-process these
+        await resolvePendingCapture(
+          captureIdOf(event.resource as Record<string, unknown>),
+          "refunded"
+        );
         break;
 
       case "BILLING.SUBSCRIPTION.CANCELLED":
@@ -394,6 +422,85 @@ interface PayPalCapture {
   links?: Array<{ rel?: string; href?: string }>;
 }
 
+/** PayPal's order reference on a capture, from related_ids or the `order` link. */
+function orderIdFromCapture(capture: PayPalCapture): string {
+  return (
+    capture.supplementary_data?.related_ids?.order_id ||
+    capture.links
+      ?.find((l) => l.rel === "order")
+      ?.href?.split("/")
+      .pop() ||
+    ""
+  );
+}
+
+/** The capture id, trimmed, or "" when the body has no usable one. */
+function captureIdOf(capture: unknown): string {
+  if (typeof capture !== "object" || capture === null) return "";
+
+  const id = (capture as { id?: unknown }).id;
+  return typeof id === "string" ? id.trim() : "";
+}
+
+/**
+ * Queue a capture PayPal has not finished deciding.
+ *
+ * `PAYMENT.CAPTURE.PENDING` used to be acknowledged and dropped, so a capture
+ * that PayPal later resolved without a `COMPLETED` delivery (a review, a
+ * dashboard refund) left the customer charged with nothing on our side to
+ * reconcile. The row is keyed by capture id, so a duplicate delivery neither
+ * adds a second entry nor resets the age the reconciler measures.
+ *
+ * A PENDING body without a capture id cannot be queued under a stable key. It is
+ * not a settlement, so it is reported and acknowledged rather than retried
+ * forever: PayPal's final delivery still reaches us if the capture proceeds.
+ */
+async function handleCapturePending(
+  capture: Record<string, unknown>,
+  eventId: string
+) {
+  const captureId = captureIdOf(capture);
+
+  if (!captureId) {
+    void captureServerError(
+      new Error("PENDING PayPal capture without a capture id."),
+      {
+        category: "payment-settlement",
+        severity: "warning",
+        code: "PAYPAL_PENDING_CAPTURE_MISSING_ID",
+        context: { eventId },
+      }
+    );
+    return;
+  }
+
+  const paypalCapture = capture as PayPalCapture;
+  const orderId = orderIdFromCapture(paypalCapture);
+  let requestId = "";
+
+  if (orderId) {
+    const paymentOrderSnapshot = await adminDb
+      .collection("paypalPaymentOrders")
+      .doc(orderId)
+      .get();
+
+    const stored = paymentOrderSnapshot.data();
+    if (stored && typeof stored.requestId === "string") {
+      requestId = stored.requestId;
+    }
+  }
+
+  await recordPendingCapture({
+    captureId,
+    orderId,
+    requestId,
+    amount: roundMoney(toNumber(paypalCapture.amount?.value)),
+    currency: String(
+      paypalCapture.amount?.currency_code ?? "USD"
+    ).toUpperCase(),
+  });
+}
+
 /**
  * Handle a completed PayPal capture from a webhook.
  *
@@ -406,13 +513,7 @@ interface PayPalCapture {
  */
 async function handleCaptureCompleted(capture: PayPalCapture) {
   const captureId = capture.id;
-  const orderId =
-    capture.supplementary_data?.related_ids?.order_id ||
-    capture.links
-      ?.find((l) => l.rel === "order")
-      ?.href?.split("/")
-      .pop() ||
-    "";
+  const orderId = orderIdFromCapture(capture);
 
   if (!orderId) {
     console.error("Capture completed but no order ID found:", captureId);

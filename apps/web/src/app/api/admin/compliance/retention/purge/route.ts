@@ -199,6 +199,7 @@ async function purgeExpiredPhotos(
       ref: doc.ref,
       data: {
         "warehouse.inspectionPhotos": [],
+        "warehouse.inspectionVideos": [],
         "warehouse.photos": [],
         "warehouse.shippingLabel": null,
         "retention.photosPurgedAt": FieldValue.serverTimestamp(),

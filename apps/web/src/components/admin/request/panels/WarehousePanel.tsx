@@ -10,6 +10,7 @@ import ActionButton from "@/components/ui/ActionButton";
 
 import { adminApi } from "@/lib/adminApiClient";
 import InspectionPhotos from "./InspectionPhotos";
+import InspectionVideos from "./InspectionVideos";
 import InspectionPhotoGallery from "@/components/admin/request/InspectionPhotoGallery";
 
 import {
@@ -346,6 +347,20 @@ export default function WarehousePanel({ request }: Props) {
       {inspection !== "none" && (
         <InspectionPhotos
           requestId={request.id}
+          onUploadSuccess={handlePhotoUploadSuccess}
+        />
+      )}
+
+      {/*
+        Shown whenever a clip exists as well as for an inspection tier: a
+        request whose tier was changed after a clip was recorded must still
+        list (and be able to remove) that clip rather than hide it.
+      */}
+      {(inspection !== "none" ||
+        (request.warehouse?.inspectionVideos?.length ?? 0) > 0) && (
+        <InspectionVideos
+          requestId={request.id}
+          videos={request.warehouse?.inspectionVideos ?? []}
           onUploadSuccess={handlePhotoUploadSuccess}
         />
       )}

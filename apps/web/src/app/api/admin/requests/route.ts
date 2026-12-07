@@ -11,6 +11,7 @@ import {
   InvalidAdminPageParamError,
   type AdminPageParams,
 } from "@/lib/adminPagination";
+import { recordAdminRead } from "@/lib/adminReadMetrics";
 import { REQUEST_STATUS } from "@/features/requests/services/requestStatus";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -94,6 +95,14 @@ async function handleGetRequests(request: NextRequest): Promise<NextResponse> {
   }
 
   const snapshot = await query.get();
+
+  // Off by default (`ADMIN_READ_METRICS`); when on, one sampled Redis write
+  // records how many documents this page cost. Never throws.
+  await recordAdminRead({
+    route: "requests",
+    docsRead: snapshot.size,
+    limit: params.limit,
+  });
 
   const page = toAdminPage(snapshot.docs, params.limit, (doc) => {
     const data = doc.data() as Record<string, unknown>;

@@ -46,6 +46,50 @@ variable is missing. Only an env-less check build outside Vercel (a bare
 `turbo run build` in a sandbox) falls back to `projects.default` in
 `.firebaserc`, logs a warning, and continues; Vercel never takes that fallback.
 
+### Cloudflare R2 bucket setup (required for inspection clip uploads)
+
+Inspection **photos** are uploaded through `/api/r2/upload`, so the bytes never leave a serverless function and this section does not apply to them. Inspection **clips** are different: `/api/r2/upload-url` only mints a presigned PUT, and the browser sends the bytes directly to R2. That PUT is a cross-origin XHR, so the **bucket must allow `PUT` from the site's origin** — a rule that exists only in Cloudflare, not in this repository.
+
+1. Create the bucket and an R2 API token with Object Read & Write on that one bucket, then set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` (table above).
+2. Add a CORS rule on the bucket (Settings → CORS Policy). List every origin the app is served from — the production domain(s) accepted by `src/lib/cors.ts` plus `http://localhost:3000` for local work — and nothing more:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://shipin.example.com", "http://localhost:3000"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+3. Verify the rule from the deployment's own origin — not with `curl` alone: a server-side PUT succeeds without CORS, which is exactly how a missing rule ships unnoticed.
+
+   ```bash
+   cd apps/web
+   npm run check:r2-cors -- --origin https://shipin.example.com
+   ```
+
+4. End-to-end: in the admin warehouse panel upload a small MP4. A CORS failure shows "The upload could not reach storage." in the toast and a `blocked by CORS policy` error on the presigned PUT in the browser console.
+
+5. Add an R2 bucket lifecycle rule as a backstop for unreferenced inspection objects. This expires `inspection/` objects after 730 days (24 months), which is the published Privacy Policy retention period. The rule does not delete live inspection photos or clips — they are always referenced by a request document and are also covered by the daily sweep once the request is purged. Configure it in the Cloudflare dashboard (R2 → bucket → Settings → Object lifecycle rules) or via the S3 API:
+
+   ```json
+   {
+     "Rules": [
+       {
+         "ID": "inspection-retention-24m",
+         "Filter": { "Prefix": "inspection/" },
+         "Expiration": { "Days": 730 },
+         "Status": "Enabled"
+       }
+     ]
+   }
+   ```
+
+   Because the lifecycle rule is age-based and not reference-aware, it only kicks in at 24 months — well after the sweep has had many chances to reclaim the object. It never deletes live inspection photos or clips.
+
 ### Retention cleanup
 
 `executeRetentionCleanup()` deletes documents past their processing-register

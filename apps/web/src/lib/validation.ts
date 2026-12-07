@@ -14,6 +14,12 @@
 
 import { z } from "zod";
 
+import {
+  ALLOWED_VIDEO_TYPES,
+  MAX_VIDEO_BYTES,
+  videoSizeMessage,
+} from "@/lib/r2Media";
+
 // ---------------------------------------------------------------------------
 // Primitive validators
 // ---------------------------------------------------------------------------
@@ -656,6 +662,40 @@ export const r2ViewBodySchema = z.object({
     .array(z.string().trim().min(1).max(1024))
     .min(1, "At least one R2 object key is required.")
     .max(100, "Ask for at most 100 object keys at a time."),
+});
+
+/**
+ * POST /api/r2/upload-url — asking for a presigned PUT for one clip.
+ *
+ * `contentType` is a closed enum, not a free string: the type is signed into
+ * the PUT and stored as the object's Content-Type, so an open field would let a
+ * caller store an HTML document in the bucket and have R2 serve it back.
+ * `sizeBytes` is only what the operator declares — the append route re-reads
+ * the object's real length before the key reaches a request document.
+ */
+export const r2UploadUrlBodySchema = z.object({
+  requestId: idSchema,
+  contentType: z.enum(ALLOWED_VIDEO_TYPES, {
+    error: "Only MP4 (H.264) and WebM clips are allowed.",
+  }),
+  sizeBytes: z
+    .number({ error: "The video size is required." })
+    .int("The video size must be a whole number of bytes.")
+    .positive("The video size is required.")
+    .max(MAX_VIDEO_BYTES, videoSizeMessage()),
+});
+
+/**
+ * POST /api/admin/requests/[requestId]/warehouse/inspection/videos.
+ *
+ * No size or content type here on purpose: both come from a HEAD of the stored
+ * object, so the document records what R2 actually holds rather than what the
+ * caller said it holds.
+ */
+export const inspectionVideoBodySchema = z.object({
+  id: z.string().uuid("Video ID must be a UUID."),
+  key: z.string().trim().min(1, "Video key is required.").max(1024),
+  caption: z.string().trim().max(200).optional(),
 });
 
 /** POST /api/admin/users/[uid]/verify-email - the reason is the audit trail. */

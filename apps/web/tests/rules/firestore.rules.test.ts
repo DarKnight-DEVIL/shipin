@@ -1373,6 +1373,7 @@ describe("admin-SDK-only collections", () => {
     "notificationOutboxDead/entry-1",
     "parentalConsents/consent-1",
     "paypalWebhookEvents/event-1",
+    "paypalPendingCaptures/capture-1",
     "rightsEscalations/escalation-1",
     "rightsRequests/request-1",
     "system/retention",

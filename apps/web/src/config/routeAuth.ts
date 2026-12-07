@@ -67,6 +67,10 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // session, so under the "/api/admin" prefix the proxy would otherwise answer
   // every run with 401 before the signature is checked.
   "/api/admin/compliance/retention/purge": "public",
+  // Daily sweep of uploads that were written but never recorded on a request.
+  // Same cron HMAC contract as the purge above: GitHub Actions has no Firebase
+  // session, so the admin prefix would answer 401 before the signature is read.
+  "/api/admin/compliance/inspection-objects/sweep": "public",
   // Daily PayPal ↔ Firestore reconciliation, same shape as the two sweeps
   // above: a timestamp plus an HMAC signed with CRON_SECRET, called from GitHub
   // Actions with no Firebase session. Under the "/api/admin" prefix the proxy
@@ -113,6 +117,9 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // admin panel); the handler calls requireAdmin from lib/adminAuth. The
   // /api/r2 prefix stays customer for the signed-URL download side.
   "/api/r2/upload": "admin",
+  // Mints the presigned PUT for an inspection clip. Same gate as the photo
+  // upload above, and the same reason: only staff write warehouse evidence.
+  "/api/r2/upload-url": "admin",
   "/api/support": "customer",
   "/api/user": "customer",
   "/api/notifications": "customer",
@@ -153,6 +160,7 @@ const EXACT_ONLY: ReadonlySet<string> = new Set([
   "/api/auth/verify-email-link",
   "/api/admin/requests/quotes/expire",
   "/api/admin/compliance/retention/purge",
+  "/api/admin/compliance/inspection-objects/sweep",
   "/api/admin/payments/reconcile",
   "/api/admin/wallet/invariants",
   "/api/admin/payments/sweep",

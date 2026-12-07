@@ -32,10 +32,10 @@ ShipIN handles the entire purchase transaction from Indian stores, not just pack
 5. Optional: request additional items while in warehouse, choose shipping hold, or consolidate multiple orders
 
 **Admin workflow:**
-Purchase requests → quote generation → payment verification → procurement → warehouse receiving → inspection with photos → packing → international shipping arrangement → tracking updates
+Purchase requests → quote generation → payment verification → procurement → warehouse receiving → inspection with photos and a video clip → packing → international shipping arrangement → tracking updates
 
 **Technical context:**
-Next.js web app with Firebase Auth and Firestore. PayPal integration for payments. Cloudflare R2 for inspection photo storage. Email notifications at each status milestone.
+Next.js web app with Firebase Auth and Firestore. PayPal integration for payments. Cloudflare R2 for inspection photo and video storage. Email notifications at each status milestone.
 
 ## Capabilities and Constraints
 
@@ -43,7 +43,7 @@ Next.js web app with Firebase Auth and Firestore. PayPal integration for payment
 - Multi-item request submission with product URLs
 - Transparent quote breakdown (product cost, domestic shipping, international shipping, service fee, optional inspection fee)
 - Wallet system for refunds and future purchases
-- Inspection services (none, standard, detailed) with photo documentation
+- Inspection services (none, standard, detailed) with photo and video documentation
 - Package consolidation to reduce shipping costs
 - Additional item requests mid-process
 - Order modification with repacking capability

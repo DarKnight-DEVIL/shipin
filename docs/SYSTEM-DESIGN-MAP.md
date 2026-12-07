@@ -131,6 +131,13 @@ derived from the key prefix rather than chosen by the caller. Uploads are
 content-type and size validated before the signed PUT. The nightly Firestore
 snapshot also lands here (`scripts/backup/firestore-backup.ts`).
 
+Inspection clips use the same `inspection/<requestId>/` prefix and the same
+presigned read, so ownership and TTL come from the photo path; only the write
+differs. The browser PUTs the bytes directly to R2 (`/api/r2/upload-url`),
+because a 100 MB clip cannot pass through a serverless function, and the clip is
+stored untranscoded — playback depends on the operator supplying MP4/H.264 or
+WebM, since there is no transcoder in this deployment.
+
 **SQS — Not used.** Asynchronous work is GitHub Actions crons (sweep, reconcile,
 retention purge, quote expiry, invariants) plus the PayPal webhook. That is the
 right size for this traffic: a managed queue would add a consumer to deploy and
