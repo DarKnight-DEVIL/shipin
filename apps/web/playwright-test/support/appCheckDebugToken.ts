@@ -50,6 +50,10 @@ async function exchangeDebugToken(): Promise<Record<string, string>> {
   const debugToken = process.env.E2E_APPCHECK_DEBUG_TOKEN?.trim();
   const projectId = process.env.E2E_FIREBASE_PROJECT_ID?.trim();
   const appId = process.env.E2E_FIREBASE_APP_ID?.trim();
+  // The REST exchange is an API-keyed endpoint, like the Identity Toolkit
+  // calls in the same suite: without the key Google answers 403 before it
+  // looks at the token at all.
+  const apiKey = process.env.E2E_FIREBASE_API_KEY?.trim();
 
   if (!debugToken) return {};
   if (!projectId || !appId) {
@@ -62,7 +66,7 @@ async function exchangeDebugToken(): Promise<Record<string, string>> {
 
   const url =
     `https://firebaseappcheck.googleapis.com/v1/projects/${projectId}` +
-    `/apps/${appId}:exchangeDebugToken`;
+    `/apps/${appId}:exchangeDebugToken${apiKey ? `?key=${apiKey}` : ""}`;
 
   const response = await fetch(url, {
     method: "POST",
@@ -73,8 +77,8 @@ async function exchangeDebugToken(): Promise<Record<string, string>> {
   if (!response.ok) {
     throw new Error(
       `App Check debug token exchange failed (HTTP ${response.status}; ` +
-        "is the token registered under App Check → Debug tokens, and is the " +
-        "project id / app id the staging app's?)"
+        "is the token registered under App Check → Debug tokens for the " +
+        "staging project's web app, and is E2E_FIREBASE_APP_ID that app's id?)"
     );
   }
 
