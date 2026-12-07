@@ -232,7 +232,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
 
     await page.locator("#btnNext, #btnLogin").first().click();
 
-    const passwordField = page.locator("#password, #splitPassword").first();
+    const passwordField = page.locator("input[type='password']").first();
     await passwordField.waitFor({ state: "visible", timeout: 90_000 });
     await passwordField.fill(settings.buyerPassword);
 
@@ -277,7 +277,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       await againEmail.waitFor({ state: "visible", timeout: 90_000 });
       await againEmail.fill(settings.buyerEmail);
       await page.locator("#btnNext, #btnLogin").first().click();
-      const againPassword = page.locator("#password, #splitPassword").first();
+      const againPassword = page.locator("input[type='password']").first();
       await againPassword.waitFor({ state: "visible", timeout: 90_000 });
       await againPassword.fill(settings.buyerPassword);
       await page
