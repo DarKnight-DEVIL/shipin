@@ -127,7 +127,7 @@ jobs:
           fi
 
           text="ShipIN analytics counters no longer match requests (scanned: $scanned). ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          payload=$(jq -n --arg text "$text" '{text: $text}')
+          payload=$(jq -n --arg text "$text" '{content: $text}')
 
           delivered=0
           for attempt in 1 2 3; do

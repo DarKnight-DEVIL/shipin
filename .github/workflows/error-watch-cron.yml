@@ -131,7 +131,7 @@ jobs:
           fi
 
           text="ShipIN error watch breached a threshold (breaches: $breach_count). ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          payload=$(jq -n --arg text "$text" '{text: $text}')
+          payload=$(jq -n --arg text "$text" '{content: $text}')
 
           delivered=0
           for attempt in 1 2 3; do
