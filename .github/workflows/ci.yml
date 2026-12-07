@@ -535,6 +535,23 @@ jobs:
           E2E_FIREBASE_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           E2E_FIREBASE_APP_ID: ${{ secrets.E2E_FIREBASE_APP_ID }}
 
+      # The signed-in smoke logs in as E2E_ADMIN_EMAIL, an admin that exists in
+      # production but not necessarily in staging. Repair it there first: the
+      # upsert sets the password the secret carries and writes the admin
+      # profile, so an auth/invalid-credential failure cannot be mistaken for
+      # a login-flow regression. Refuses to create a brand-new admin address -
+      # that is an owner decision.
+      - name: Ensure the staging admin exists
+        if: env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != '' && env.E2E_FIREBASE_ADMIN_PROJECT_ID != ''
+        run: node apps/web/scripts/e2e/seed-staging-admin.mjs
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.E2E_FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.E2E_FIREBASE_ADMIN_PRIVATE_KEY }}
+          E2E_SEED_CONFIRM: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
+          # The emulator env of the local suite above must not leak here.
+          FIRESTORE_EMULATOR_HOST: ""
+
       # Read-only counterpart to the refund smoke: signs in through the real
       # login page and checks the paths only a session can reach — the admin
       # area and the dashboard's Firestore reads. The hydration contract runs
