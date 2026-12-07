@@ -65,7 +65,7 @@ if (!email || !password) {
   );
 }
 
-initializeApp({
+const app = initializeApp({
   credential: cert({
     projectId,
     clientEmail,
