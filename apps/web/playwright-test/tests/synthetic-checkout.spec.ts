@@ -180,7 +180,7 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
   }) => {
     // Playwright's default 30s is for fast UI tests; this one signs in, walks
     // a third-party approval flow and captures — all of it external latency.
-    test.setTimeout(300_000);
+    test.setTimeout(360_000);
 
     const idToken = await signIn(request);
     const headers = await apiHeaders(idToken);
@@ -302,7 +302,10 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
       if (!(await consent.isVisible({ timeout: 15_000 }).catch(() => false))) {
         break;
       }
-      await consent.click();
+      // A consent button can sit disabled while the payment source resolves
+      // (seen live); a bounded click lets the loop re-enter and click again
+      // once PayPal re-enables it, instead of burning the whole budget here.
+      await consent.click({ timeout: 20_000 }).catch(() => {});
       await page.waitForLoadState("domcontentloaded").catch(() => {});
     }
 
@@ -344,6 +347,8 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     expect(captureBody.success).toBe(true);
     expect(captureBody.captureId, "capture returned no captureId").toBeTruthy();
     expect(captureBody.paymentMethod).toBe("paypal");
-    expect(captureBody.amountPaid).toBeGreaterThan(0);
+    // The route's main-payment response exposes the captured figure as
+    // paypalAmount (amountPaid is not a field it returns).
+    expect(captureBody.paypalAmount).toBeGreaterThan(0);
   });
 });
