@@ -213,18 +213,53 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
     // --- 2. Approve as the sandbox buyer. Every selector below belongs to
     // PayPal's sandbox pages; the failure shot is the diagnostic that matters
     // when they change.
+    // 2a. Sign the buyer in at the sandbox sign-in page FIRST. Driving login
+    // inside the checkout does not survive the sandbox's guest-first layout:
+    // checkoutnow opens "Check out as a guest ... Pay With Card", the account
+    // form's selectors match the guest form's fields, and a card-less fixture
+    // buyer stalls there while capture answers ORDER_NOT_APPROVED (the first
+    // live runs did exactly this, twice). With a session cookie the checkout
+    // skips the chooser and lands straight on the consent step.
+    await page.goto("https://www.sandbox.paypal.com/signin", {
+      waitUntil: "domcontentloaded",
+    });
+
+    const emailField = page
+      .locator("#email, input[name='login_email'], #splitLoginEmail")
+      .first();
+    await emailField.waitFor({ state: "visible", timeout: 90_000 });
+    await emailField.fill(settings.buyerEmail);
+
+    await page.locator("#btnNext, #btnLogin").first().click();
+
+    const passwordField = page.locator("#password, #splitPassword").first();
+    await passwordField.waitFor({ state: "visible", timeout: 90_000 });
+    await passwordField.fill(settings.buyerPassword);
+
+    const loginButton = page
+      .locator("#btnLogin, button[type='submit'], #splitLoginAction")
+      .first();
+    await loginButton.click();
+
+    // Signed in when PayPal shows the account shell. Waiting for the shell is
+    // what makes the next navigation a checkout-on-session instead of a
+    // chooser; the URL is the stable signal, the page text is not.
+    await page
+      .waitForURL(/myaccount|smarthelp|signout|welcome/, { timeout: 60_000 })
+      .catch(() => {
+        console.log(
+          `[synthetic-checkout] buyer sign-in did not land on the account shell; still on ${page.url()}`
+        );
+      });
+
+    // 2b. Approve the order. Signed in, checkoutnow goes straight to consent.
     await page.goto(`${SANDBOX_CHECKOUT_HOST}/checkoutnow?token=${orderId}`, {
       waitUntil: "domcontentloaded",
     });
 
-    /*
-     * PayPal's checkout does not always open on the account login: it can
-     * start on the guest page ("Check out as a guest … Pay With Card") with a
-     * Log In escape hatch. The guest flow cannot approve a PayPal order — the
-     * fixture buyer has no card — and driving it silently leaves the buyer
-     * stuck there while the capture comes back ORDER_NOT_APPROVED. So when the
-     * guest page is what opened, take the escape hatch first.
-     */
+    // If the checkout still opens on the guest page despite the session (the
+    // sandbox does this when it does not recognise the session), take the
+    // escape hatch rather than filling the guest card flow.
     if (
       await page
         .getByText("Check out as a guest")
@@ -236,27 +271,20 @@ test.describe("Synthetic checkout (staging, PayPal sandbox)", () => {
         .locator("a:has-text('Log In'), button:has-text('Log In')")
         .first();
       await loginEscape.click();
+      const againEmail = page
+        .locator("#email, input[name='login_email'], #splitLoginEmail")
+        .first();
+      await againEmail.waitFor({ state: "visible", timeout: 90_000 });
+      await againEmail.fill(settings.buyerEmail);
+      await page.locator("#btnNext, #btnLogin").first().click();
+      const againPassword = page.locator("#password, #splitPassword").first();
+      await againPassword.waitFor({ state: "visible", timeout: 90_000 });
+      await againPassword.fill(settings.buyerPassword);
+      await page
+        .locator("#btnLogin, button[type='submit'], #splitLoginAction")
+        .first()
+        .click();
     }
-
-    const emailField = page
-      .locator("#email, input[name='login_email'], input[type='email']")
-      .first();
-    await emailField.waitFor({ state: "visible", timeout: 90_000 });
-    await emailField.fill(settings.buyerEmail);
-
-    const nextButton = page.locator("#btnNext").first();
-    if (await nextButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await nextButton.click();
-    }
-
-    const passwordField = page.locator("#password").first();
-    await passwordField.waitFor({ state: "visible", timeout: 90_000 });
-    await passwordField.fill(settings.buyerPassword);
-
-    const loginButton = page
-      .locator("#btnLogin, button[type='submit'], #splitLoginAction")
-      .first();
-    await loginButton.click();
 
     // The consent button's id has changed more than once; the text fallbacks
     // cover the variants seen in the sandbox ("Pay Now", "Agree & Pay",
