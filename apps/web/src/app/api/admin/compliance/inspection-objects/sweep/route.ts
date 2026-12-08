@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { ListBucketsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyCronRequest } from "@/lib/cronAuth";
@@ -239,6 +239,30 @@ const sweepWithStages = async (request: Request): Promise<Response> => {
         message: error.message,
       });
 
+      // "The specified bucket does not exist" with valid credentials means
+      // the token is looking at an account where that bucket is not - a wrong
+      // account, a whitespace-damaged name, or a jurisdiction mismatch. An
+      // Admin token can list the account's buckets, so ask it: the names it
+      // sees turn the next dispatch into an answer instead of a guess. Only
+      // the list failure path pays for this; a clean run does not.
+      let bucketContext = "";
+      if (error.stage === "list_objects") {
+        try {
+          const listing = await getR2Client().send(new ListBucketsCommand({}));
+          const names = (listing.Buckets ?? [])
+            .map((entry) => entry.Name ?? "")
+            .filter(Boolean);
+          bucketContext =
+            names.length > 0
+              ? ` visible buckets: ${JSON.stringify(names)}`
+              : " visible buckets: none";
+        } catch (listError) {
+          bucketContext = ` bucket list unavailable: ${
+            listError instanceof Error ? listError.name : "unknown"
+          }`;
+        }
+      }
+
       return NextResponse.json(
         {
           success: false,
@@ -246,10 +270,11 @@ const sweepWithStages = async (request: Request): Promise<Response> => {
           code: "SWEEP_STAGE_FAILED",
           stage: error.stage,
           // Safe to publish: R2 and Firestore messages name the operation and
-          // the reason, not the data or a signed URL. The endpoint host is
-          // configuration, not a secret - a jurisdiction or typo mistake in
-          // R2_ENDPOINT is invisible without it (TLS failures name no host).
-          detail: `${getR2EndpointHost()}: ${error.message.slice(0, 300)}`,
+          // the reason, not the data or a signed URL. The endpoint host and
+          // bucket names are configuration, not secrets - an account, typo or
+          // jurisdiction mistake is invisible without them (a TLS failure
+          // names no host, and "bucket does not exist" names no bucket).
+          detail: `${getR2EndpointHost()}: ${error.message.slice(0, 300)}${bucketContext}`,
         },
         { status: 500, headers: NO_STORE }
       );
