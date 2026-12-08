@@ -169,6 +169,50 @@ does not hold. Run them before promoting a deploy.
    (`E2E_STAGING_URL`, the staging service account triple, the App Check debug
    token, `E2E_FIREBASE_API_KEY`, `E2E_FIREBASE_APP_ID`).
 
+### Staging environment
+
+A permanent staging deployment exists at **`https://shipin-staging.vercel.app`**
+(repository secret `E2E_STAGING_URL`). It is the target the CI staging jobs run
+against — the signed-in smoke, the admin refund smoke, the security-posture
+assertions — and the one the nightly synthetic checkout captures real sandbox
+money through.
+
+**How it exists.** `.github/workflows/staging-bootstrap.yml` (manual dispatch)
+created it and keeps it current: it is idempotent, so re-running it reuses the
+project, upserts the environment from repository secrets, and deploys the same
+commit production deploys. There is no branch environment to drift; when
+staging needs a redeploy, run that workflow. It is not in the deploy-on-merge
+path, so a push to `main` does **not** update staging automatically — a stale
+staging is a real state and the synthetic checkout will say so by failing at
+`create-order`.
+
+**Where its state comes from — and never from.** The staging project is wired
+to the staging Firebase project (the one the `E2E_FIREBASE_ADMIN_*` secrets
+name), the **sandbox** PayPal application (`PAYPAL_CONTRACT_*`), and the
+sandbox contract R2 bucket (`R2_CONTRACT_*`). It never touches production
+Firebase, PayPal or storage, and `PAYPAL_ENV` is forced to `sandbox`.
+
+**Its posture is deliberately lighter, and that is documented, not accidental:**
+
+| Control | Staging | Why |
+| --- | --- | --- |
+| Rate-limit store | absent (`RATE_LIMIT_STORE_OPTIONAL=1`) | No Upstash for staging; limits fall back to in-memory |
+| MFA denylist store | optional (`MFA_DENYLIST_OPTIONAL=1`) | Same; it still fails closed |
+| App Check | debug path (`NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG=true`), no reCAPTCHA site key | A runner cannot pass attestation; the debug token is registered once in the staging Firebase project |
+| Mail | unconfigured (build placeholders) | The mailer treats the placeholders as "not configured" and queues receipts instead of half-sending them |
+
+`/api/health` reports `degraded` on staging for exactly these reasons. The
+posture spec (`staging-posture.spec.ts`) encodes the split: production must
+have App Check and the shared store on; staging only asserts the one posture
+no target may run — a denylist that degraded into accepting elevation sessions
+without a revocation check.
+
+**Admin account.** The signed-in smoke logs in as `E2E_ADMIN_EMAIL`. In
+staging that account is repaired by `scripts/e2e/seed-staging-admin.mjs`
+(wired as a CI step, `Ensure the staging admin exists`): it sets the password
+the secret carries and writes the admin profile. It refuses to create a
+brand-new admin address — that is an owner decision.
+
 ### Domains and origins
 
 This app is reachable from more than one hostname, and origin handling is
