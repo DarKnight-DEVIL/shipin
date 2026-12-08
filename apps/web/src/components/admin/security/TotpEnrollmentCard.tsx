@@ -192,7 +192,7 @@ export default function TotpEnrollmentCard({
                     />
                   ) : (
                     <p className="w-[168px] text-center text-xs text-slate-600">
-                      QR code unavailable — enter the key below manually.
+                      QR code unavailable - enter the key below manually.
                     </p>
                   )}
                 </div>

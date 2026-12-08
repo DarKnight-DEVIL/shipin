@@ -78,7 +78,7 @@ export default function PricingSection({
             Above {formatUsd(PRICING.PERCENTAGE_LIMIT)} of products we quote by
             hand. The full fee list is on the{" "}
             <Link href="/pricing">pricing page</Link>. Cancel free before
-            procurement starts — see the{" "}
+            procurement starts - see the{" "}
             <a href="/refund-policy">Refund Policy</a>.
           </span>
         </div>

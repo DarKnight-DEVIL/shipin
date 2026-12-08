@@ -160,7 +160,7 @@ export default function TrackingShell() {
         <div className="mt-5 grid gap-5 sm:grid-cols-3">
           <div>
             <p className="text-sm text-slate-400">Carrier</p>
-            <p className="mt-1 text-white">{shipment.carrier ?? "—"}</p>
+            <p className="mt-1 text-white">{shipment.carrier ?? "-"}</p>
           </div>
 
           <div>
@@ -173,7 +173,7 @@ export default function TrackingShell() {
           <div>
             <p className="text-sm text-slate-400">Last Update</p>
             <p className="mt-1 text-white">
-              {shipment.lastSyncedAt ? formatDate(shipment.lastSyncedAt) : "—"}
+              {shipment.lastSyncedAt ? formatDate(shipment.lastSyncedAt) : "-"}
             </p>
           </div>
         </div>

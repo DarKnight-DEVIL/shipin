@@ -27,16 +27,16 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  *
  * The route replaces the client-side Firestore write the new-request page
  * was wired to (`createRequest` in `features/requests/services/requests.ts`,
- * never called — the page has always POSTed to this path, which did not
+ * never called - the page has always POSTed to this path, which did not
  * exist, so every submit 404ed).
  *
  * What the server owns, deliberately:
- *   - the SKU cap (`items` is capped at 3 by the schema) — more products
+ *   - the SKU cap (`items` is capped at 3 by the schema) - more products
  *     belong in additional-item requests, which are quoted and billed
  *     separately;
  *   - the shipping address, resolved from the caller's own address book by
- *     id, so a request cannot be created with somebody else's — or an
- *     invented — address;
+ *     id, so a request cannot be created with somebody else's - or an
+ *     invented - address;
  *   - the customer identity: email and name come from the verified token and
  *     the profile, never from the body;
  *   - the workflow clock: `status: "submitted"` and `statusHistory.submitted`
@@ -47,7 +47,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   if (auth instanceof NextResponse) return auth;
 
   // DPDP Act 2023 §9: an account under 18 without verified parental consent
-  // cannot place requests, and neither can an account whose age is unknown —
+  // cannot place requests, and neither can an account whose age is unknown -
   // the gate can only judge an age it was told. A missing DOB gets its own
   // code (DOB_REQUIRED) so the request form can collect it inline instead of
   // sending the customer to Settings.
@@ -71,7 +71,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     return NextResponse.json(
       {
         success: false,
-        // The schema's own copy — "A request can include up to 3 products." —
+        // The schema's own copy - "A request can include up to 3 products." -
         // is what a stuck customer needs; the generic envelope is for machines.
         error: parsed.message ?? parsed.error,
         code: "INVALID_REQUEST_BODY",
@@ -84,8 +84,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   // Idempotency: a double-submit or a retried POST (the client retries
   // idempotent writes once on a dropped connection) must not create two
-  // requests in the queue. The key identifies one user intent — the client
-  // mints it per submit call and its retry path reuses it — and the first
+  // requests in the queue. The key identifies one user intent - the client
+  // mints it per submit call and its retry path reuses it - and the first
   // success is replayed instead of acting again.
   const idempotencyKey = readIdempotencyKey(request);
   const replayScope = {

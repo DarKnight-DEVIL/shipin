@@ -19,8 +19,8 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * session, so the route is classified `public` and the signature is the gate.
  *
  * A failed delivery returns 503 so the scheduled run goes red and the optional
- * alert webhook fires. The entry is still in Firestore — the next hourly run
- * retries it — so the non-2xx reports a backlog, not data loss.
+ * alert webhook fires. The entry is still in Firestore - the next hourly run
+ * retries it - so the non-2xx reports a backlog, not data loss.
  */
 const drainOutbox = withErrorHandler(async (request: NextRequest) => {
   const cronSecret = process.env.CRON_SECRET;

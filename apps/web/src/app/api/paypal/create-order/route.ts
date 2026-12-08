@@ -1,11 +1,11 @@
 /**
- * `POST /api/paypal/create-order` — begin a PayPal checkout.
+ * `POST /api/paypal/create-order` - begin a PayPal checkout.
  *
  * This handler decides what the customer owes and how much of it PayPal should
  * collect; the customer's browser only nominates the PayPal share. The steps
  * must stay in this order:
  *
- * 1. Validate the body and load the request — the owner is read from Firestore,
+ * 1. Validate the body and load the request - the owner is read from Firestore,
  *    never from the request.
  * 2. Price the payment from the stored quote or add-on: the browser's `amount`
  *    is compared against it, never used to compute it.
@@ -530,7 +530,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     /*
      * The PayPal call threw rather than reporting a failure, so no order exists
-     * to capture and the reservation must go now — not at the 30-minute expiry,
+     * to capture and the reservation must go now - not at the 30-minute expiry,
      * which would leave the customer unable to spend their own money for a
      * checkout that never happened.
      */

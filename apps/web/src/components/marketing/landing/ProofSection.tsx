@@ -1,6 +1,6 @@
 /*
  * These are not invented statistics: they state what the page itself can prove
- * — the lanes it lists, their published transit, and the pricing rules. A
+ * - the lanes it lists, their published transit, and the pricing rules. A
  * dashboard cannot show four measured numbers nobody measured.
  */
 export const metrics = [

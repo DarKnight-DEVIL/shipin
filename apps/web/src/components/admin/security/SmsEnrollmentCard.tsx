@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * SMS codes — announced, not yet available.
+ * SMS codes - announced, not yet available.
  *
  * The factor belongs to Firebase Identity Platform, which this deployment does not
  * have, so enrolment cannot work: the code would never be sent. Showing a disabled
- * card with "Coming soon" is the honest version of that — a hidden card reads as
+ * card with "Coming soon" is the honest version of that - a hidden card reads as
  * "this product has no SMS", and an enabled form that always fails reads as a bug.
  *
  * Nothing here calls the Firebase SDK, and `startSmsEnrollment` /
@@ -24,7 +24,7 @@ export default function SmsEnrollmentCard({
 }) {
   /*
    * An account enrolled before this card was disabled keeps its phone factor on the
-   * Auth user. Say so instead of implying the factor vanished — sign-in still asks
+   * Auth user. Say so instead of implying the factor vanished - sign-in still asks
    * for that code.
    */
   const legacyNumber = status.sms.enabled ? status.sms.phoneNumber : null;
@@ -32,7 +32,7 @@ export default function SmsEnrollmentCard({
   return (
     <SecurityCard
       title="SMS codes"
-      description="A six-digit code by text message. Not available yet — there is nothing to set up here, and no codes are sent until it launches."
+      description="A six-digit code by text message. Not available yet - there is nothing to set up here, and no codes are sent until it launches."
       badge={<StatusPill enabled={false} label="Coming soon" />}
     >
       <div className="space-y-3">

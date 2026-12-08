@@ -24,7 +24,7 @@ export const metadata: Metadata = {
         url: siteConfig.ogImage,
         width: 1200,
         height: 630,
-        alt: "ShipIN — Sign in",
+        alt: "ShipIN - Sign in",
       },
     ],
   },

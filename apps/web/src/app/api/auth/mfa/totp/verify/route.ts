@@ -20,7 +20,7 @@ const BACKUP_CODE_COUNT = 10;
  * POST /api/auth/mfa/totp/verify
  *
  * Confirm authenticator enrollment with the first 6-digit code. On success TOTP
- * becomes an active factor and ten fresh backup codes are issued — returned in
+ * becomes an active factor and ten fresh backup codes are issued - returned in
  * plaintext exactly once, stored only as SHA-256 hashes.
  */
 export const POST = withErrorHandler(async (request: NextRequest) => {
@@ -141,7 +141,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       success: true,
       backupCodes,
       message:
-        "Authenticator enabled. Store these backup codes somewhere safe — they will not be shown again.",
+        "Authenticator enabled. Store these backup codes somewhere safe - they will not be shown again.",
     },
     { status: 200, headers: NO_STORE }
   );

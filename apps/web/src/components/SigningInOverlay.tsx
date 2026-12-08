@@ -3,7 +3,7 @@
 import { Loader2 } from "lucide-react";
 
 /**
- * Full-screen interstitial shown while a Google sign-in is completing —
+ * Full-screen interstitial shown while a Google sign-in is completing -
  * while the popup chooser is open, or while the browser is returning from
  * the redirect fallback. It replaces the "back on the same login page"
  * flash that read as a failed or stalled sign-in.
@@ -21,7 +21,7 @@ export default function SigningInOverlay() {
       />
       <p className="text-lg font-semibold">Signing you in…</p>
       <p className="text-sm text-foreground/60">
-        Taking you to your dashboard — this only takes a moment.
+        Taking you to your dashboard - this only takes a moment.
       </p>
     </div>
   );

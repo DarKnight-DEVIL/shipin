@@ -61,7 +61,7 @@ export default function RefundPolicyPage() {
             A request is not charged until you approve its quote. While the
             request is still in <em>quote pending</em> or{" "}
             <em>quote approved, not yet purchased</em>, you can cancel from the
-            request page and everything you paid is refunded — the full quoted
+            request page and everything you paid is refunded - the full quoted
             amount, including the service fee and any add-ons you selected.
           </p>
           <h3>2.2 After procurement starts</h3>
@@ -77,7 +77,7 @@ export default function RefundPolicyPage() {
           <p>
             The service fee is calculated from the value of the products in your
             quote and is part of the quoted amount, so it is refunded with it
-            under 2.1. The same applies to the optional add-ons — detailed
+            under 2.1. The same applies to the optional add-ons - detailed
             inspection and hold. Nothing recurring is charged.
           </p>
         </section>
@@ -153,7 +153,7 @@ export default function RefundPolicyPage() {
           <ul className="list-disc list-inside space-y-2">
             <li>International freight once the parcel has left the hub.</li>
             <li>
-              Duties and taxes already paid to a customs authority — these are
+              Duties and taxes already paid to a customs authority - these are
               collected by the government, not by ShipIN.
             </li>
             <li>
@@ -191,8 +191,8 @@ export default function RefundPolicyPage() {
         <section id="contact" className="mb-12">
           <h2>8. Contact</h2>
           <p>
-            Open a support ticket from the request itself — it carries the
-            request ID and inspection photos — or email{" "}
+            Open a support ticket from the request itself - it carries the
+            request ID and inspection photos - or email{" "}
             <a
               href="mailto:support@shipin.co"
               className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"

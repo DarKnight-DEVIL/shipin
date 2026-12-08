@@ -18,7 +18,7 @@ export default function WarehousePage() {
       <EmptyState
         icon={<PackageSearch size={26} />}
         title="Warehouse Operations"
-        description="Coming soon — inventory & fulfillment tools."
+        description="Coming soon - inventory & fulfillment tools."
         action={
           <span className="inline-block rounded-full bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-400">
             In Development

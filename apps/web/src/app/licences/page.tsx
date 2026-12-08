@@ -85,19 +85,19 @@ export default function LicencesPage() {
           <h2>2. Icons and interface libraries</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong>Lucide</strong> icons — ISC Licence, free for commercial
+              <strong>Lucide</strong> icons - ISC Licence, free for commercial
               use.
             </li>
             <li>
-              <strong>Tailwind CSS</strong> and the framework itself — MIT
+              <strong>Tailwind CSS</strong> and the framework itself - MIT
               Licence.
             </li>
             <li>
-              <strong>three.js</strong> (the home-page 3D globe) — MIT Licence.
+              <strong>three.js</strong> (the home-page 3D globe) - MIT Licence.
             </li>
             <li>
               <strong>Sonner</strong> (notifications),{" "}
-              <strong>Framer Motion</strong> (animation) and the PDF libraries —
+              <strong>Framer Motion</strong> (animation) and the PDF libraries -
               MIT Licence.
             </li>
           </ul>

@@ -120,7 +120,7 @@ export default function InspectionVideos({
     if (!isAllowedVideoType(file.type)) {
       toast.error("Only MP4 (H.264) and WebM clips are allowed.", {
         description:
-          "An iPhone HEVC .mov must be exported as MP4 first — the app does not convert formats.",
+          "An iPhone HEVC .mov must be exported as MP4 first - the app does not convert formats.",
       });
       return;
     }
@@ -352,7 +352,7 @@ export default function InspectionVideos({
 
         {file && (
           <p className="text-sm text-slate-400">
-            {file.name} — {(file.size / (1024 * 1024)).toFixed(1)} MB
+            {file.name} - {(file.size / (1024 * 1024)).toFixed(1)} MB
           </p>
         )}
 

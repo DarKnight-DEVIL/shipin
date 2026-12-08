@@ -6,7 +6,7 @@
  * Mounted once in the root layout. When `apiClient` reports that a 401 survived
  * its token-refresh retry, this captures the page's typed fields, explains what
  * happened, and offers a sign-in link that returns to the same page. On the next
- * render of that page — after signing in — the captured fields are filled back
+ * render of that page - after signing in - the captured fields are filled back
  * in. Passwords are never captured, and the snapshot is tab-scoped.
  */
 
@@ -109,7 +109,7 @@ export default function SessionExpiryGuard() {
         </p>
 
         <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-          Sign in again to continue — you will come back to this page, with your
+          Sign in again to continue - you will come back to this page, with your
           entries filled in.
         </p>
 

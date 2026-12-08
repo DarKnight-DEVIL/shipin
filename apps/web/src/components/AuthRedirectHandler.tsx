@@ -21,7 +21,7 @@ const SAFE_NEXT_ORIGIN = "https://shipin.invalid";
  * slash, so `/\evil.com` passes both `startsWith("/")` and the
  * `startsWith("//")` guard and then navigates to the protocol-relative
  * `//evil.com`. Parsing against a fixed origin and comparing it rejects that
- * — along with control characters and anything else a URL parser rewrites —
+ * - along with control characters and anything else a URL parser rewrites -
  * in one place, instead of growing one `startsWith` special case per bypass.
  */
 function sameOriginPath(raw: string | null): string | null {
@@ -61,7 +61,7 @@ export default function AuthRedirectHandler() {
 
   // The root layout keeps this component mounted across client navigations,
   // so the interstitial must unmount when the destination page is actually
-  // showing — not when routing merely starts. And the flag must RESET once
+  // showing - not when routing merely starts. And the flag must RESET once
   // the destination page has replaced the login route: otherwise every later
   // visit to /login in the same session (logging out, manual navigation)
   // renders a stuck, never-dismissed interstitial.
@@ -129,7 +129,7 @@ export default function AuthRedirectHandler() {
       try {
         await startPageSession();
       } catch {
-        // Deliberately swallowed — see above.
+        // Deliberately swallowed - see above.
       }
 
       if (mounted) {
@@ -142,7 +142,7 @@ export default function AuthRedirectHandler() {
       try {
         const result = await getRedirectResult(auth);
         if (result) {
-          // User signed in via redirect. Routing has started — keep the
+          // User signed in via redirect. Routing has started - keep the
           // interstitial up until the destination page actually replaces
           // this one (the pathname check in render handles that), so the
           // login form never flashes back mid-sign-in.

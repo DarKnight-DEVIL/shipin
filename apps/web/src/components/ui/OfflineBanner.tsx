@@ -4,7 +4,7 @@
  * Site-wide connection banner.
  *
  * Mounted once in the root layout, so a dropped connection is reported the same
- * way on every surface — marketing pages, the customer app, checkout and admin.
+ * way on every surface - marketing pages, the customer app, checkout and admin.
  * It never blocks the page and never discards what is on screen: work stayed
  * where the browser has it, and only the next request needs the network.
  */

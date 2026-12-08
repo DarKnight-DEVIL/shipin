@@ -47,10 +47,10 @@ function formatWhen(value?: { toDate?: () => Date } | string | null) {
 
 const PAUSE_COPY: Record<string, string> = {
   delivered:
-    "Paused — carrier confirmed delivery. Automatic polls have stopped; a manual refresh still works.",
+    "Paused - carrier confirmed delivery. Automatic polls have stopped; a manual refresh still works.",
   terminal_status:
-    "Paused — this request is closed, so automatic polls have stopped.",
-  no_carrier_number: "Waiting — no consignment number has been recorded yet.",
+    "Paused - this request is closed, so automatic polls have stopped.",
+  no_carrier_number: "Waiting - no consignment number has been recorded yet.",
 };
 
 /**
@@ -124,7 +124,7 @@ export default function TrackingPanel({ request }: Props) {
           <div>
             <p className="text-xs text-slate-500">Consignment number</p>
             <p className="mt-1 font-mono text-sm text-white">
-              {tracking?.trackingNumber ?? "—"}
+              {tracking?.trackingNumber ?? "-"}
             </p>
             <p className="mt-1 text-xs text-slate-600">
               Never shown to customers
@@ -138,7 +138,7 @@ export default function TrackingPanel({ request }: Props) {
 
           <div>
             <p className="text-xs text-slate-500">Carrier status</p>
-            <p className="mt-1 text-sm text-white">{carrierStatus ?? "—"}</p>
+            <p className="mt-1 text-sm text-white">{carrierStatus ?? "-"}</p>
           </div>
 
           <div>
@@ -151,7 +151,7 @@ export default function TrackingPanel({ request }: Props) {
           <div>
             <p className="text-xs text-slate-500">Estimated delivery</p>
             <p className="mt-1 text-sm text-white">
-              {tracking?.estimatedDelivery ?? "—"}
+              {tracking?.estimatedDelivery ?? "-"}
             </p>
           </div>
 

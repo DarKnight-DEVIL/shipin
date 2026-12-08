@@ -392,7 +392,7 @@ export default function RequestDetailsPage() {
                     className="group overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50"
                   >
                     {/* Presigned R2 URL: per-account host, signature expires (see
-                        `src/lib/r2UrlPolicy.ts`, an hour for inspection photos) —
+                        `src/lib/r2UrlPolicy.ts`, an hour for inspection photos) -
                         the optimizer cannot cache it and would leak the signature
                         through /_next/image. */}
                     <Image

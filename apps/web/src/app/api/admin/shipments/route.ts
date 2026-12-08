@@ -12,7 +12,7 @@ import { z } from "zod";
  * POST /api/admin/shipments
  *
  * Start an empty consolidation shipment for a customer. This used to be a
- * direct browser-side `addDoc` from the admin consolidation panel — an
+ * direct browser-side `addDoc` from the admin consolidation panel - an
  * admin write with no validation, no audit row, and its initial state
  * duplicated in client code. The server owns the initial state now.
  */

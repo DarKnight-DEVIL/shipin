@@ -16,7 +16,7 @@ interface RouteContext {
  *
  * Public, unauthenticated lookup by the ShipIN number the customer was given.
  * The carrier consignment number never appears in the response, and neither do
- * any of the carrier's charges — `resolveTracking` builds the payload field by
+ * any of the carrier's charges - `resolveTracking` builds the payload field by
  * field and caches the result, so a customer refreshing the page costs one
  * upstream call per TRACKING_CACHE_TTL_MS at most.
  *

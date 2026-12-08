@@ -1,7 +1,7 @@
 import { buildLlmsTxt } from "@/lib/seo/llmsTxt";
 
 /**
- * `/llms.txt` — a plain-text map of the public site for language models.
+ * `/llms.txt` - a plain-text map of the public site for language models.
  *
  * Served as a route handler rather than a file in `public/` so the URLs come
  * from `siteConfig` (one origin, no hardcoded domain) and so the content stays

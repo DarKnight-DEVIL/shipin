@@ -10,7 +10,7 @@ import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
   title: {
-    default: "ShipIN — International Shopping Forwarding Platform",
+    default: "ShipIN - International Shopping Forwarding Platform",
     template: "%s | ShipIN",
   },
   description:
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "ShipIN", url: siteConfig.url }],
   openGraph: {
-    title: "ShipIN — International Shopping Forwarding Platform",
+    title: "ShipIN - International Shopping Forwarding Platform",
     description:
       "Forward international purchases from India and overseas to your address worldwide. Inspect, repack, and ship with ShipIN.",
     type: "website",
@@ -36,13 +36,13 @@ export const metadata: Metadata = {
         url: siteConfig.ogImage,
         width: 1200,
         height: 630,
-        alt: "ShipIN — International Shipping Forwarding",
+        alt: "ShipIN - International Shipping Forwarding",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ShipIN — International Shopping Forwarding Platform",
+    title: "ShipIN - International Shopping Forwarding Platform",
     description:
       "Forward international purchases from India and overseas to your address worldwide.",
     images: [siteConfig.ogImage],

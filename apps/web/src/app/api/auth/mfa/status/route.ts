@@ -30,7 +30,7 @@ function maskPhoneNumber(phoneNumber: unknown): string | null {
  *
  * Reports which second factors the caller has configured so the security
  * screen can render accurate state. Never returns secrets, hashes, or
- * backup codes — only booleans, a count, and a masked phone number.
+ * backup codes - only booleans, a count, and a masked phone number.
  */
 export const GET = withErrorHandler(async (request: NextRequest) => {
   const auth = await requireAuthWithProfile(request);

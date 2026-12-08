@@ -36,7 +36,7 @@ export default function PlatformShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    // Close mobile drawer after every navigation — safe to reset state here.
+    // Close mobile drawer after every navigation - safe to reset state here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMobileOpen(false);
   }, [pathname]);

@@ -13,8 +13,8 @@ Terms, you may not use the Service.
 
 ShipIN is an international shopping forwarding platform. We inspect, pack, and
 forward purchases from Indian stores to customers worldwide. You submit
-purchase requests through our platform; we review them, provide quotes, and —
-upon your approval — procure, inspect, pack, and ship your items.
+purchase requests through our platform; we review them, provide quotes, and -
+upon your approval - procure, inspect, pack, and ship your items.
 
 ## 3. Eligibility
 

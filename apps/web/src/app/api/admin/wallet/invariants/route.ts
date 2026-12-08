@@ -1,5 +1,5 @@
 /**
- * `POST /api/admin/wallet/invariants` — nightly wallet ledger invariant sweep.
+ * `POST /api/admin/wallet/invariants` - nightly wallet ledger invariant sweep.
  *
  * Three properties are checked for every wallet, read-only:
  *
@@ -155,7 +155,7 @@ async function scanCollection(
     const query = adminDb
       .collection(collection)
       .orderBy(FieldPath.documentId())
-      // firestore-list: internal — reads until the collection ends; see Scan.
+      // firestore-list: internal - reads until the collection ends; see Scan.
       .limit(PAGE_SIZE);
 
     const snapshot = await (cursor ? query.startAfter(cursor) : query).get();
@@ -178,7 +178,7 @@ async function scanCollection(
  * is what makes `startAfter` valid. Adding an `orderBy` here would need a composite
  * index the moment the field changed, and `check-firestore-indexes` says so.
  *
- * This is the intent half of the sweep. Balance-versus-ledger proves arithmetic —
+ * This is the intent half of the sweep. Balance-versus-ledger proves arithmetic -
  * money that moved is money that moved. It cannot say whether a request should
  * have been marked refunded at all, and a request closed out for less than the
  * customer paid leaves every other check green.
@@ -211,7 +211,7 @@ async function scanRefundedRequests(deadline: number): Promise<Scan> {
     const query = adminDb
       .collection("requests")
       .where("status", "==", "refunded")
-      // firestore-list: internal — one page at a time; the cap and budget stop it.
+      // firestore-list: internal - one page at a time; the cap and budget stop it.
       .limit(PAGE_SIZE);
 
     const snapshot = await (cursor ? query.startAfter(cursor) : query).get();
@@ -460,7 +460,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
     /*
      * Intent: a request marked `refunded` must have returned what the customer
      * paid. Every other check in this sweep compares two numbers that describe the
-     * same movement, so a refund that closed a request early — or paid it twice —
+     * same movement, so a refund that closed a request early - or paid it twice -
      * is invisible to them: the ledger and the balance agree with each other
      * either way.
      */
@@ -479,7 +479,7 @@ const checkWalletInvariants = withErrorHandler(async (request: NextRequest) => {
       /*
        * A documented waiver is an owner decision recorded on the request: this
        * closure was accepted without the money moving, and the record says who
-       * decided and why. The sweep does not judge it — but it does not stay
+       * decided and why. The sweep does not judge it - but it does not stay
        * silent either: waived requests are counted in `checked.waivedRefunds`
        * and named in the response, so the number of closures that returned no
        * money is always visible. A waiver written without a decision date does

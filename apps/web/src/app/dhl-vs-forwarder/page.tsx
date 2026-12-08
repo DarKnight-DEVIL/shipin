@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: INDEX_ROBOTS,
   title: "DHL, India Post or a Forwarder: Shipping From India to the USA",
   description:
-    "Three ways to ship a parcel from India to the USA — express courier, India Post's duty-paid model, and a forwarder — with the honest trade-offs of each, including when a forwarder is not the answer.",
+    "Three ways to ship a parcel from India to the USA - express courier, India Post's duty-paid model, and a forwarder - with the honest trade-offs of each, including when a forwarder is not the answer.",
 };
 
 export default function DhlVsForwarderPage() {
@@ -49,12 +49,12 @@ export default function DhlVsForwarderPage() {
               duty-paid model works, with real restrictions since 2025.
             </li>
             <li>
-              Orders from Indian websites — or several parcels that need to
+              Orders from Indian websites - or several parcels that need to
               become one box? A forwarder. That is what ShipIN does.
             </li>
             <li>
               Since August 2025 there is no duty-free allowance for parcels
-              entering the USA from India — duty is paid either way. The
+              entering the USA from India - duty is paid either way. The
               question is who pays it, when, and at what rate.
             </li>
           </ul>
@@ -100,7 +100,7 @@ export default function DhlVsForwarderPage() {
                     The sender in India, at a post office or online
                   </td>
                   <td className="py-2">
-                    You, from abroad — or ShipIN buys on your behalf
+                    You, from abroad - or ShipIN buys on your behalf
                   </td>
                 </tr>
                 <tr>
@@ -111,7 +111,7 @@ export default function DhlVsForwarderPage() {
                     Only if someone in India collects and repacks them
                   </td>
                   <td className="py-2 pr-4">No</td>
-                  <td className="py-2">Yes — consolidation is the point</td>
+                  <td className="py-2">Yes - consolidation is the point</td>
                 </tr>
                 <tr>
                   <td className="py-2 pr-4 font-medium">
@@ -174,7 +174,7 @@ export default function DhlVsForwarderPage() {
             The restrictions are real, though. Postal shipments from India to
             the USA currently attract a flat 50% duty on the declared value
             under the US tariff order, gift allowances are narrow, and the rules
-            have changed more than once — check the current position at the post
+            have changed more than once - check the current position at the post
             office before you book. There is also no inspection and no
             consolidation: what the sender hands over is what flies.
           </p>
@@ -192,7 +192,7 @@ export default function DhlVsForwarderPage() {
             What separates forwarders is what happens at the warehouse. At the
             ShipIN hub in Mumbai, every arriving parcel is opened, inspected
             against your order and photographed before anything is bought or
-            shipped — so a wrong size, a damaged item or a counterfeit is caught
+            shipped - so a wrong size, a damaged item or a counterfeit is caught
             while it can still be returned to the seller, not after it has
             crossed an ocean. Orders across several stores are consolidated into
             one box, which is where the real freight savings come from: one
@@ -209,16 +209,16 @@ export default function DhlVsForwarderPage() {
           <h2>6. When ShipIN is not the answer</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              One urgent parcel someone in India already holds — book DHL or
+              One urgent parcel someone in India already holds - book DHL or
               FedEx directly. Adding a forwarder between adds days you do not
               have.
             </li>
             <li>
-              Documents that must be signed and original — courier them
+              Documents that must be signed and original - courier them
               directly.
             </li>
             <li>
-              Restricted or prohibited items — no forwarder can legally move
+              Restricted or prohibited items - no forwarder can legally move
               them, and we will decline the request.
             </li>
           </ul>
@@ -229,8 +229,8 @@ export default function DhlVsForwarderPage() {
           <p>
             You send product links; ShipIN buys, receives, inspects and
             photographs everything at the Mumbai hub, consolidates what you
-            have, and quotes the whole order — product, freight, service fee and
-            duties — before you approve anything. Published lane transit is 3 to
+            have, and quotes the whole order - product, freight, service fee and
+            duties - before you approve anything. Published lane transit is 3 to
             10 days door to door (customs holds add time on top), DDP delivery
             is available on every corridor, and a quote usually comes back
             within one business day.

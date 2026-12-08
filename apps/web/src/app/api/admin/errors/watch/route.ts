@@ -1,5 +1,5 @@
 /**
- * `POST /api/admin/errors/watch` — threshold check over tracked server errors.
+ * `POST /api/admin/errors/watch` - threshold check over tracked server errors.
  *
  * The routes that carry money already page the operator channel per failure
  * class through `captureServerError`, but a pattern is not a failure class:
@@ -9,9 +9,9 @@
  * counters `/api/health` reports and applies the thresholds from
  * docs/OPERATIONS.md ("Alerts still missing", item 1) to them:
  *
- *   - `PAYPAL_CAPTURE_ORDER_5XX` — any PayPal-side failure or unhandled
+ *   - `PAYPAL_CAPTURE_ORDER_5XX` - any PayPal-side failure or unhandled
  *     exception answering the capture route;
- *   - `PAYPAL_WEBHOOK_INVALID_SIGNATURE` — signed webhook bodies whose
+ *   - `PAYPAL_WEBHOOK_INVALID_SIGNATURE` - signed webhook bodies whose
  *     verification failed.
  *
  * Fail-closed: when the shared store cannot be read the route answers 500, not
@@ -20,7 +20,7 @@
  * Discord page, and a skipped run goes stale in `/api/health` like the others.
  *
  * The window is the counter window itself: two five-minute buckets, ten
- * minutes. Thresholds are absolute counts, not a percentage — capture volume
+ * minutes. Thresholds are absolute counts, not a percentage - capture volume
  * is per payment, so a 2% rate would read as "0 or 1 events" almost every
  * night, and a denominator would mean a counter write on the hottest money
  * path. Revisit when request metrics land (backlog item 4).
@@ -145,7 +145,7 @@ function findBreaches(counts: ErrorCountStatus): Breach[] {
 
   /*
    * The store-missing check is config, not a counter: it either holds or it
-   * does not, and paging for it every fifteen minutes is correct — an
+   * does not, and paging for it every fifteen minutes is correct - an
    * unmetered deployment is not a state to sit in. A store that is configured
    * but failing is covered twice over: the runtime store-outage alert (ten
    * store errors in five minutes) and this route's own COUNTS_UNREADABLE.

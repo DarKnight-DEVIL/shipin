@@ -445,7 +445,7 @@ export default function NewRequestPage() {
             onShippingChange={setShippingPreference}
           />
 
-          {/* Date of birth (compliance) — shown only when the API refused the
+          {/* Date of birth (compliance) - shown only when the API refused the
               submit for a missing DOB. */}
           {needsDob && (
             <section className="app-panel app-panel-flush">
@@ -500,7 +500,7 @@ export default function NewRequestPage() {
             <div className="border-b border-[var(--border)] px-5 py-3.5">
               <h2 className="app-section-title">Notes</h2>
               <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                Optional — size, colour, alternatives, anything else we should
+                Optional - size, colour, alternatives, anything else we should
                 know
               </p>
             </div>
@@ -553,7 +553,7 @@ export default function NewRequestPage() {
                 <div className="flex justify-between gap-4">
                   <dt className="text-[var(--muted)]">Address</dt>
                   <dd className="truncate text-right font-medium text-[var(--foreground)]">
-                    {selectedAddress?.label || selectedAddress?.city || "—"}
+                    {selectedAddress?.label || selectedAddress?.city || "-"}
                   </dd>
                 </div>
               </dl>
@@ -680,7 +680,7 @@ export default function NewRequestPage() {
           <AddressForm
             initialData={selectedAddress}
             onSubmit={async (data) => {
-              // Snapshot only for this request — leave the address book unchanged
+              // Snapshot only for this request - leave the address book unchanged
               setSelectedAddress({
                 ...selectedAddress,
                 ...data,

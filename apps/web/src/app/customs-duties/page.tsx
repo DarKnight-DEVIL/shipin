@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: INDEX_ROBOTS,
   title: "Customs & Duties When Shipping From India: What You Actually Pay",
   description:
-    "What changed in 2025 for parcels leaving India — the end of the US duty-free allowance, India Post's duty-paid model, and how duties are quoted and paid on a ShipIN request.",
+    "What changed in 2025 for parcels leaving India - the end of the US duty-free allowance, India Post's duty-paid model, and how duties are quoted and paid on a ShipIN request.",
 };
 
 export default function CustomsDutiesPage() {
@@ -39,7 +39,7 @@ export default function CustomsDutiesPage() {
           <ul className="list-disc list-inside space-y-2">
             <li>
               Since August 2025, there is no duty-free allowance for parcels
-              entering the USA from India — every shipment pays duty regardless
+              entering the USA from India - every shipment pays duty regardless
               of value.
             </li>
             <li>
@@ -48,7 +48,7 @@ export default function CustomsDutiesPage() {
             </li>
             <li>
               On a ShipIN request, import duties are quoted before dispatch and
-              itemised in the total you approve — DDP on every corridor, or DDU
+              itemised in the total you approve - DDP on every corridor, or DDU
               with your own broker.
             </li>
             <li>
@@ -84,14 +84,14 @@ export default function CustomsDutiesPage() {
             Under the current US tariff order, postal shipments from India
             attract a flat{" "}
             <strong>50% duty on the declared Free On Board (FOB) value</strong>{" "}
-            — unlike commercial courier consignments, no additional base or
+            - unlike commercial courier consignments, no additional base or
             product-specific duties are levied on postal items. Narrow gift
             allowances exist. India Post has stated it charges nothing extra for
             the DDP mechanism itself.
           </p>
           <p>
             Two things follow from that rate. First, the declared value is the
-            tax base — declarations that understate it are fraud, and they put
+            tax base - declarations that understate it are fraud, and they put
             the whole shipment at risk. Second, on high-value items the postal
             route&rsquo;s flat rate can exceed what a quoted, itemised
             commercial shipment costs overall, which is exactly why the quote
@@ -104,7 +104,7 @@ export default function CustomsDutiesPage() {
           <ul className="list-disc list-inside space-y-2">
             <li>
               We file the export documents from India and quote the import
-              duties <strong>before dispatch</strong> — they appear as their own
+              duties <strong>before dispatch</strong> - they appear as their own
               line in the itemised quote, next to product cost, freight and the
               service fee.
             </li>
@@ -124,7 +124,7 @@ export default function CustomsDutiesPage() {
             </li>
           </ul>
           <p>
-            Transit estimates exclude customs holds — a clearance delay adds
+            Transit estimates exclude customs holds - a clearance delay adds
             days, and the tracking page shows the shipment sitting at
             &ldquo;customs&rdquo; while it happens rather than going quiet.
           </p>
@@ -134,13 +134,13 @@ export default function CustomsDutiesPage() {
           <h2>5. Questions we actually get</h2>
           <h3>Will I pay duty on every shipment?</h3>
           <p>
-            On shipments to the USA, yes — there is no duty-free floor any more.
+            On shipments to the USA, yes - there is no duty-free floor any more.
             Other corridors have their own thresholds and rates, which are part
             of the quote you approve.
           </p>
-          <h3>Who pays the duty — me or the sender?</h3>
+          <h3>Who pays the duty - me or the sender?</h3>
           <p>
-            On a ShipIN request, you do, inside the quote you approve — that is
+            On a ShipIN request, you do, inside the quote you approve - that is
             what DDP means here. Nothing is collected from you again on
             delivery.
           </p>
@@ -156,7 +156,7 @@ export default function CustomsDutiesPage() {
             authority; the 2025 US changes came through Executive Order 14324
             and the CBP rules that followed it. India Post&rsquo;s DDP
             resumption was announced by India&rsquo;s Department of Posts. Both
-            sides have changed the details more than once — treat any fixed
+            sides have changed the details more than once - treat any fixed
             number you read (including on this page) as needing confirmation at
             booking time.
           </p>

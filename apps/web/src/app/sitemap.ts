@@ -7,7 +7,7 @@ type ChangeFrequency =
 
 /**
  * Crawl hints per public route. The list itself lives in `@/config/seo` so the
- * sitemap cannot advertise a URL the proxy marks `noindex` — that mismatch is
+ * sitemap cannot advertise a URL the proxy marks `noindex` - that mismatch is
  * reported by Search Console as "Excluded by noindex tag" for URLs the sitemap
  * keeps submitting.
  */
@@ -144,7 +144,7 @@ const ROUTE_META: Record<
 /**
  * `lastModified` is a fixed per-route date, bumped when that page's content
  * changes. `new Date()` stamped every build, so every deploy claimed all four
- * pages had changed — noise, and crawlers discount lastmod values that move
+ * pages had changed - noise, and crawlers discount lastmod values that move
  * without content changes.
  */
 

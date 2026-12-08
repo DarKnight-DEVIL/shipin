@@ -209,7 +209,7 @@ export default function AdminMfaGate({
         <div className="flex items-center justify-between">
           <span>
             {status === "elevated"
-              ? "Elevated — Admin APIs available"
+              ? "Elevated - Admin APIs available"
               : status === "needs-code"
                 ? "Verify with your second factor to unlock admin actions"
                 : status === "not-configured"

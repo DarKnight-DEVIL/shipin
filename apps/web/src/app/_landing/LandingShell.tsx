@@ -29,7 +29,7 @@ import dynamic from "next/dynamic";
  * budgets gate it), and the loading fallback below keeps the hero panel from
  * reading as broken while that chunk and its textures arrive. If the globe is
  * ever redesigned, an SVG/canvas replacement is the path to dropping the
- * dependency — until then it stays.
+ * dependency - until then it stays.
  */
 const GlobeDashboard = dynamic(
   () => import("@/components/globe-dashboard/GlobeDashboard"),
@@ -309,8 +309,8 @@ export default function Home() {
   }, []);
 
   /*
-   * No plan parameter: nothing downstream reads one — `/requests/new` prices
-   * the order from the quote — so `?plan=express` used to carry a tier the
+   * No plan parameter: nothing downstream reads one - `/requests/new` prices
+   * the order from the quote - so `?plan=express` used to carry a tier the
    * checkout had no way to honour.
    */
   const requestHref = () => {
@@ -602,7 +602,7 @@ export default function Home() {
             </div>
 
             {/*
-             * Same provable numbers the proof section carries below — the
+             * Same provable numbers the proof section carries below - the
              * invented statistics that used to sit here ("42 corridors",
              * "6.2d median", "40% freight saved", "99.2% manifest accuracy",
              * nothing behind them) were an unsupported-claims defect, not a

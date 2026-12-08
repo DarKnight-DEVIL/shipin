@@ -20,8 +20,8 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * bearer token and the server cannot tell a signed-out visitor from an
  * administrator. This route is the one place that turns a verified ID token
  * into something a page request can present, and it deliberately runs the
- * standard customer gate — App Check, a valid token, a verified email and an
- * account that is not disabled, suspended, banned or deleted — before it sets
+ * standard customer gate - App Check, a valid token, a verified email and an
+ * account that is not disabled, suspended, banned or deleted - before it sets
  * anything. The role is NOT baked into the cookie: the admin layout re-reads
  * `users/{uid}.role` on every navigation.
  */
@@ -49,8 +49,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
  *
  * A valid ID token is required, but the admin role is not: an account whose
  * role was just revoked must still be able to drop its own cookie. As with the
- * MFA session, clearing the browser copy is all this route can do — the cookie
- * is stateless — which is why its lifetime is short and every admin navigation
+ * MFA session, clearing the browser copy is all this route can do - the cookie
+ * is stateless - which is why its lifetime is short and every admin navigation
  * re-checks the role.
  */
 export const DELETE = withErrorHandler(async (request: NextRequest) => {

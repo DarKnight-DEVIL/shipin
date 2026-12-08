@@ -111,7 +111,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     let pageQuery = adminDb
       .collection("users")
       .where("role", "==", "customer")
-      // firestore-list: pagination — audience scan, one page at a time.
+      // firestore-list: pagination - audience scan, one page at a time.
       .limit(AUDIENCE_PAGE_LIMIT);
 
     if (cursor) pageQuery = pageQuery.startAfter(cursor);

@@ -85,7 +85,7 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
               Since August 2025 there is no duty-free allowance for parcels
               entering the USA from India, so every shipment pays duty. On a
               ShipIN request it is quoted before dispatch and appears as its own
-              line in the total you approve — see{" "}
+              line in the total you approve - see{" "}
               <Link
                 href="/customs-duties"
                 className="font-medium underline underline-offset-2"
@@ -98,7 +98,7 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
             <p className="text-gray-700 dark:text-gray-300">
               Duty is set by {corridor.country}&rsquo;s customs authority and
               depends on the item, so it is priced on your order rather than
-              estimated per kilo — quoted before dispatch and itemised in the
+              estimated per kilo - quoted before dispatch and itemised in the
               total you approve.
             </p>
           )}

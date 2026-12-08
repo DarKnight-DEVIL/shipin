@@ -20,7 +20,7 @@ function loggableField(value: unknown): string | undefined {
  *
  * Receives Content-Security-Policy violation reports from the browser.
  *
- * CSP reporting is a passive monitoring tool — it does not block traffic,
+ * CSP reporting is a passive monitoring tool - it does not block traffic,
  * it only surfaces policy violations so you can detect when a trusted
  * third-party script or inline code breaks the policy.
  *
@@ -51,7 +51,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // CSP violation reports are noisy by design — log a compact summary
+  // CSP violation reports are noisy by design - log a compact summary
   // rather than the full object so log volume stays manageable.
   const cspReport =
     report && typeof report === "object"

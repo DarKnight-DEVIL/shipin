@@ -22,7 +22,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * than a `{ collection, field }` pair applied in a loop: the coverage and
  * index checkers read `where()` arguments statically, and a field reached
  * through a variable is reported as an unreadable call on every run. Literal
- * fields here keep both checkers silent — and honest — about this file.
+ * fields here keep both checkers silent - and honest - about this file.
  */
 const HISTORY_CHECKS = [
   {

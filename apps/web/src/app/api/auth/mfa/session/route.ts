@@ -223,7 +223,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 export const POST = withErrorHandler(async (request: NextRequest) => {
   const limit = await loginRateLimiter.record(request);
 
-  // Infrastructure failure, not abuse — the rule the proxy and login-intent
+  // Infrastructure failure, not abuse - the rule the proxy and login-intent
   // apply. Failing closed here answered 429 for every elevation on a
   // store-less deployment (which is every local E2E run).
   if (isRateLimited(limit) && !limit.unavailable) {
@@ -295,9 +295,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
    * the enrollment verify route, backup-code regeneration and the admin gate:
    * five failures lock TOTP for 15 minutes everywhere, so a stolen admin ID
    * token cannot guess codes here at the IP limiter's pace (which also fails
-   * open during a Redis outage — the budget lives in Firestore and does not).
+   * open during a Redis outage - the budget lives in Firestore and does not).
    * A replayed code is a double-submit, not a guess: rejected without burning
-   * budget. The backup path stays on verifyMfaProof — backup codes are
+   * budget. The backup path stays on verifyMfaProof - backup codes are
    * 64-bit, single-use, and consumed on success, so entropy is the bound.
    */
   type SessionVerification =
@@ -389,7 +389,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
  * someone else's session or use the route as a free cookie-setting primitive.
  * The admin role is deliberately *not* required: an account whose role was just
  * revoked must still be able to drop its own elevation, and with a non-admin
- * role the cookie is useless anyway — `requireAdmin` re-reads the role on every
+ * role the cookie is useless anyway - `requireAdmin` re-reads the role on every
  * request.
  */
 export const DELETE = withErrorHandler(async (request: NextRequest) => {

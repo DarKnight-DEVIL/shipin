@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Breach register — the admin surface for the DPDP Rule 7 clocks.
+ * Breach register - the admin surface for the DPDP Rule 7 clocks.
  *
  * The register lives in `dataBreaches`; status comes from `breachFilingStatus`
  * on the server, so this screen never re-derives a deadline. It lists every
@@ -116,7 +116,7 @@ function describeLoadError(error: unknown): LoadFailure {
     if (error.status >= 500) {
       return {
         title: "The register could not be loaded.",
-        hint: `The server returned ${error.status}. Retrying will not change that by itself — check the API logs, then try again. (${error.message})`,
+        hint: `The server returned ${error.status}. Retrying will not change that by itself - check the API logs, then try again. (${error.message})`,
         signIn: false,
       };
     }
@@ -346,7 +346,7 @@ export default function BreachRegister() {
         <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
           {overdueCount} breach{overdueCount === 1 ? "" : "es"} show an
           outstanding or overdue filing. An overdue flag means the register has
-          no record of the filing — enter it if it happened.
+          no record of the filing - enter it if it happened.
         </p>
       ) : null}
 
@@ -417,7 +417,7 @@ export default function BreachRegister() {
             This is the state you want. When an incident is discovered, record
             it immediately with{" "}
             <code className="text-slate-300">POST /api/compliance/breach</code>{" "}
-            — that fixes the 72-hour Board and six-hour CERT-In clocks — then
+            - that fixes the 72-hour Board and six-hour CERT-In clocks - then
             refresh this page to record each filing as it happens.
           </p>
         </div>
@@ -537,7 +537,7 @@ function draftKeyFor(breachId: string): string {
 
 /**
  * A filing typed but not yet saved survives a session timeout, a reload or a
- * closed tab. Only the draft fields live here — nothing is sent until Save.
+ * closed tab. Only the draft fields live here - nothing is sent until Save.
  */
 function readDraft(key: string): FilingDraft | null {
   if (typeof window === "undefined") return null;
@@ -682,7 +682,7 @@ function FilingForm({
 
     if (Object.keys(filing).length === 0) {
       setFormError(
-        "Enter at least one filing time or a note before saving — an empty save would leave the clocks unchanged."
+        "Enter at least one filing time or a note before saving - an empty save would leave the clocks unchanged."
       );
       return;
     }
@@ -703,12 +703,12 @@ function FilingForm({
       // session or an MFA challenge must not cost what was typed.
       const message =
         error instanceof AdminApiError && error.status === 401
-          ? "Your session has expired. The filing is still saved on this device — sign in again and it will be here."
+          ? "Your session has expired. The filing is still saved on this device - sign in again and it will be here."
           : error instanceof AdminApiError && error.code === "MFA_REQUIRED"
             ? "A second factor is required. Enter a code from the banner at the top, then save again; this form keeps your entries."
             : error instanceof AdminApiError
               ? error.message
-              : "Could not record the filing. Your entries are still here — try again.";
+              : "Could not record the filing. Your entries are still here - try again.";
 
       setFormError(message);
       toast.error(message);

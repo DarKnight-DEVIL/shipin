@@ -115,7 +115,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
  *
  * Creates the signed-in user's profile. This is the one authenticated write
  * that runs before a profile exists and before the email is verified, so it
- * cannot use the full account gate — but it still checks App Check, and it is
+ * cannot use the full account gate - but it still checks App Check, and it is
  * create-only: an existing profile is answered with 409 and never rewritten.
  * Updates go through PATCH, which runs the full gate.
  *

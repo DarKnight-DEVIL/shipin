@@ -188,7 +188,7 @@ export const POST = withErrorHandler(
       // as-is. The `after` state includes the transaction's own writes (which
       // modify partialRefundOffer, totalRefundedAmount, etc.). Since the
       // contribution() function only reads status, payment?.amount, quote.breakdown
-      // and userId — none of which change in a pure partial refund — the delta
+      // and userId - none of which change in a pure partial refund - the delta
       // will be zero for all counter fields, making this a no-op. If a future
       // change introduces a status or payment shift, the delta will automatically
       // propagate.

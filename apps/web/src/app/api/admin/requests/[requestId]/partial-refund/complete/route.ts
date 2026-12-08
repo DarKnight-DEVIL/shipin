@@ -112,8 +112,8 @@ export const POST = withErrorHandler(
 
       /*
        * Both rails can be open on the same request, and this one moves money
-       * without reading the other. A full refund claims everything left —
-       * including the wallet share this offer would pay — and a settled one has
+       * without reading the other. A full refund claims everything left -
+       * including the wallet share this offer would pay - and a settled one has
        * already returned it, so completing the offer either way pays twice.
        */
       if (data.status === "refunded") {

@@ -133,7 +133,7 @@ export default function AdminSecuritySettings() {
         <span className="flex-1 text-slate-200">
           {state.session.elevated
             ? `This session is verified until ${formatExpiry(state.session.expiresAt)}.`
-            : "This session is not verified yet — use the banner at the top of the admin area to enter a code."}
+            : "This session is not verified yet - use the banner at the top of the admin area to enter a code."}
         </span>
         <button
           type="button"

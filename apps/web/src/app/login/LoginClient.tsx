@@ -93,7 +93,7 @@ export default function LoginClient() {
   /**
    * Explicit 18+ and policy acceptance, required to create an account. The
    * previous copy said "by creating an account you agree" with no action, which
-   * is not consent, and nothing anywhere asked the customer's age — while the
+   * is not consent, and nothing anywhere asked the customer's age - while the
    * Privacy Policy says the service is 18+ and the DPDP age checks expect an
    * adult.
    */
@@ -129,11 +129,11 @@ export default function LoginClient() {
     // The profile module is dynamically imported inside finishSignIn; on the
     // first sign-in that import lands mid-flight, between Firebase answering
     // and the profile read. Preloading it here (idle, best-effort) takes it
-    // off the critical path — the module only touches its own imports, so a
+    // off the critical path - the module only touches its own imports, so a
     // failed preload just means the click pays the cost, as before.
     void import("@/features/users/client/userProfile").catch(() => {});
     // The warm-up handlers only touch module-level Firebase singletons, so
-    // they behave identically on every render — mount-only is the intent.
+    // they behave identically on every render - mount-only is the intent.
   }, []);
 
   const safeRequestedNext =
@@ -147,7 +147,7 @@ export default function LoginClient() {
    * A page session lasts an hour, and the server gate in `app/admin/layout`
    * redirects to `/login?next=…` when it is missing or stale. The Firebase
    * session is still valid at that point, so asking an administrator to sign in
-   * again would be wrong — this mints a fresh cookie and continues instead.
+   * again would be wrong - this mints a fresh cookie and continues instead.
    *
    * Only a user who was ALREADY signed in at mount takes this path: a fresh
    * interactive sign-in is routed by `finishSignIn`, and letting both run would
@@ -160,7 +160,7 @@ export default function LoginClient() {
    * The login page then shows a resuming notice instead of the form: without
    * this, a user with a live session (e.g. signed in via Google earlier) can
    * type wrong credentials into the form, read an error, and be redirected a
-   * second later — which reads exactly like the wrong password logging them
+   * second later - which reads exactly like the wrong password logging them
    * in. The form must never race the resume.
    *
    * Derived, not effect-set: a verified user at mount is resuming from the
@@ -242,7 +242,7 @@ export default function LoginClient() {
     // the cookie is read by the admin gate alone (the proxy's presence check
     // and the admin layout's signature check), so a customer heading to
     // /dashboard or a request page would pay an App Check reCAPTCHA exchange
-    // plus an API round trip for a cookie nothing reads — dead latency on
+    // plus an API round trip for a cookie nothing reads - dead latency on
     // every customer sign-in, right where the user feels the wait.
     if (destination.startsWith("/admin")) {
       try {
@@ -316,14 +316,14 @@ export default function LoginClient() {
 
   async function handleGoogleLogin() {
     // The button uses the redirect flow: the browser goes straight to
-    // Google's chooser, the user picks an account, and the return trip —
-    // handled by AuthRedirectHandler with the signing-in interstitial —
+    // Google's chooser, the user picks an account, and the return trip -
+    // handled by AuthRedirectHandler with the signing-in interstitial -
     // completes the sign-in. The sequence is exactly:
     // click → Google chooser → loader → dashboard.
     //
     // The popup flow was dropped deliberately: Edge demotes the popup to a
     // tab and its tracking prevention breaks the popup result delivery, so
-    // every Edge sign-in silently fell back to the redirect anyway — after
+    // every Edge sign-in silently fell back to the redirect anyway - after
     // showing a loader first, which read as the page flickering. The redirect
     // behaves identically in every browser, so the button now uses it
     // directly and shows no loader until the account is picked.
@@ -355,7 +355,7 @@ export default function LoginClient() {
     // not outlive this one. Clearing it also unmounts any documentation
     // link, which only renders beside an inline error.
     setFormError("");
-    // Log full error details for debugging — Firebase error codes are
+    // Log full error details for debugging - Firebase error codes are
     // often buried in nested properties, so stringify everything.
     console.error("FULL AUTH ERROR:", JSON.stringify(error, null, 2));
     console.error(
@@ -427,7 +427,7 @@ export default function LoginClient() {
   /**
    * Password reset: sends Firebase's reset email to the address in the email
    * field. The response deliberately never reveals whether the account
-   * exists — the same message goes out either way, so the form cannot be
+   * exists - the same message goes out either way, so the form cannot be
    * used to enumerate accounts.
    */
   async function handleForgotPassword() {
@@ -735,7 +735,7 @@ export default function LoginClient() {
         <div className="login__brandbody">
           <Logo />
           <p className="login__tag">
-            Your global freight, simplified. Buy from any Indian store — we
+            Your global freight, simplified. Buy from any Indian store - we
             inspect, pack and forward it to your address.
           </p>
           <p className="login__list">Requests · Quotes · Worldwide shipments</p>

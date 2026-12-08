@@ -1,5 +1,5 @@
 /**
- * `POST /api/admin/payments/reconcile` — daily PayPal ↔ Firestore reconciliation.
+ * `POST /api/admin/payments/reconcile` - daily PayPal ↔ Firestore reconciliation.
  *
  * Money reaches a request by two independent paths:
  *
@@ -11,8 +11,8 @@
  * the other never runs. The dangerous shape is a completed order whose request
  * never learned about it (webhook marked `completed`, settlement path failed
  * silently): the customer was charged and support finds out only when they
- * complain. The mirror case — a request that believes it is paid against an
- * order that never completed — hides a charge that does not exist.
+ * complain. The mirror case - a request that believes it is paid against an
+ * order that never completed - hides a charge that does not exist.
  *
  * This job compares both directions and reports. It deliberately does NOT
  * repair anything: a mismatch means money and state disagree, and the right fix
@@ -30,8 +30,8 @@
  * Two lifecycle events deliberately do NOT change what is compared, because the
  * payment record outlives both:
  *
- *   - erasure (`/api/user/erase`) anonymises a request in place — email,
- *     customer name, shipping address — and keeps `payment`, so the pair still
+ *   - erasure (`/api/user/erase`) anonymises a request in place - email,
+ *     customer name, shipping address - and keeps `payment`, so the pair still
  *     matches. A cascade that dropped `payment` would make every erased
  *     customer permanent drift; `erase/route.test.ts` pins that it does not.
  *   - an admin refund writes `refundRequest.*` and `requests.status =
@@ -52,7 +52,7 @@
  * A fourth shape is a capture PayPal has not decided: `PAYMENT.CAPTURE.PENDING`
  * is queued in `paypalPendingCaptures/{captureId}` by the webhook and resolved
  * when the final delivery arrives. This job reports a row that is still pending
- * after a day — the customer may have been charged, and no other code path
+ * after a day - the customer may have been charged, and no other code path
  * reads the queue.
  */
 
@@ -100,7 +100,7 @@ const STALE_CAPTURE_PENDING_MS = 30 * 60 * 1000;
  *
  * PayPal resolves most captures within hours; eChecks can legitimately stay
  * pending for several days. A day is short enough to catch a capture that was
- * silently abandoned, long enough not to page on a normal eCheck — and because
+ * silently abandoned, long enough not to page on a normal eCheck - and because
  * the job is daily, anything below a day would flag a capture that simply had
  * not had its first daily run yet.
  */
@@ -157,7 +157,7 @@ function asDate(value: unknown): Date | null {
  *
  * `build` is written out per collection below rather than parameterised by
  * field name. `check-firestore-indexes` reads string literals, so a `where`
- * whose field arrives as a variable is reported as unverified — and an
+ * whose field arrives as a variable is reported as unverified - and an
  * unverified payment query is exactly the kind that ships, then fails with
  * FAILED_PRECONDITION while the index gate stays green.
  */
@@ -169,7 +169,7 @@ async function pageThrough(
   let cursor: unknown;
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    // firestore-list: internal — bounded scan; a full last page sets
+    // firestore-list: internal - bounded scan; a full last page sets
     // scan.truncated, which the report carries.
     let query = build().limit(PAGE_SIZE);
     if (cursor !== undefined) query = query.startAfter(cursor);
@@ -239,7 +239,7 @@ async function scanPendingTopups(): Promise<Scan> {
   const snapshot = await adminDb
     .collection("walletTopupOrders")
     .where("capturePending", "==", true)
-    // firestore-list: internal — in-flight checkouts only; stale ones are reported.
+    // firestore-list: internal - in-flight checkouts only; stale ones are reported.
     .limit(PAGE_SIZE)
     .get();
 
@@ -260,7 +260,7 @@ async function scanPendingCaptures(): Promise<Scan> {
   const snapshot = await adminDb
     .collection("paypalPendingCaptures")
     .where("status", "==", "pending")
-    // firestore-list: internal — in-flight captures only; stale rows are reported.
+    // firestore-list: internal - in-flight captures only; stale rows are reported.
     .limit(PAGE_SIZE)
     .get();
 
@@ -274,7 +274,7 @@ async function scanPendingCaptures(): Promise<Scan> {
  * Report one queued capture that PayPal has not settled.
  *
  * `receivedAt` is written once, on the first PENDING delivery, so the age here
- * is how long PayPal has been deciding — a redelivered event does not restart
+ * is how long PayPal has been deciding - a redelivered event does not restart
  * it. A row with no readable timestamp is reported rather than skipped: an
  * undateable capture is exactly the one nobody can triage.
  */
@@ -420,7 +420,7 @@ function isPayPalSettled(payment: unknown): boolean {
 }
 
 /**
- * Direction 1 — the money exists at PayPal, the request disagrees.
+ * Direction 1 - the money exists at PayPal, the request disagrees.
  *
  * A completed order must be reflected on its request: as the main payment for
  * `paymentType: "main"`, or as a settled `additionalPayments` entry for an
@@ -515,7 +515,7 @@ async function inspectCompletedOrder(
 }
 
 /**
- * Direction 2 — the request believes it is paid, the order disagrees.
+ * Direction 2 - the request believes it is paid, the order disagrees.
  *
  * Every request carrying `payment.paidAt` should have a completed order behind
  * it. The order document is read by id, so this direction costs one read per
@@ -534,7 +534,7 @@ async function inspectPaidRequest(
 
   // Fully wallet-funded: there is no PayPal order to compare against. The
   // wallet writer stores the sentinel `orderId: "wallet"` (truthy), so the
-  // provider check has to come first — an orderId-only guard would send every
+  // provider check has to come first - an orderId-only guard would send every
   // wallet payment into a lookup of paypalPaymentOrders/wallet and report it
   // as request_paid_order_missing.
   const isWalletPayment =
@@ -587,7 +587,7 @@ function driftKey(
  * The carried entry is a *pointer*, never evidence: both sides are inspected
  * again with the same functions the window scan uses, so a fixed pair drops out
  * and a pair that changed shape (request restored but still unsettled) reports
- * its current kind. Reads only — this job still repairs nothing.
+ * its current kind. Reads only - this job still repairs nothing.
  */
 async function recheckOpenCase(entry: Drift, now: Date): Promise<Drift[]> {
   const fresh: Drift[] = [];

@@ -105,7 +105,7 @@ export default function NewTicketModal({ open, onClose, onCreate }: Props) {
             />
           </div>
 
-          {/* CONSENT — what the ticket is used for and where the policies
+          {/* CONSENT - what the ticket is used for and where the policies
               live. Every form that collects user content states this; the
               request form does the same before its submit button. */}
           <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">

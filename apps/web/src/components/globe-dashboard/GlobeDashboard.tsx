@@ -43,7 +43,7 @@ const indiaHub: GlobeLocation = INDIA_HUB;
 // The globe's on-screen size is fixed by the camera, so its bounds can be
 // derived rather than guessed. With a radius of 1, this vertical FOV and the
 // camera at this distance, the globe spans exactly this fraction of the
-// container's height — the side column is sized from it so its top and bottom
+// container's height - the side column is sized from it so its top and bottom
 // edges line up with the globe's.
 const GLOBE_RADIUS = 1;
 const GLOBE_FOV = 45;

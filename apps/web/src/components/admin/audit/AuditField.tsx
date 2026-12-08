@@ -6,7 +6,7 @@ import type { Timestamp } from "firebase/firestore";
 import type { ReactNode } from "react";
 
 export function formatDate(value: unknown): string {
-  if (!value) return "—";
+  if (!value) return "-";
   try {
     if (typeof (value as { toDate?: unknown }).toDate === "function") {
       return (value as Timestamp).toDate().toLocaleString();
@@ -17,9 +17,9 @@ export function formatDate(value: unknown): string {
     if (value instanceof Date) {
       return value.toLocaleString();
     }
-    return "—";
+    return "-";
   } catch {
-    return "—";
+    return "-";
   }
 }
 

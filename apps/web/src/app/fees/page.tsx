@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: "Every Fee, Itemised: What ShipIN Charges",
   description: `The complete fee list: service fee free up to ${formatUsd(
     PRICING.FREE_SERVICE_LIMIT
-  )}, inspection options, storage terms and duties — quoted before you approve, with no subscription and no hidden charges.`,
+  )}, inspection options, storage terms and duties - quoted before you approve, with no subscription and no hidden charges.`,
 };
 
 function usd(value: number): string {
@@ -102,17 +102,17 @@ export default function FeesPage() {
           <h2>3. Inspection options</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong>{PRICING.inspection.standard.name}</strong> —{" "}
+              <strong>{PRICING.inspection.standard.name}</strong> -{" "}
               {PRICING.inspection.standard.priceLabel}. The item is verified and
               checked for visible damage. This is the default, not an upsell.
             </li>
             <li>
-              <strong>{PRICING.inspection.detailed.name}</strong> —{" "}
+              <strong>{PRICING.inspection.detailed.name}</strong> -{" "}
               {usd(PRICING.inspection.detailed.price)}. Multiple photos and
               accessory verification, for orders where the details matter.
             </li>
             <li>
-              <strong>{PRICING.inspection.none.name}</strong> — free. The box is
+              <strong>{PRICING.inspection.none.name}</strong> - free. The box is
               not opened before shipping. Available if you want it; the
               trade-offs are described in{" "}
               <Link href="/inspection" className="underline underline-offset-2">
@@ -136,7 +136,7 @@ export default function FeesPage() {
             <li>Hold package: 14 free days ({usd(5)} for the hold service).</li>
           </ul>
           <p>
-            After the free window, storage costs {usd(3)} per day — a flat rate,
+            After the free window, storage costs {usd(3)} per day - a flat rate,
             not a ladder that climbs the longer the parcel sits. The clock and
             the rules are visible on your request; the timer only starts under
             the terms you were quoted.
@@ -149,7 +149,7 @@ export default function FeesPage() {
             These two are quoted per request rather than published as a table,
             because both depend on the lane and the parcel: freight is priced
             per published corridor (actual weight and dimensions, measured at
-            the hub — not the seller&rsquo;s guess), and duties depend on the
+            the hub - not the seller&rsquo;s guess), and duties depend on the
             destination country&rsquo;s rules. Both appear as their own lines in
             the quote, before you approve anything. See{" "}
             <Link
@@ -167,7 +167,7 @@ export default function FeesPage() {
           <ul className="list-disc list-inside space-y-2">
             <li>No subscription and no membership tier.</li>
             <li>
-              No restocking fee and no cancellation penalty — see the{" "}
+              No restocking fee and no cancellation penalty - see the{" "}
               <Link
                 href="/refund-policy"
                 className="underline underline-offset-2"

@@ -320,7 +320,7 @@ export default function RequestTimeline({
         })}
       </ol>
 
-      {/* Mobile vertical — show completed + current + next only when long */}
+      {/* Mobile vertical - show completed + current + next only when long */}
       <ol className="md:hidden">
         {timeline.map((step, index) => {
           const c = stepClasses(index, step);

@@ -13,13 +13,13 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /**
  * POST /api/whatsapp/test
  *
- * INTERNAL TEST ENDPOINT — proves the WhatsApp credentials work.
+ * INTERNAL TEST ENDPOINT - proves the WhatsApp credentials work.
  *
  * `requireAdmin` is the same gate every other admin route passes: App Check,
  * a verified admin ID token, the admin role, and an enrolled second factor
  * with a per-request code. This endpoint drives the business WhatsApp
- * account, so a weaker gate — an authenticated admin token with no MFA
- * proof — would be enough to send messages through it.
+ * account, so a weaker gate - an authenticated admin token with no MFA
+ * proof - would be enough to send messages through it.
  */
 export const POST = withErrorHandler(async (request: NextRequest) => {
   // --- 1. Authenticate the caller through the full admin gate ---

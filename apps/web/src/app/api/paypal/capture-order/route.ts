@@ -1,6 +1,6 @@
-/** `POST /api/paypal/capture-order` — turn a PayPal approval into a paid request.
+/** `POST /api/paypal/capture-order` - turn a PayPal approval into a paid request.
  *
- * HTTP handler only — all business logic moved to @/lib/paypal services.
+ * HTTP handler only - all business logic moved to @/lib/paypal services.
  */
 
 import { NextRequest, NextResponse } from "next/server";

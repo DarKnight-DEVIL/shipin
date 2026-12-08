@@ -38,18 +38,18 @@ import { releaseExpiredWalletHolds } from "@/lib/paypal/walletHolds";
  *   data on a parse failure.
  *
  * Retention of the operational collections this route does own:
- * - `paypalWebhookEvents` — idempotency markers, deleted 30 days after the
+ * - `paypalWebhookEvents` - idempotency markers, deleted 30 days after the
  *   event was claimed (WEBHOOK_EVENT_RETENTION_DAYS). A marker only has to
  *   outlive PayPal's redelivery window (~3 days); without this purge the
  *   collection grows by one document per webhook forever.
- * - `walletHolds` — self-cleaning: a hold is deleted by the settlement
+ * - `walletHolds` - self-cleaning: a hold is deleted by the settlement
  *   transaction that consumes it, and abandoned checkouts are released the
  *   next time that customer checks out. This route additionally releases
  *   anything still expired, so a customer who never returns does not leave a
  *   hold behind forever.
- * - `migrations` — one document per migration; bounded by the migration
+ * - `migrations` - one document per migration; bounded by the migration
  *   count, so there is nothing to purge.
- * - `adminAuditLog` — the audit trail; retained by design, the same way §8
+ * - `adminAuditLog` - the audit trail; retained by design, the same way §8
  *   keeps financial records.
  *
  * Paging: each run processes one bounded page and stores a cursor in
@@ -137,23 +137,23 @@ async function purgeExpiredPhotos(
   // One inequality field, ordered by the same field: uses the automatic
   // single-field index, so this needs no composite index in
   // firestore.indexes.json. Documents without `deliveredAt` are not returned,
-  // which is exactly right — nothing is delivered, so no retention clock applies.
+  // which is exactly right - nothing is delivered, so no retention clock applies.
   let query = adminDb
     .collection("requests")
     .where("deliveredAt", "<=", cutoff) as FirebaseQuery;
 
-  // firestore-list: internal — one purge page; the cursor loop drains the backlog.
+  // firestore-list: internal - one purge page; the cursor loop drains the backlog.
   //
   // `__name__` is the tiebreaker that makes the order total. `deliveredAt` alone is
   // not unique: when a page boundary falls inside a group of documents sharing one
   // timestamp, a value-only cursor (`startAfter(deliveredAt)`) resumes strictly after
-  // the whole group and silently skips the rest of it — records past their retention
+  // the whole group and silently skips the rest of it - records past their retention
   // that no later page would return. Ordering by the document id as well, and
   // cursoring on [timestamp, id], positions the next page exactly.
   query = query
     .orderBy("deliveredAt", "asc")
     .orderBy("__name__", "asc")
-    // firestore-list: pagination — one page; the cursor loop drains the backlog.
+    // firestore-list: pagination - one page; the cursor loop drains the backlog.
     .limit(PAGE_SIZE);
   const startCursor = asCursorPair(cursor);
   if (startCursor) query = query.startAfter(startCursor[0], startCursor[1]);
@@ -168,7 +168,7 @@ async function purgeExpiredPhotos(
     passComplete: snapshot.size < PAGE_SIZE,
     // Advance past the last row of this page, not the cursor that started it:
     // storing the incoming cursor would make every full page repeat forever.
-    // The pair is what makes that position exact across runs — the timestamp alone
+    // The pair is what makes that position exact across runs - the timestamp alone
     // is ambiguous, and a DocumentSnapshot cannot be stored in `system/retention`.
     nextCursor: cursorPairOf(snapshot.docs.at(-1)),
   };
@@ -224,7 +224,7 @@ interface WebhookEventPurgeResult {
  * Delete webhook idempotency markers past their retention.
  *
  * The marker's whole job is deduplication while PayPal might redeliver the
- * event, and that window is about three days — so a marker older than
+ * event, and that window is about three days - so a marker older than
  * WEBHOOK_EVENT_RETENTION_DAYS can never be consulted again.
  *
  * `claimedAt` is an epoch-millis number written before anything else, so every
@@ -246,7 +246,7 @@ async function purgeExpiredWebhookEvents(
   const snapshot = await adminDb
     .collection("paypalWebhookEvents")
     .where("claimedAt", "<", cutoff)
-    // firestore-list: internal — one purge page; every returned marker is deleted and a short page just means the backlog is drained.
+    // firestore-list: internal - one purge page; every returned marker is deleted and a short page just means the backlog is drained.
     .limit(PAGE_SIZE)
     .get();
 
@@ -279,12 +279,12 @@ async function purgeExpiredSupport(
     .collection("supportTickets")
     .where("resolvedAt", "<=", cutoff) as FirebaseQuery;
 
-  // firestore-list: internal — one purge page; the cursor loop drains the backlog.
+  // firestore-list: internal - one purge page; the cursor loop drains the backlog.
   // Same tiebreaker as the photo scan: `resolvedAt` is not unique either.
   query = query
     .orderBy("resolvedAt", "asc")
     .orderBy("__name__", "asc")
-    // firestore-list: pagination — one page; the cursor loop drains the backlog.
+    // firestore-list: pagination - one page; the cursor loop drains the backlog.
     .limit(PAGE_SIZE);
   const startCursor = asCursorPair(cursor);
   if (startCursor) query = query.startAfter(startCursor[0], startCursor[1]);

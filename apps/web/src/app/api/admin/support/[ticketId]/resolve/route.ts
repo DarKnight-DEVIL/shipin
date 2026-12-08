@@ -11,7 +11,7 @@ import { ticketIdSchema } from "@/lib/validation";
  * POST /api/admin/support/[ticketId]/resolve
  *
  * Resolve a support ticket. This used to be a direct browser-side
- * `updateDoc` from the admin support surfaces — a write the Firestore
+ * `updateDoc` from the admin support surfaces - a write the Firestore
  * rules allow only to administrators, with no audit row. The server owns
  * the state change now.
  */
@@ -57,7 +57,7 @@ export const POST = withErrorHandler(
     const data = snapshot.data() ?? {};
 
     // Idempotent by design: resolving an already-resolved ticket is a
-    // no-op write, not an error — two admins can act on the same queue.
+    // no-op write, not an error - two admins can act on the same queue.
     if (data.status !== "resolved") {
       await ticketRef.update({
         status: "resolved",

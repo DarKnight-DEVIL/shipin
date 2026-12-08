@@ -30,13 +30,13 @@ import type { Request } from "@/types/request";
  * Two queues, because they are two different jobs: orders that are paid and
  * still need to be bought, and orders already bought where an admin may need
  * to attach another store's receipt. Recording a purchase is the only action
- * here — it moves `paid → purchased` server-side, so this page never guesses
+ * here - it moves `paid → purchased` server-side, so this page never guesses
  * the status.
  */
 type Tab = "to_buy" | "purchased";
 
 const currency = (value?: number) =>
-  typeof value === "number" ? `$${value.toFixed(2)}` : "—";
+  typeof value === "number" ? `$${value.toFixed(2)}` : "-";
 
 /** Vendor records may only be added before the parcel reaches the warehouse. */
 const canRecordPurchase = (request: Request) =>
@@ -519,7 +519,7 @@ export default function PurchasingPage() {
               ? "No request in this queue matches that search or vendor. Clear the filters to see everything."
               : tab === "to_buy"
                 ? "Orders appear here once the customer's payment is captured."
-                : "Once a request is marked as purchased it stays here — with its stores and receipts — as it moves through the warehouse and shipping."
+                : "Once a request is marked as purchased it stays here - with its stores and receipts - as it moves through the warehouse and shipping."
           }
           action={
             filtered ? (
@@ -596,7 +596,7 @@ export default function PurchasingPage() {
                         )}
                         {purchase.notes && (
                           <span className="ml-2 text-slate-500">
-                            — {purchase.notes}
+                            - {purchase.notes}
                           </span>
                         )}
                       </span>
