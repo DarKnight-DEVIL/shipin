@@ -33,6 +33,12 @@ test.use({ bypassCSP: true });
  * when money is at stake, and because they share the prose-link and muted-text
  * styling that had already failed AA on the landing page. Widening this list is
  * the cheapest way to keep that honest.
+ *
+ * This list must cover every entry in `INDEXABLE_ROUTES` (`src/config/seo.ts`):
+ * a page a search engine may index is, by definition, a page a plaintiff's
+ * scan will find. Ten marketing routes — pricing, the calculator, the two
+ * "alternative" pages and the six corridor pages — previously appeared in the
+ * sitemap without ever being scanned here.
  */
 const PUBLIC_PAGES = [
   "/",
@@ -47,10 +53,20 @@ const PUBLIC_PAGES = [
   "/subprocessors",
   "/dhl-vs-forwarder",
   "/customs-duties",
+  "/pricing",
+  "/calculator",
+  "/shoppre-alternative",
+  "/shopindiase-alternative",
   "/shop-from-india",
   "/inspection",
   "/how-it-works",
   "/fees",
+  "/ship-from-india-to-uk",
+  "/ship-from-india-to-uae",
+  "/ship-from-india-to-singapore",
+  "/ship-from-india-to-germany",
+  "/ship-from-india-to-usa",
+  "/ship-from-india-to-canada",
 ];
 
 interface AxeViolation {
