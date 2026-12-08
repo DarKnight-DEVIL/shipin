@@ -395,6 +395,15 @@ export default async function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "index, follow");
   }
 
+  // Machine files are not pages and are never indexed as such, but Search
+  // Console still surfaces the default noindex on them as an exclusion (the
+  // owner hit it inspecting /sitemap.xml). Dropping the header on the three
+  // files a crawler reads as files keeps the probe truthful without implying
+  // they are pages: no X-Robots-Tag at all is the honest answer for them.
+  if (["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(pathname)) {
+    response.headers.delete("X-Robots-Tag");
+  }
+
   // Propagate the correlation ID to the response so downstream services and
   // the browser can echo it back in subsequent requests.
   response.headers.set("X-Request-Id", requestId);
