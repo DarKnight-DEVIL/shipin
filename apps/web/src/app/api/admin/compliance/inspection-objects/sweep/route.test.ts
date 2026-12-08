@@ -37,8 +37,12 @@ vi.mock("@aws-sdk/client-s3", () => ({
   ListObjectsV2Command: class {
     constructor(public input: unknown) {}
   },
+  ListBucketsCommand: class {
+    constructor(public input: unknown) {}
+  },
 }));
 
+import { ListBucketsCommand } from "@aws-sdk/client-s3";
 import { recordAdminAudit } from "@/lib/adminAudit";
 import { SWEEP_MAX_PAGES } from "@/lib/compliance/inspectionObjects";
 import { POST } from "./route";
@@ -241,8 +245,38 @@ describe("a staged failure names the step", () => {
       code: "SWEEP_STAGE_FAILED",
       stage: "list_objects",
       // The endpoint host prefixes the reason: a jurisdiction or typo mistake
-      // in R2_ENDPOINT is invisible without it.
-      detail: "account-123.r2.cloudflarestorage.com: AccessDenied: list denied",
+      // in R2_ENDPOINT is invisible without it. The bucket list itself failed
+      // here, and the detail says so instead of inventing a list.
+      detail:
+        "account-123.r2.cloudflarestorage.com: AccessDenied: list denied bucket list unavailable: Error",
+    });
+  });
+
+  it("lists the buckets the token can see when the bucket is not found", async () => {
+    // "The specified bucket does not exist" with valid credentials means the
+    // token is looking at an account where that bucket is not. The names it
+    // CAN see are the one-line answer: wrong account, whitespace-damaged
+    // name, or jurisdiction mismatch become visible immediately.
+    mocks.listSend.mockImplementation((command: unknown) => {
+      if (command instanceof ListBucketsCommand) {
+        return Promise.resolve({
+          Buckets: [{ Name: "other-bucket" }, { Name: null }],
+        });
+      }
+      return Promise.reject(
+        new Error("NoSuchBucket: The specified bucket does not exist.")
+      );
+    });
+
+    const response = await POST(request("?dryRun=false"));
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toMatchObject({
+      code: "SWEEP_STAGE_FAILED",
+      stage: "list_objects",
+      detail:
+        'account-123.r2.cloudflarestorage.com: NoSuchBucket: The specified bucket does not exist. visible buckets: ["other-bucket"]',
     });
   });
 });
