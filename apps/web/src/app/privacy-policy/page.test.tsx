@@ -21,19 +21,31 @@ function heading(name: RegExp) {
   return screen.getByRole("heading", { name });
 }
 
+/*
+ * Section names updated for the 2026-12 restructure: legal bases (plural,
+ * covering DPDP alongside the GDPR), international transfers (was "Where your
+ * data is processed"), and the sharing section (which now carries the
+ * subprocessor table the old "Sub-processors and data processing agreements"
+ * section held). Every disclosure the old list guarded is still guarded here.
+ */
+
 describe("Privacy Policy disclosures", () => {
   it("keeps exactly one h1 and a section per required disclosure", () => {
     renderPolicy();
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(heading(/Legal Basis for Processing/i)).toBeInTheDocument();
+    expect(heading(/Legal Bases for Processing/i)).toBeInTheDocument();
     expect(heading(/Data Retention/i)).toBeInTheDocument();
-    expect(heading(/Where your data is processed/i)).toBeInTheDocument();
-    expect(heading(/Marketing and consent/i)).toBeInTheDocument();
+    expect(heading(/International Data Transfers/i)).toBeInTheDocument();
     expect(
-      heading(/Sub-processors and data processing agreements/i)
+      heading(/When and With Whom We Share Your Information/i)
     ).toBeInTheDocument();
-    expect(heading(/Personal data breaches/i)).toBeInTheDocument();
+    expect(heading(/Marketing and Consent/i)).toBeInTheDocument();
+    expect(heading(/Personal Data Breaches/i)).toBeInTheDocument();
+    expect(heading(/Minors and Parental Consent/i)).toBeInTheDocument();
+    expect(
+      heading(/Do-Not-Track and Global Privacy Control/i)
+    ).toBeInTheDocument();
   });
 
   it('states retention periods rather than "as long as needed"', () => {
@@ -65,5 +77,14 @@ describe("Privacy Policy disclosures", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/one-click unsubscribe link/i)).toBeInTheDocument();
     expect(screen.getByText(/72 hours/i)).toBeInTheDocument();
+    // The merged policy must keep the accuracy commitments: no card data, no
+    // sale of data, no cookie banner because only essential cookies exist.
+    expect(
+      screen.getByText(/no card data exists on our servers/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/not sold or shared/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/no cookies for tracking, advertising or analytics/i)
+    ).toBeInTheDocument();
   });
 });
