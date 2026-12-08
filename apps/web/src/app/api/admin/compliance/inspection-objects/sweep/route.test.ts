@@ -252,6 +252,28 @@ describe("a staged failure names the step", () => {
     });
   });
 
+  it("reports an empty bucket list as its own answer", async () => {
+    // An Admin token that sees NO buckets at all is a different diagnosis
+    // from a wrong name: the token's account is empty (or scoping hides
+    // everything), so no bucket name in any config could have been right.
+    mocks.listSend.mockImplementation((command: unknown) => {
+      if (command instanceof ListBucketsCommand) {
+        return Promise.resolve({ Buckets: [] });
+      }
+      return Promise.reject(
+        new Error("NoSuchBucket: The specified bucket does not exist.")
+      );
+    });
+
+    const response = await POST(request("?dryRun=false"));
+    const body = await response.json();
+
+    expect(body).toMatchObject({
+      code: "SWEEP_STAGE_FAILED",
+      detail:
+        "account-123.r2.cloudflarestorage.com: NoSuchBucket: The specified bucket does not exist. visible buckets: none",
+    });
+  });
   it("lists the buckets the token can see when the bucket is not found", async () => {
     // "The specified bucket does not exist" with valid credentials means the
     // token is looking at an account where that bucket is not. The names it
