@@ -122,9 +122,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Authentication security</strong>: multi-factor
                 authentication configuration (TOTP secrets and backup codes,
                 stored hashed) if you enable it. The authenticator app is the
-                standard second factor; administrators may additionally enrol a
-                phone factor, whose verification codes are sent by Google&apos;s
-                identity service.
+                standard second factor.
               </li>
               <li>
                 <strong>Consent records</strong>: which policy versions you
@@ -469,16 +467,16 @@ export default function PrivacyPolicyPage() {
           <section id="cookies" className="mb-12">
             <h2 className={H2}>6. Cookies and Tracking Technologies</h2>
             <p className={P}>
-              We use{" "}
-              <strong>no cookies for tracking, advertising or analytics</strong>
-              . The only cookie we set is an essential{" "}
-              <strong>multi-factor authentication session cookie</strong> ({" "}
-              <code>shipin_admin_mfa</code>), issued only after an administrator
-              completes a security-check challenge. It is set with{" "}
-              <code>HttpOnly</code>, <code>Secure</code> and{" "}
-              <code>SameSite=Strict</code> flags and expires after 12 hours. All
-              other requests are authenticated with a bearer token in the
-              request header, never with an ambient cookie.
+              <p className={P}>
+                We use{" "}
+                <strong>
+                  no cookies for tracking, advertising or analytics
+                </strong>
+                . Your signed-in session is kept by Firebase Authentication in
+                your browser&apos;s storage and cleared when you sign out; all
+                other requests are authenticated with a bearer token in the
+                request header, never with an ambient cookie.
+              </p>
             </p>
             <p className={P}>
               The site shows a small consent banner - not because anything needs
@@ -639,8 +637,8 @@ export default function PrivacyPolicyPage() {
                 your account
               </li>
               <li>
-                <strong>Multi-factor authentication</strong> is enforced for
-                administrative access
+                <strong>Multi-factor authentication</strong> is available to
+                protect your account
               </li>
               <li>
                 <strong>Rate limiting</strong> prevents abuse, with bot
