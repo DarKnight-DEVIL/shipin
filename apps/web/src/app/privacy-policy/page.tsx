@@ -12,6 +12,11 @@ export const metadata: Metadata = {
     "Learn how ShipIN collects, uses, and protects your personal information.",
 };
 
+const H2 = "text-2xl font-bold text-gray-900 dark:text-white mb-4";
+const H3 = "text-xl font-semibold text-gray-900 dark:text-white mb-3";
+const P = "mb-4";
+const LI = "list-disc list-inside mb-4 space-y-2";
+
 export default function PrivacyPolicyPage() {
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
@@ -43,7 +48,7 @@ export default function PrivacyPolicyPage() {
             Privacy Policy
           </h1>
           <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-            Last updated: November 1, 2026
+            Last updated: 8 December 2026
           </p>
         </div>
       </header>
@@ -51,233 +56,191 @@ export default function PrivacyPolicyPage() {
       <article className="max-w-4xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <div className="prose prose-lg dark:prose-invert max-w-none">
           <section id="overview" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              1. Overview
-            </h2>
-            <p className="mb-4">
+            <h2 className={H2}>1. Overview</h2>
+            <p className={P}>
               ShipIN (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) is
-              an international shopping forwarding platform that inspects,
-              packs, and forwards purchases from Indian stores to customers
-              worldwide. This Privacy Policy describes what personal information
-              we collect, how we use it, how we share it, and the choices you
-              have regarding your data.
+              an India-based cross-border proxy-buying and international
+              package-forwarding platform, registered in Visakhapatnam, India.
+              International customers submit product links from Indian online
+              marketplaces, pay an itemised quote covering the item price,
+              service fee and international shipping via PayPal, and receive
+              photo and video warehouse inspection of their items before
+              consolidated global dispatch through carriers serving the United
+              Kingdom, European Union, United Arab Emirates, Singapore, the
+              United States and Canada.
+            </p>
+            <p className={P}>
+              This Privacy Policy describes what personal information we
+              collect, how we use it, how we share it, how long we keep it, and
+              the choices you have regarding your data. Questions? Reading this
+              policy will help you understand your privacy rights and choices.
+              If you do not agree with our policies and practices, please do not
+              use our Services.
+            </p>
+            <p className={P}>
+              <strong>A note on consent and enforcement.</strong> Two of the
+              retention periods below are enforced by an automated daily job,
+              your consent choices are recorded as timestamped log entries with
+              the policy version you accepted, and your rights are exercisable
+              self-service in your account. Where this document makes a promise,
+              there is code behind it.
             </p>
           </section>
 
           <section id="information-collected" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              2. Information We Collect
-            </h2>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-              2.1 Account Information
-            </h3>
-            <p className="mb-4">
-              When you sign in (with Google or email/password), we collect and
-              store:
+            <h2 className={H2}>2. Information We Collect</h2>
+
+            <h3 className={H3}>2.1 Information you provide</h3>
+            <p className={P}>
+              When you sign in (with Google or email/password) and use the
+              Services, we collect and store:
             </p>
-            <ul className="list-disc list-inside mb-4 space-y-2">
+            <ul className={LI}>
               <li>
-                <strong>Name</strong> (display name)
+                <strong>Account information</strong>: display name (initially
+                derived from your email address), email address, phone number
+                (optional), profile photo (from Google, if you use Google
+                sign-in), and — where our age-verification flow requires it —
+                your <strong>date of birth</strong>.
               </li>
               <li>
-                <strong>Email address</strong>
+                <strong>Shipping and purchase information</strong>: shipping
+                addresses (recipient name, address lines, phone, postal code,
+                country); item details for each purchase (product name,
+                quantity, product URL, unit price); order numbers and carrier
+                tracking numbers.
               </li>
               <li>
-                <strong>Phone number</strong> (optional, for shipment
-                coordination)
+                <strong>Payment records</strong>: PayPal order and capture
+                identifiers, amounts, currency.
               </li>
               <li>
-                <strong>Profile photo</strong> (from Google, if you use Google
-                sign-in)
+                <strong>Support communications</strong>: messages you send
+                through our support system.
+              </li>
+              <li>
+                <strong>Authentication security</strong>: multi-factor
+                authentication configuration (TOTP secrets and backup codes,
+                stored hashed) if you enable it. The authenticator app is the
+                standard second factor; administrators may additionally enrol a
+                phone factor, whose verification codes are sent by Google&apos;s
+                identity service.
+              </li>
+              <li>
+                <strong>Consent records</strong>: which policy versions you
+                accepted, which optional processing (such as WhatsApp updates)
+                you consented to, and when — recorded with your IP address and
+                user agent, so your choices are provable.
               </li>
             </ul>
 
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-              2.2 Shipping & Purchase Information
-            </h3>
-            <p className="mb-4">
-              To fulfill your forwarding requests, we collect:
+            <h3 className={H3}>2.2 Payment information</h3>
+            <p className={P}>
+              Payments are processed entirely by <strong>PayPal</strong>. We
+              never collect or store card numbers or bank details — no card data
+              exists on our servers. When you pay, you interact with PayPal
+              (which acts as an independent controller of your payment data
+              under its own privacy policy), and our system receives only the
+              transaction result and the identifiers needed to mark your request
+              as paid, issue refunds and reconcile payments. Wallet credits and
+              refunds are managed as internal store credit.
             </p>
-            <ul className="list-disc list-inside mb-4 space-y-2">
+
+            <h3 className={H3}>2.3 Information collected automatically</h3>
+            <p className={P}>
+              Some information — such as your IP address and browser
+              characteristics — is collected automatically when you visit the
+              Services:
+            </p>
+            <ul className={LI}>
               <li>
-                <strong>Shipping address</strong> (name, address, phone, postal
-                code, country)
+                <strong>Log and usage data</strong>: request logs (IP address,
+                browser type, timestamps, pages viewed), rate-limit counters
+                keyed by IP address, error and security logs, and
+                Content-Security-Policy violation reports.
               </li>
               <li>
-                <strong>Item details</strong> for each purchase: product name,
-                quantity, product URL, unit price
+                <strong>Location data</strong>: country-level location derived
+                from your IP address by our analytics provider. We do not use
+                GPS or collect precise geolocation.
               </li>
               <li>
-                <strong>Order numbers</strong> and{" "}
-                <strong>tracking numbers</strong> from carriers
-              </li>
-              <li>
-                <strong>Payment details</strong>: PayPal order/capture IDs,
-                amounts paid, currency
+                <strong>Aggregated analytics</strong>: page views, device type
+                and performance metrics, collected in aggregate.
               </li>
             </ul>
 
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-              2.3 Payment Information
-            </h3>
-            <p className="mb-4">
-              Payments are processed by <strong>PayPal</strong>. We do not store
-              your PayPal credentials. We store only the transaction identifiers
-              and amounts needed to reconcile your order and issue refunds.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-              2.4 Support Communications
-            </h3>
-            <p className="mb-4">
-              Messages you send through our support system are stored so our
-              team can respond.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-              2.5 Authentication Security
-            </h3>
-            <p className="mb-4">
-              For account protection, we may store multi-factor authentication
-              configuration (TOTP secrets and backup codes) if you enable it.
-              Backup codes are stored hashed. The authenticator app is the only
-              second factor offered today; security keys and SMS codes are not
-              available.
+            <h3 className={H3}>2.4 Google API</h3>
+            <p className={P}>
+              Our use of information received from Google APIs will adhere to
+              the Google API Services User Data Policy, including the Limited
+              Use requirements.
             </p>
           </section>
 
-          <section id="how-we-use" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              3. How We Use Your Information
-            </h2>
-            <ul className="list-disc list-inside space-y-2">
+          <section id="how-we-process" className="mb-12">
+            <h2 className={H2}>3. How We Process Your Information</h2>
+            <p className={P}>
+              We process your personal information to provide, improve and
+              administer the Services, to communicate with you, for security and
+              fraud prevention, and to comply with law. Specifically:
+            </p>
+            <ul className={LI}>
               <li>
-                <strong>Fulfill your orders</strong>: inspect, pack, and ship
-                your purchases
+                <strong>
+                  Account creation, authentication and account management
+                </strong>{" "}
+                — so you can create and log in to your account and keep it in
+                working order.
               </li>
               <li>
-                <strong>Communicate with you</strong>: order status updates,
-                quotes, support replies
+                <strong>Delivering the service</strong> — receiving your
+                purchases, inspecting them, packing and forwarding them, and
+                keeping you informed with quotes, order status and shipping
+                updates.
               </li>
               <li>
-                <strong>Process payments</strong>: create and reconcile PayPal
-                orders, manage refunds and wallet credits
+                <strong>Fulfilling and managing orders</strong> — creating and
+                reconciling PayPal orders, settling payments, issuing refunds
+                and managing wallet credits.
               </li>
               <li>
-                <strong>Provide support</strong>: respond to your inquiries
+                <strong>Responding to inquiries</strong> — support tickets and
+                messages.
               </li>
               <li>
-                <strong>Secure your account</strong>: enforce email
-                verification, rate limiting, and MFA
+                <strong>Sending administrative information</strong> —
+                transactional email (receipts, policy changes) and opt-in
+                WhatsApp order updates.
               </li>
               <li>
-                <strong>Improve our service</strong>: aggregated, anonymous
-                analytics
+                <strong>Protecting the Services</strong> — rate limiting, error
+                tracking, audit records, App Check bot protection and
+                multi-factor authentication.
               </li>
               <li>
-                <strong>Keep a record of your consents</strong>: which policy
-                versions you accepted and when, so your choices are provable
+                <strong>Identifying usage trends</strong> — aggregated, to
+                understand and improve the service.
+              </li>
+              <li>
+                <strong>Vital interests</strong> — where necessary to protect
+                someone&apos;s life or safety.
               </li>
             </ul>
-            <p className="mb-4">
+            <p className={P}>
               We do <strong>not</strong> use your data to train AI or
-              machine-learning models, and we do not sell it to anyone who
-              would.
+              machine-learning models, we do not sell it, and we do not make
+              automated decisions that produce legal or similarly significant
+              effects about you.
             </p>
-          </section>
-
-          <section id="how-we-share" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              4. How We Share Your Information
-            </h2>
-            <p className="mb-4">
-              We do <strong>not</strong> sell your personal data. We share data
-              only with:
-            </p>
-            <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-              The companies below, with what each one handles and under which
-              terms, are also listed — with more detail — on our{" "}
-              <a
-                href="/subprocessors"
-                className="text-blue-600 dark:text-blue-400 underline hover:no-underline"
-              >
-                Subprocessors page
-              </a>
-              .
-            </p>
-            <div className="overflow-x-auto my-6">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead className="bg-gray-50 dark:bg-gray-800">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                      Recipient
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                      Purpose
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                      Data shared
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr>
-                    <td className="px-4 py-3">PayPal</td>
-                    <td className="px-4 py-3">Payment processing</td>
-                    <td className="px-4 py-3">Order IDs, amounts, email</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-3">Email provider (Gmail SMTP)</td>
-                    <td className="px-4 py-3">
-                      Send order confirmations, verification emails
-                    </td>
-                    <td className="px-4 py-3">
-                      Recipient email, message content
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-3">WhatsApp Business API</td>
-                    <td className="px-4 py-3">
-                      Send order status updates (opt-in)
-                    </td>
-                    <td className="px-4 py-3">Phone number, message content</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-3">Vercel</td>
-                    <td className="px-4 py-3">Hosting and analytics</td>
-                    <td className="px-4 py-3">
-                      Anonymous, aggregated usage metrics
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-3">Carrier services</td>
-                    <td className="px-4 py-3">Generate shipping labels</td>
-                    <td className="px-4 py-3">
-                      Recipient name, address, phone
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-3">Sentry (error monitoring)</td>
-                    <td className="px-4 py-3">Diagnose and fix errors</td>
-                    <td className="px-4 py-3">
-                      Technical error data (error message, stack trace, page
-                      URL, browser type). Text, form inputs and media are masked
-                      or blocked; see Analytics.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
           </section>
 
           <section id="legal-basis" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              5. Legal Basis for Processing
-            </h2>
-            <p className="mb-4">
-              Where data protection law requires a legal basis (the GDPR in the
+            <h2 className={H2}>4. Legal Bases for Processing</h2>
+            <p className={P}>
+              Where data protection law requires a legal basis — the GDPR in the
               EEA and UK, and India&apos;s Digital Personal Data Protection Act,
-              2023), this is what we rely on for each purpose.
+              2023 — this is what we rely on for each purpose.
             </p>
             <div className="overflow-x-auto my-6">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -359,24 +322,206 @@ export default function PrivacyPolicyPage() {
                 </tbody>
               </table>
             </div>
-            <p>
-              We do not make automated decisions that produce legal effects
-              about you, and we do not sell personal data.
+            <p className={P}>
+              Under India&apos;s DPDP Act, we process your personal data on the
+              basis of your consent (given when you accept this policy and,
+              separately, when you opt into WhatsApp updates) and for the
+              legitimate uses the Act permits — fulfilling your orders, keeping
+              records the law requires, and protecting the service and its
+              users. You can withdraw consent at any time in Settings;
+              withdrawal does not affect processing that was lawful before it.
+            </p>
+            <p className={P}>
+              If you are located in Canada: we process your information with
+              your express consent where required, or where your consent can
+              reasonably be inferred, and in the exceptional circumstances
+              Canadian law permits (fraud detection, legal compliance, and the
+              others listed in PIPEDA).
+            </p>
+          </section>
+
+          <section id="sharing" className="mb-12">
+            <h2 className={H2}>
+              5. When and With Whom We Share Your Information
+            </h2>
+            <p className={P}>
+              We do <strong>not</strong> sell your personal data, and we do not
+              share it for advertising. We share it only with the service
+              providers below — the same list published, with more detail, on
+              our <a href="/subprocessors">Subprocessors page</a> — and in the
+              situations described afterwards.
+            </p>
+            <div className="overflow-x-auto my-6">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-800">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Recipient
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Purpose
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Data shared
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tr>
+                    <td className="px-4 py-3">
+                      Google (Firebase and Google Cloud)
+                    </td>
+                    <td className="px-4 py-3">
+                      Accounts, database, bot protection, email relay
+                    </td>
+                    <td className="px-4 py-3">
+                      Auth credentials and profile data, your requests and their
+                      state, App Check signals, transactional email via Gmail
+                      SMTP
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">PayPal</td>
+                    <td className="px-4 py-3">
+                      Payment processing (independent controller)
+                    </td>
+                    <td className="px-4 py-3">
+                      Order IDs, amounts, the email you use to pay
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Meta (WhatsApp Business API)</td>
+                    <td className="px-4 py-3">
+                      Order status updates (opt-in only)
+                    </td>
+                    <td className="px-4 py-3">Phone number, message content</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Cloudflare, Inc.</td>
+                    <td className="px-4 py-3">
+                      Object storage (R2) and backups
+                    </td>
+                    <td className="px-4 py-3">
+                      Inspection photos and videos, shipment documents, nightly
+                      Firestore snapshots
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Vercel</td>
+                    <td className="px-4 py-3">Hosting and analytics</td>
+                    <td className="px-4 py-3">
+                      Pages requested, request metadata (IP, user agent),
+                      aggregated analytics
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Sentry</td>
+                    <td className="px-4 py-3">
+                      Error monitoring and privacy-masked session replay
+                    </td>
+                    <td className="px-4 py-3">
+                      Technical error data (message, stack trace, page URL,
+                      browser type); text, form inputs and media are masked or
+                      blocked
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Upstash Inc.</td>
+                    <td className="px-4 py-3">
+                      Rate limiting and login-abuse protection
+                    </td>
+                    <td className="px-4 py-3">
+                      Short-lived, hashed rate-limit counters keyed by IP
+                      address
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">Delivery carriers</td>
+                    <td className="px-4 py-3">Shipping labels and delivery</td>
+                    <td className="px-4 py-3">
+                      Recipient name, address, phone — what the parcel must
+                      carry to reach you
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className={P}>
+              Each provider is engaged under the data processing terms it
+              publishes for its service (see the Subprocessors page for the
+              governing terms of each). PayPal processes payment data as an
+              independent controller under its own privacy policy, not as a
+              subprocessor acting on our instructions.
+            </p>
+            <p className={P}>
+              We may also disclose your personal information where the law
+              requires or permits it — to comply with a subpoena, court order or
+              regulatory request, to exercise or defend legal rights, or as
+              evidence in litigation — and in a{" "}
+              <strong>business transfer</strong>: in connection with, or during
+              negotiations of, any merger, sale of company assets, financing or
+              acquisition of all or a portion of our business, in which case we
+              will require the recipient to honour this policy or notify you
+              before your information becomes subject to a different one.
+            </p>
+          </section>
+
+          <section id="cookies" className="mb-12">
+            <h2 className={H2}>6. Cookies and Tracking Technologies</h2>
+            <p className={P}>
+              We use{" "}
+              <strong>no cookies for tracking, advertising or analytics</strong>
+              . The only cookie we set is an essential{" "}
+              <strong>multi-factor authentication session cookie</strong> ({" "}
+              <code>shipin_admin_mfa</code>), issued only after an administrator
+              completes a security-check challenge. It is set with{" "}
+              <code>HttpOnly</code>, <code>Secure</code> and{" "}
+              <code>SameSite=Strict</code> flags and expires after 12 hours. All
+              other requests are authenticated with a bearer token in the
+              request header, never with an ambient cookie.
+            </p>
+            <p className={P}>
+              Because the only cookies are strictly necessary ones, we do not
+              show a cookie consent banner. Our analytics (Section 8) are
+              cookieless. If we ever introduce cookie-based analytics or
+              advertising, this policy and a consent mechanism will come first.
+              Further detail is in our{" "}
+              <a href="/cookie-policy">Cookie Policy</a>.
+            </p>
+          </section>
+
+          <section id="social-logins" className="mb-12">
+            <h2 className={H2}>7. Social Logins</h2>
+            <p className={P}>
+              Our Services offer one third-party login:{" "}
+              <strong>Google sign-in</strong> (&ldquo;Continue with
+              Google&rdquo;). If you choose it, we receive your Google
+              account&apos;s name, email address and profile picture — no
+              friends lists, no contacts, no social graph. We use that
+              information to create and identify your account, for the purposes
+              described in this policy and nothing else.
+            </p>
+            <p className={P}>
+              We do not control how Google handles your information on its own
+              platform; we recommend reviewing Google&apos;s privacy notice and
+              your Google account&apos;s privacy preferences. Our use of
+              information received from Google APIs adheres to the Google API
+              Services User Data Policy, including the Limited Use requirements.
             </p>
           </section>
 
           <section id="analytics" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              6. Analytics
-            </h2>
-            <p className="mb-4">
+            <h2 className={H2}>8. Analytics and Session Replay</h2>
+            <p className={P}>
               We use <strong>Vercel Analytics</strong> and{" "}
               <strong>Vercel Speed Insights</strong> to understand how our
               service is used. These services collect anonymous, aggregated data
-              such as page views, device type, and performance metrics. No
-              personally identifiable information is shared with these services.
+              such as page views, device type, country (derived from IP), and
+              performance metrics. No personally identifiable information is
+              shared with these services, and we do not export or independently
+              store what they collect.
             </p>
-            <p className="mb-4">
+            <p className={P}>
               <strong>Session replay.</strong> To diagnose and fix errors, we
               use the session-replay feature of our error-monitoring provider
               (Sentry). A replay is a screen-like reconstruction of a page as
@@ -392,27 +537,8 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
 
-          <section id="cookies" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              7. Cookies
-            </h2>
-            <p className="mb-4">
-              We do not use cookies for tracking, advertising or analytics. The
-              only cookie we set is an essential{" "}
-              <strong>multi-factor authentication session cookie</strong> (
-              <code>shipin_admin_mfa</code>), issued only after an administrator
-              completes a security-check challenge. It is set with{" "}
-              <code>HttpOnly</code>, <code>Secure</code>, and{" "}
-              <code>SameSite=Strict</code> flags and expires after 12 hours. All
-              other requests are authenticated with a bearer token in the
-              request header, never with an ambient cookie.
-            </p>
-          </section>
-
           <section id="data-retention" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              8. Data Retention
-            </h2>
+            <h2 className={H2}>9. Data Retention</h2>
             <div className="overflow-x-auto my-6">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead className="bg-gray-50 dark:bg-gray-800">
@@ -455,6 +581,12 @@ export default function PrivacyPolicyPage() {
                     <td className="px-4 py-3">90 days</td>
                   </tr>
                   <tr>
+                    <td className="px-4 py-3">
+                      PayPal webhook idempotency markers
+                    </td>
+                    <td className="px-4 py-3">30 days</td>
+                  </tr>
+                  <tr>
                     <td className="px-4 py-3">Backups</td>
                     <td className="px-4 py-3">
                       Nightly snapshot to Cloudflare R2, kept for 30 days
@@ -463,33 +595,32 @@ export default function PrivacyPolicyPage() {
                 </tbody>
               </table>
             </div>
-            <p className="mb-4">
+            <p className={P}>
               We retain your personal data for as long as your account is active
-              and as needed to fulfill your orders. Order and payment records
-              are retained for legal and tax compliance purposes. You may
-              request deletion of your account data at any time (see Section
-              10).
+              and as needed to fulfil your orders. Order and payment records are
+              retained for legal and tax compliance purposes. You may request
+              deletion of your account data at any time (see Section 12).
             </p>
-            <p className="mb-4">
-              Two of these periods are enforced by an automated daily job rather
-              than left to routine cleanup: photos are deleted from storage once
-              their 24-month post-delivery window closes, and a support ticket
-              is deleted with its messages once it has been resolved for two
-              years. The job deliberately does not touch orders, invoices or
-              payment records, which the eight-year legal period requires us to
-              keep. Log and backup retention is configured at the providers
-              listed in Section 16.
+            <p className={P}>
+              Three of these periods are enforced by an automated daily job
+              rather than left to routine cleanup: inspection photos are deleted
+              from storage once their 24-month post-delivery window closes, a
+              support ticket is deleted with its messages once it has been
+              resolved for two years, and PayPal webhook markers are deleted
+              once they are older than thirty days. The job deliberately does
+              not touch orders, invoices or payment records, which the
+              eight-year legal period requires us to keep. Log and backup
+              retention beyond what is listed here is configured at the
+              providers listed in Section 5.
             </p>
           </section>
 
           <section id="data-security" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              9. Data Security
-            </h2>
-            <p className="mb-4">
+            <h2 className={H2}>10. Data Security</h2>
+            <p className={P}>
               We take reasonable precautions to protect your data:
             </p>
-            <ul className="list-disc list-inside space-y-2">
+            <ul className={LI}>
               <li>
                 All data is stored in <strong>Firebase Firestore</strong> with{" "}
                 <strong>row-level security rules</strong> that restrict access
@@ -504,7 +635,12 @@ export default function PrivacyPolicyPage() {
                 your account
               </li>
               <li>
-                <strong>Rate limiting</strong> prevents abuse
+                <strong>Multi-factor authentication</strong> is enforced for
+                administrative access
+              </li>
+              <li>
+                <strong>Rate limiting</strong> prevents abuse, with bot
+                protection via App Check
               </li>
               <li>
                 <strong>Content Security Policy</strong> (CSP) blocks cross-site
@@ -518,133 +654,279 @@ export default function PrivacyPolicyPage() {
                 infrastructure
               </li>
             </ul>
+            <p className={P}>
+              No electronic transmission or storage technology can be guaranteed
+              100% secure, so we cannot promise that unauthorised third parties
+              will never defeat our security — but we design so that the data we
+              hold is the least that the service can run on, and what we hold is
+              protected as described above.
+            </p>
+          </section>
+
+          <section id="international-transfers" className="mb-12">
+            <h2 className={H2}>11. International Data Transfers</h2>
+            <p className={P}>
+              ShipIN is established in India and processes data there, on Google
+              Cloud (Firestore) infrastructure. PayPal, Google, Meta,
+              Cloudflare, Vercel, Sentry and Upstash process payment, email,
+              storage, hosting and monitoring data in their own regions under
+              their own terms (see the Subprocessors page for each
+              provider&apos;s data location and governing terms). If you are in
+              the EEA or the UK and need the transfer mechanism that applies to
+              your order, and the contact details of any representative
+              appointed for your jurisdiction, ask us in writing before you
+              order and we will confirm what is in place.
+            </p>
           </section>
 
           <section id="your-rights" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              10. Your Rights
-            </h2>
-            <p className="mb-4">
-              Depending on your location, you may have the right to:
+            <h2 className={H2}>12. Your Rights</h2>
+            <p className={P}>
+              Depending on where you live — the EEA, the United Kingdom,
+              Switzerland, Canada, the United States states listed in Section
+              12.3, or India — you have rights over your personal information.{" "}
+              <strong>
+                The easiest way to exercise them is self-service, at
+                https://shipin-psi.vercel.app/settings
+              </strong>
+              , where you can view and download your data, edit your profile and
+              addresses, change your consent toggles and notification channels,
+              and delete your account and data. You can also email us at
+              contact.shipin@gmail.com or use the{" "}
+              <a href="https://shipin-psi.vercel.app/support">
+                support feature
+              </a>{" "}
+              in your account.
             </p>
-            <ul className="list-disc list-inside space-y-2">
-              <li>
-                <strong>Access</strong> the personal data we hold about you
-              </li>
-              <li>
-                <strong>Correct</strong> inaccurate data
-              </li>
-              <li>
-                <strong>Delete</strong> your account and associated data
-              </li>
-              <li>
-                <strong>Export</strong> your data in a portable format
-              </li>
-              <li>
-                <strong>Object</strong> to or <strong>restrict</strong> certain
-                processing
-              </li>
-              <li>
-                <strong>Withdraw consent</strong> for optional features
-                (WhatsApp updates)
-              </li>
-            </ul>
-            <p className="mt-4">
-              To exercise any of these rights, contact us at the support email
-              address in your account dashboard.
+
+            <h3 className={H3}>
+              12.1 Rights in the EEA, the United Kingdom and Switzerland
+            </h3>
+            <p className={P}>
+              You have the right to (i) access and obtain a copy of your
+              personal information, (ii) request rectification or erasure, (iii)
+              restrict processing, (iv) data portability, (v) object to
+              processing, and (vi) not to be subject to solely automated
+              decision-making that produces legal or similarly significant
+              effects — we make none. Where we rely on consent, you can withdraw
+              it at any time; withdrawal does not affect the lawfulness of
+              processing before it.
+            </p>
+            <p className={P}>
+              If you are located in the UK and are unhappy with how we have
+              handled your personal information, you can complain directly to us
+              (we will acknowledge within 30 days, investigate without undue
+              delay and keep you informed of the outcome), and you may refer the
+              complaint to the Information Commissioner&apos;s Office
+              (ico.org.uk/make-a-complaint, helpline 0303 123 1113, ICO,
+              Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF). If you
+              are in the EEA, you may complain to your Member State data
+              protection authority; in Switzerland, to the Federal Data
+              Protection and Information Commissioner.
+            </p>
+
+            <h3 className={H3}>12.2 Rights in Canada</h3>
+            <p className={P}>
+              Under PIPEDA you may access your personal information, challenge
+              its accuracy, and withdraw consent subject to legal and
+              contractual restrictions. Quebec&apos;s Law 25 grants equivalent
+              rights, including privacy settings that apply by default.
+            </p>
+
+            <h3 className={H3}>12.3 Rights of United States residents</h3>
+            <p className={P}>
+              If you are a resident of California, Colorado, Connecticut,
+              Delaware, Florida, Indiana, Iowa, Kentucky, Maryland, Minnesota,
+              Montana, Nebraska, New Hampshire, New Jersey, Oregon, Rhode
+              Island, Tennessee, Texas, Utah or Virginia, you may have the right
+              to know, access, correct, delete, and obtain a copy of your
+              personal information, and to non-discrimination for exercising
+              your rights. Because we do not sell or share personal information
+              and do not process sensitive data or profile you, no
+              targeted-advertising or sale opt-out is required here; if that
+              ever changes, the opt-out mechanism will come with it.
+            </p>
+            <p className={P}>
+              <strong>
+                Categories of personal information collected in the last 12
+                months
+              </strong>{" "}
+              (California Civil Code §1798.140 categories):
+            </p>
+            <div className="overflow-x-auto my-6">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-800">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Category
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Collected
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tr>
+                    <td className="px-4 py-3">
+                      A. Identifiers (name, postal address, phone, email, IP,
+                      account name)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      B. Personal information per the California Customer
+                      Records statute (name, contact information, address)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      C. Protected classification characteristics (date of
+                      birth, age)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      D. Commercial information (transactions, purchase history,
+                      payment records)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">E. Biometric information</td>
+                    <td className="px-4 py-3">No</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      F. Internet or similar network activity (usage of our
+                      Services)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      G. Geolocation data (imprecise, country-level from IP)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      H. Audio, electronic, visual information (inspection
+                      photos and videos of your items, tied to your request)
+                    </td>
+                    <td className="px-4 py-3">Yes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      I. Professional or employment-related information
+                    </td>
+                    <td className="px-4 py-3">No</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">J. Education information</td>
+                    <td className="px-4 py-3">No</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      K. Inferences drawn to create a profile about you
+                    </td>
+                    <td className="px-4 py-3">No</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3">
+                      L. Sensitive personal information
+                    </td>
+                    <td className="px-4 py-3">No</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className={P}>
+              We have <strong>not sold or shared</strong> any personal
+              information with third parties for a business or commercial
+              purpose in the preceding twelve (12) months. We have disclosed the
+              categories marked <strong>Yes</strong> above to the service
+              providers listed in Section 5, under written processing terms, for
+              the business purposes of delivering the service you ordered.
+            </p>
+            <p className={P}>
+              <strong>Exercising US state rights</strong>: visit
+              https://shipin-psi.vercel.app/settings, email
+              contact.shipin@gmail.com, or use the contact details in Section
+              18. You may designate an authorised agent, who must provide proof
+              of valid authority; we may deny a request we cannot verify. We
+              verify requests against the information we already hold and may
+              ask for more only for verification and security. Under certain
+              state laws you may appeal a refusal by emailing
+              contact.shipin@gmail.com — we will inform you in writing of the
+              action taken and the reasons, and if your appeal is denied you may
+              complain to your state attorney general.
+            </p>
+            <p className={P}>
+              <strong>California &ldquo;Shine the Light&rdquo;</strong>
+              (Civil Code §1798.83): California residents may request, once a
+              year and free of charge, the categories of personal information
+              disclosed to third parties for their direct marketing purposes in
+              the preceding calendar year. We do not share personal information
+              for third-party direct marketing.
+            </p>
+
+            <h3 className={H3}>12.4 Rights in India (DPDP Act, 2023)</h3>
+            <p className={P}>
+              As a Data Principal you have the right to access a summary of your
+              data and the processing carried out on it, to correction and
+              completion, to erasure, to withdraw consent at any time (Settings
+              — consent toggles, with every change logged), to nominate another
+              individual to exercise your rights if you cannot, and to register
+              a grievance: use the support feature or email
+              contact.shipin@gmail.com — we will acknowledge and act on your
+              grievance as the Act requires. We do not process your data for
+              behavioural advertising, and children&apos;s data is handled only
+              as described in Section 13.
             </p>
           </section>
 
-          <section id="children" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              11. Children
-            </h2>
-            <p className="mb-4">
-              ShipIN is not intended for users under the age of 18. We do not
-              knowingly collect data from children.
+          <section id="minors" className="mb-12">
+            <h2 className={H2}>13. Minors and Parental Consent</h2>
+            <p className={P}>
+              ShipIN is not intended for users under the age of 18 (or the
+              equivalent age under your jurisdiction&apos;s law). Where our
+              age-verification flow identifies a user as a minor, we do not
+              process their data until{" "}
+              <strong>verifiable parental consent</strong> is given — our flow
+              records the consent method (an emailed parental code, a digital
+              signature completed with our support team, or the identity
+              verification methods it advertises), timestamps it, and stores the
+              parent&apos;s consent record before any processing continues.
             </p>
-          </section>
-
-          <section id="changes" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              12. Changes to This Policy
-            </h2>
-            <p className="mb-4">
-              We may update this Privacy Policy from time to time. We will
-              notify you of significant changes by email or through a notice on
-              our website.
-            </p>
-          </section>
-
-          <section id="contact" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              13. Contact
-            </h2>
-            <p className="mb-4">
-              For privacy-related questions, data access requests, or to report
-              a concern, please use the support feature in your account
-              dashboard or email us at{" "}
-              <a
-                href="mailto:support@shipin.co"
-                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
-              >
-                support@shipin.co
-              </a>
-              .
-            </p>
-            <address className="not-italic text-gray-700 dark:text-gray-300 leading-relaxed">
-              <strong>ShipIN</strong>
-              <br />
-              4th Floor, Trade Center, Andheri East
-              <br />
-              Mumbai 400069, India
-              <br />
-              Phone:{" "}
-              <a
-                href="tel:+912268234567"
-                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
-              >
-                +91 22 6823 4567
-              </a>
-              <br />
-              Hours: Mon to Sat, 09:00 to 19:00 IST
-            </address>
-          </section>
-        </div>
-      </article>
-
-      <article className="max-w-4xl mx-auto px-4 pb-12 sm:px-6 lg:px-8">
-        <div className="prose prose-lg dark:prose-invert max-w-none">
-          <section id="international-transfers" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              14. Where your data is processed
-            </h2>
-            <p className="mb-4">
-              ShipIN is established in India and processes data there, on Google
-              Cloud (Firestore) infrastructure. PayPal, Resend and Vercel
-              process payment, email and hosting data in their own regions under
-              their own terms. If you are in the EEA or the UK and need the
-              transfer mechanism that applies to your order, and the contact
-              details of any representative appointed for your jurisdiction, ask
-              us in writing before you order and we will confirm what is in
-              place.
+            <p className={P}>
+              We do not knowingly collect data from children, do not conduct
+              behavioural advertising or targeted advertising at children or
+              anyone else, and do not process children&apos;s data in any way
+              that could be detrimental to their well-being. If we learn that we
+              hold a child&apos;s data without the required parental consent, we
+              will deactivate the account and delete the data promptly. If you
+              believe a child&apos;s data has reached us, contact
+              contact.shipin@gmail.com. (For users in the United States: we do
+              not direct the Services to children under 13 and do not knowingly
+              collect their data, consistent with COPPA.)
             </p>
           </section>
 
           <section id="marketing" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              15. Marketing and consent
-            </h2>
-            <p className="mb-4">
+            <h2 className={H2}>14. Marketing and Consent</h2>
+            <p className={P}>
               We do not run marketing or promotional email. Every message you
               receive is transactional: a quote, a payment receipt, a shipping
               update, a support reply, or a security notice. That is why there
               is no newsletter toggle in Settings — there is no newsletter.
             </p>
-            <ul className="list-disc list-inside space-y-2">
+            <ul className={LI}>
               <li>
                 <strong>Email</strong> is on by default because it carries order
-                status. Every message has a one-click unsubscribe link and
+                status. Every message has a one-click unsubscribe link and{" "}
                 <code>List-Unsubscribe</code> headers; unsubscribing switches
                 the channel off until you turn it back on in Settings.
               </li>
@@ -654,49 +936,39 @@ export default function PrivacyPolicyPage() {
                 timestamp, and can be withdrawn at any time.
               </li>
               <li>
+                We do not send marketing or promotional SMS. Where multi-factor
+                authentication by SMS is enabled, verification codes are sent
+                through Google&apos;s identity service to users who enrolled
+                that factor.
+              </li>
+              <li>
                 If we ever introduce marketing email, it will be opt-in only and
                 kept separate from transactional mail.
               </li>
             </ul>
           </section>
 
-          <section id="sub-processors" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              16. Sub-processors and data processing agreements
-            </h2>
-            <p className="mb-4">
-              The current sub-processor list is published in the
-              <a
-                href="/cookie-policy"
-                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
-              >
-                Cookie Policy
-              </a>
-              : Google Firebase, PayPal, Cloudflare, Resend, Vercel, Upstash,
-              the WhatsApp Business API (Meta) and the carrier that handles your
-              shipment. Each is engaged for a specific purpose and receives only
-              the data that purpose needs.
+          <section id="dnt-gpc" className="mb-12">
+            <h2 className={H2}>15. Do-Not-Track and Global Privacy Control</h2>
+            <p className={P}>
+              Most browsers offer a Do-Not-Track (&ldquo;DNT&rdquo;) setting,
+              and some offer the Global Privacy Control (&ldquo;GPC&rdquo;)
+              signal. There is no uniform technology standard for DNT, and we do
+              not respond to DNT browser signals.
             </p>
-            <p className="mb-4">
-              Each provider is used under the data processing terms it publishes
-              for its service. If you need the current list, the processing
-              terms on file, or a signed agreement for your own compliance file,
-              email
-              <a
-                href="mailto:support@shipin.co"
-                className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
-              >
-                support@shipin.co
-              </a>
-              and we will send it.
+            <p className={P}>
+              GPC is a &ldquo;do not sell or share&rdquo; signal. We do not sell
+              or share personal information as those laws define it, and we do
+              not run the advertising or cross-context tracking GPC exists to
+              stop — so there is nothing for a GPC signal to opt out of, and no
+              processing of it is required. If we ever begin a practice that GPC
+              governs, we will honour the signal and update this section.
             </p>
           </section>
 
           <section id="breach" className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              17. Personal data breaches
-            </h2>
-            <p className="mb-4">
+            <h2 className={H2}>16. Personal Data Breaches</h2>
+            <p className={P}>
               Suspected incidents are logged in an internal breach register with
               a severity, an owner and a timeline. Where a breach is likely to
               put your rights and freedoms at risk, we notify you without undue
@@ -704,16 +976,46 @@ export default function PrivacyPolicyPage() {
               should do — and, where the GDPR applies, we notify the competent
               supervisory authority within 72 hours of becoming aware of it.
             </p>
-            <p>
+            <p className={P}>
               To report a suspected vulnerability or incident, email
+              contact.shipin@gmail.com.
+            </p>
+          </section>
+
+          <section id="changes" className="mb-12">
+            <h2 className={H2}>17. Changes to This Policy</h2>
+            <p className={P}>
+              We may update this Privacy Policy from time to time. The updated
+              version will be indicated by an updated date at the top. If we
+              make material changes, we may notify you by prominently posting a
+              notice or by directly sending you a notification. Continued use of
+              the Services after changes take effect constitutes acceptance
+              where that is how the law allows it; where your consent is
+              required for a change, we will ask for it.
+            </p>
+          </section>
+
+          <section id="contact" className="mb-12">
+            <h2 className={H2}>18. Contact</h2>
+            <p className={P}>
+              For privacy-related questions, data access requests, grievances,
+              or to report a concern, use the support feature in your account
+              dashboard (https://shipin-psi.vercel.app/support) or email us at{" "}
               <a
-                href="mailto:support@shipin.co"
+                href="mailto:contact.shipin@gmail.com"
                 className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
               >
-                support@shipin.co
+                contact.shipin@gmail.com
               </a>
               .
             </p>
+            <address className="not-italic text-gray-700 dark:text-gray-300 leading-relaxed">
+              <strong>ShipIN</strong>
+              <br />
+              Visakhapatnam, Andhra Pradesh
+              <br />
+              India
+            </address>
           </section>
         </div>
       </article>
