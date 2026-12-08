@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playbook is the operating baseline for ShipIN; `docs/PLAYBOOK.md` tracks the current 15-layer status, required gates, and open gaps.
+Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playbook is the operating baseline for ShipIN; `docs/PLAYBOOK.md` tracks the current 15-layer status, required gates, and open gaps. Read `docs/COMPLIANCE-WEB.md` before adding a font or CDN script, an automated/generated answer surface, any review or testimonial, or a new public page: each maps to a ruling that has already cost someone money.
 
 ## Tech Stack
 

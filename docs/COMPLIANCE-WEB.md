@@ -119,7 +119,12 @@ remediation deadlines and monitoring, not the judgement.
   `apps/web/playwright-test/tests/accessibility.spec.ts`. It injects axe-core
   over the landing page, sign-in, shipment tracking, and every legal and
   marketing page, and **fails the build on any serious or critical finding**.
-  The page list is in that file; a new public page belongs in it.
+  The page list is in that file; a new public page belongs in it. The list must
+  cover every entry in `INDEXABLE_ROUTES` (`src/config/seo.ts`) — a page a
+  search engine may index is a page a plaintiff's scan can find. Ten marketing
+  routes (pricing, calculator, both "alternative" pages, the six corridor
+  pages) were indexed but never scanned until 2026-12-07, when they were added
+  and passed clean.
 - Practical rules in the codebase: one `<h1>` per page with ordered headings,
   labelled form controls, visible focus outlines, `prefers-reduced-motion`
   honoured (all animations), and 200%-zoom usability at the layout level.

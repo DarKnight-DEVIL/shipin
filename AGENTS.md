@@ -6,6 +6,7 @@ Before making changes, read:
 
 - `CLAUDE.md` — engineering rules and repo-specific conventions.
 - `docs/PLAYBOOK.md` — the 15-layer operating baseline and current gaps.
+- `docs/COMPLIANCE-WEB.md` — the four web liabilities this product is exposed to (Google Fonts, automated answers, reviews/testimonials, accessibility) and the rules for touching those surfaces. Read it before adding a font, a third-party script, any customer-facing statement, social proof, or a new public page.
 - `PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/OPERATIONS.md`, and `SECURITY_AUDIT.md` when the task touches product scope, architecture, data changes, or security.
 
 ## Rules
