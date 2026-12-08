@@ -2,7 +2,7 @@
  * GET /api/health
  *
  * Readiness probe for uptime monitors and load balancers. Public by design
- * (no auth) and exposes only non-sensitive operational state — never
+ * (no auth) and exposes only non-sensitive operational state - never
  * credentials or customer data.
  *
  * That includes client addresses. The limiter error counters are keyed by IP so
@@ -12,9 +12,9 @@
  * live user IPs to anyone who asks.
  *
  * Status semantics:
- *   healthy    200 — a shared rate-limit store is configured (production)
+ *   healthy    200 - a shared rate-limit store is configured (production)
  *                    and no limiter errors occurred in the last window.
- *   degraded   200 — the app still serves traffic, but the shared rate
+ *   degraded   200 - the app still serves traffic, but the shared rate
  *                    limiter failed recently, or production is running with
  *                    no shared store (per-instance limits only). Alert on
  *                    this; do not treat it as fully healthy.
@@ -31,7 +31,7 @@
  *
  * That combination also makes the whole deployment `degraded`. It is the one
  * configuration where the process is up, Redis is fine, and yet every single
- * browser request is rejected — a deployment that answers `healthy` in that
+ * browser request is rejected - a deployment that answers `healthy` in that
  * state is invisible to uptime monitors until a human notices nobody can sign
  * in.
  */
@@ -98,7 +98,7 @@ export async function GET() {
   const appCheckBroken = appCheckStatus === "misconfigured";
 
   // A spike of APP_CHECK_FAILED rejections means clients cannot mint App Check
-  // tokens at all — reCAPTCHA quota exhausted or attestation broken. Sign-in
+  // tokens at all - reCAPTCHA quota exhausted or attestation broken. Sign-in
   // still works (it never touches these routes) but every API call is
   // rejected, so the deployment is degraded and the on-call gets one Discord
   // alert per outage window.
@@ -107,7 +107,7 @@ export async function GET() {
 
   /*
    * A spike of OUTBOUND_RATE_LIMITED refusals means something is flooding one
-   * recipient — an abusive caller, a loop, a misconfigured flow. The recipient
+   * recipient - an abusive caller, a loop, a misconfigured flow. The recipient
    * sees silence rather than an error, so this probe is the signal; the
    * buckets refill on their own, so the fix is in the calling code, not a
    * restart. One Discord alert per outage window, like the App Check spike.
@@ -127,7 +127,7 @@ export async function GET() {
   const outboundAlerted = reportOutboundSpike(outboundRejections);
 
   // Whether an outage could page anyone at all. This does not affect `status`
-  // on its own — a deployment without a webhook is still serving correctly —
+  // on its own - a deployment without a webhook is still serving correctly -
   // but a monitor that only reads `status` cannot learn about a quota outage
   // in that state, so it is published explicitly.
   const alertTarget = getAppCheckAlertTarget();
@@ -143,7 +143,7 @@ export async function GET() {
     getIndiaPostStatus();
 
   // Channel WhatsApp: opt-in per customer, jadi tidak dikonfigurasi tidak
-  // menurunkan status deployment — tapi tetap dipublikasikan supaya operator
+  // menurunkan status deployment - tapi tetap dipublikasikan supaya operator
   // bisa lihat kalau channel yang dijanjikan ke customer sebenarnya mati.
   const whatsappStatus = getWhatsAppStatus();
 
@@ -243,7 +243,7 @@ export async function GET() {
         ...(appCheckSpike
           ? {
               warning:
-                "Clients cannot mint App Check tokens — reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: set APP_CHECK_ENFORCEMENT=false and redeploy.",
+                "Clients cannot mint App Check tokens - reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: set APP_CHECK_ENFORCEMENT=false and redeploy.",
             }
           : {}),
         ...(appCheckBroken
@@ -261,7 +261,7 @@ export async function GET() {
         ...(outboundRejections.spike
           ? {
               warning:
-                "Outbound sends are being rate-limited faster than the buckets refill — a recipient is being flooded. Find the caller by its OUTBOUND_RATE_LIMITED errors; the buckets refill on their own.",
+                "Outbound sends are being rate-limited faster than the buckets refill - a recipient is being flooded. Find the caller by its OUTBOUND_RATE_LIMITED errors; the buckets refill on their own.",
             }
           : {}),
       },
@@ -272,7 +272,7 @@ export async function GET() {
         ...(alertDelivery.recentFailures > 0
           ? {
               warning:
-                "Alert deliveries to the operator webhook failed recently — check the webhook URL and the sink's status; incidents in this window were logged but may not have paged anyone.",
+                "Alert deliveries to the operator webhook failed recently - check the webhook URL and the sink's status; incidents in this window were logged but may not have paged anyone.",
             }
           : {}),
         ...(isProduction && !alertTarget.configured

@@ -28,8 +28,8 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const POST = withErrorHandler(async (request: Request) => {
   /*
-   * Uploading warehouse evidence is staff work, so it takes the admin gate —
-   * App Check, a verified email, the profile's role and MFA — rather than the
+   * Uploading warehouse evidence is staff work, so it takes the admin gate -
+   * App Check, a verified email, the profile's role and MFA - rather than the
    * customer gate plus a role read. That role read was the gap: a valid admin
    * ID token without an elevated session could write evidence, which is exactly
    * what the MFA requirement exists to prevent.
@@ -142,12 +142,12 @@ export const POST = withErrorHandler(async (request: Request) => {
     const body = Buffer.from(arrayBuffer);
 
     /*
-     * Stored byte-for-byte: EXIF/ICC metadata is deliberately NOT stripped —
+     * Stored byte-for-byte: EXIF/ICC metadata is deliberately NOT stripped -
      * this route does no image re-encoding. Uploads are admin-only
      * (`requireAdmin` above), so the only metadata in the bucket is what the
      * operator photographed; there is no untrusted-uploader vector. The
      * residual exposure is the operator's own GPS/camera data reaching a
-     * customer through a presigned URL (60-minute TTL, `r2UrlPolicy.ts`) —
+     * customer through a presigned URL (60-minute TTL, `r2UrlPolicy.ts`) -
      * that is controlled at the camera, not in code. Revisit with `sharp`
      * before ever opening uploads to customers. Decision recorded as D6 in
      * docs/security/01-SECURITY-REQUIREMENTS.md.

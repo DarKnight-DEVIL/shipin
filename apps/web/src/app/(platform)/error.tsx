@@ -5,7 +5,7 @@
  *
  * `/admin` has had its own boundary since the console shipped; the customer
  * side did not, so a throw in any of these pages unwound past the platform
- * shell to `src/app/error.tsx`, which replaces the whole frame — the signed-in
+ * shell to `src/app/error.tsx`, which replaces the whole frame - the signed-in
  * navigation disappears and the only way out is a reload. Keeping the boundary
  * here means one broken panel degrades to a panel.
  *

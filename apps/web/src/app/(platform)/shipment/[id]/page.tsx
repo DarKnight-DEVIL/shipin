@@ -82,26 +82,26 @@ export default function ShipmentPage() {
 
   const details: { label: string; value: string; mono?: boolean }[] = [
     { label: "Shipment ID", value: String(shipment.id), mono: true },
-    { label: "Status", value: String(shipment.status ?? "—") },
+    { label: "Status", value: String(shipment.status ?? "-") },
     {
       label: "Courier",
-      value: shipment.courier ? String(shipment.courier) : "—",
+      value: shipment.courier ? String(shipment.courier) : "-",
     },
     {
       label: "Tracking",
-      value: shipment.tracking ? String(shipment.tracking) : "—",
+      value: shipment.tracking ? String(shipment.tracking) : "-",
       mono: true,
     },
     {
       label: "Weight",
-      value: shipment.weight ? `${shipment.weight} kg` : "—",
+      value: shipment.weight ? `${shipment.weight} kg` : "-",
     },
     {
       label: "Dimensions",
       value:
         shipment.length && shipment.width && shipment.height
           ? `${shipment.length} × ${shipment.width} × ${shipment.height} cm`
-          : "—",
+          : "-",
     },
   ];
 

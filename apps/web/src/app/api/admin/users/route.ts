@@ -81,7 +81,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = adminDb
     .collection("users")
     .orderBy("createdAt", "desc")
-    // firestore-list: pagination — cursor + hasMore per page.
+    // firestore-list: pagination - cursor + hasMore per page.
     .limit(params.limit);
 
   if (params.cursorMs !== null) {
@@ -108,7 +108,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
    * into the ID token at issuance, so a customer who verified recently can
    * still draw 403 EMAIL_VERIFICATION_REQUIRED until their client refreshes
    * the token (the SDK does so within its ~1h lifetime, and any sign-in issues
-   * a fresh one immediately). The list is not wrong when the two disagree —
+   * a fresh one immediately). The list is not wrong when the two disagree -
    * the token is the cache. Both flows where the gap touches a human (the
    * customer's verify-email-link, the admin's verify override) return
    * `tokenRefreshRequired: true` for exactly this reason.

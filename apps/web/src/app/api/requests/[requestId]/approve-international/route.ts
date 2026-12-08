@@ -15,7 +15,7 @@ import { withErrorHandler } from "@/utils/errors";
  * the request to `ready_for_international_shipping` and starts the storage
  * clock.
  *
- * This used to be a direct browser-side `updateDoc` on `requests` — which
+ * This used to be a direct browser-side `updateDoc` on `requests` - which
  * the Firestore rules deny to customers (`allow update: if isAdmin()`), so
  * the button on the invoice page failed with a permission error every time.
  * The write belongs to the server: ownership is checked here, the state

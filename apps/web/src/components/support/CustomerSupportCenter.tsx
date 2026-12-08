@@ -483,7 +483,7 @@ export default function CustomerSupportCenter({ customerId }: Props) {
                           category: "Refund",
                           subject: "Refund offer",
                           firstMessage:
-                            "Hi — I have a question about the refund offered on this request.",
+                            "Hi - I have a question about the refund offered on this request.",
                           ticketNumber: `TKT-${Date.now()}`,
                         });
                         if (ticketId) {

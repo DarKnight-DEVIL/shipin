@@ -1,9 +1,9 @@
 /**
- * `POST /api/admin/payments/sweep` — settle payments PayPal captured but we did not.
+ * `POST /api/admin/payments/sweep` - settle payments PayPal captured but we did not.
  *
  * Why this exists: money reaches a request by two independent paths, the
- * browser's capture and the PayPal webhook. Both can fail for the same order —
- * the tab closes mid-capture and PayPal's webhook retries stop after ~3 days —
+ * browser's capture and the PayPal webhook. Both can fail for the same order -
+ * the tab closes mid-capture and PayPal's webhook retries stop after ~3 days -
  * and then the customer has been charged while the order sits at `created` and
  * the request sits at `awaiting_payment`, with nothing in the app to notice.
  *
@@ -15,7 +15,7 @@
  * its transaction, so running while a browser capture is still finishing is
  * safe: whoever writes second finds the order `completed` and does nothing.
  *
- * A thin route on purpose — the decisions live in
+ * A thin route on purpose - the decisions live in
  * `lib/paypal/sweepPendingPayments.ts`, which is tested without PayPal.
  */
 
@@ -106,7 +106,7 @@ const sweepPayments = withErrorHandler(async (request: NextRequest) => {
       .where("status", "==", "created")
       .where("createdAt", "<=", new Date(now - MIN_AGE_MS))
       .where("createdAt", ">=", new Date(now - MAX_AGE_MS))
-      // firestore-list: internal — recovery scan, bounded per sweep run.
+      // firestore-list: internal - recovery scan, bounded per sweep run.
       .limit(SWEEP_LIMIT)
       .get();
 
@@ -209,7 +209,7 @@ const sweepPayments = withErrorHandler(async (request: NextRequest) => {
       const snapshot = await adminDb
         .collection("walletTopupOrders")
         .where("capturePending", "==", true)
-        // firestore-list: internal — recovery scan, bounded per sweep run.
+        // firestore-list: internal - recovery scan, bounded per sweep run.
         .limit(SWEEP_LIMIT)
         .get();
 

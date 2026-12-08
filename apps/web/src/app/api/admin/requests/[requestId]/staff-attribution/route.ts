@@ -14,7 +14,7 @@ import { withErrorHandler } from "@/utils/errors";
  * Why this endpoint exists: the operator's email used to be stored directly
  * on the request document (`partialRefundOffer.createdByEmail` and
  * `partialRefunds[].createdByEmail`), but the customer who owns that document
- * can read it from the client SDK — which disclosed the operator's address
+ * can read it from the client SDK - which disclosed the operator's address
  * and the fact that it holds administrator rights. The stored copies are gone
  * (migration 008; writers no longer set the field), and the email now lives
  * only in staff-only places: `users/{uid}` (self-read only under the rules,
@@ -82,7 +82,7 @@ export const GET = withErrorHandler(
      * One batched read for every operator, not one read each. `getAll` carries
      * the whole set in a single request; a per-uid `get()` made a request that
      * named five operators cost five round trips. An operator whose account was
-     * deleted simply contributes no email — the panel then shows nothing for
+     * deleted simply contributes no email - the panel then shows nothing for
      * that entry, exactly as it does today for a record without an email.
      */
     const ids = [...uids];

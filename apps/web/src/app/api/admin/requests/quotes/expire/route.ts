@@ -18,7 +18,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  *
  * One run is one bounded read and one batch of writes. Anything beyond this
  * limit is picked up by the next hourly run, because a quote that has been marked
- * expired no longer matches the query — the result set drains itself, so no cursor
+ * expired no longer matches the query - the result set drains itself, so no cursor
  * has to be carried between runs.
  */
 const SWEEP_LIMIT = 200;
@@ -64,7 +64,7 @@ const expireQuotes = withErrorHandler(async (request: NextRequest) => {
   //                            nothing.
   //
   // firestore.indexes.json declares the composite index this needs, and
-  // `check:firestore-indexes` fails the build if it goes missing — otherwise
+  // `check:firestore-indexes` fails the build if it goes missing - otherwise
   // Firestore rejects the query at runtime with FAILED_PRECONDITION.
   //
   // A quote whose stored data predates that invariant (no `expired` flag, or an
@@ -76,7 +76,7 @@ const expireQuotes = withErrorHandler(async (request: NextRequest) => {
     .where("quote.expired", "==", false)
     .where("quote.expiresAt", "<=", new Date(now))
     .orderBy("quote.expiresAt", "asc")
-    // firestore-list: internal — hourly sweep; the next run drains the backlog.
+    // firestore-list: internal - hourly sweep; the next run drains the backlog.
     .limit(SWEEP_LIMIT)
     .get();
 

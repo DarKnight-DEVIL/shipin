@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: INDEX_ROBOTS,
   title: "How to Order From Indian Stores That Don't Ship Abroad",
   description:
-    "Amazon India, Flipkart, Myntra, Meesho — most Indian marketplaces deliver within India only, and many decline foreign cards. How to order from them anyway, and get it shipped to your door.",
+    "Amazon India, Flipkart, Myntra, Meesho - most Indian marketplaces deliver within India only, and many decline foreign cards. How to order from them anyway, and get it shipped to your door.",
 };
 
 export default function ShopFromIndiaPage() {
@@ -42,8 +42,8 @@ export default function ShopFromIndiaPage() {
           <h2>1. In short</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              Most Indian marketplaces — Amazon.in, Flipkart, Myntra, Meesho,
-              Ajio — deliver within India only, and several decline non-Indian
+              Most Indian marketplaces - Amazon.in, Flipkart, Myntra, Meesho,
+              Ajio - deliver within India only, and several decline non-Indian
               payment methods at checkout.
             </li>
             <li>
@@ -74,7 +74,7 @@ export default function ShopFromIndiaPage() {
             <li>
               <strong>Payment.</strong> Indian checkout flows are built around
               Indian cards, UPI and netbanking. Foreign cards are frequently
-              declined — sometimes silently, after you have filled the whole
+              declined - sometimes silently, after you have filled the whole
               form.
             </li>
             <li>
@@ -98,8 +98,8 @@ export default function ShopFromIndiaPage() {
           <h3>3.2 A forwarder&rsquo;s Indian address</h3>
           <p>
             You register, get an Indian warehouse address, and ship your orders
-            there yourself. You still pay the Indian store directly — which
-            means you still need an Indian payment method that works — and you
+            there yourself. You still pay the Indian store directly - which
+            means you still need an Indian payment method that works - and you
             manage every order into the warehouse yourself. What you gain is
             consolidation: several orders become one international shipment.
           </p>
@@ -119,11 +119,11 @@ export default function ShopFromIndiaPage() {
           <ul className="list-disc list-inside space-y-2">
             <li>
               <strong>Send the links.</strong> Anything sold by an Indian
-              retailer that can be legally exported — including sellers who
+              retailer that can be legally exported - including sellers who
               won&rsquo;t ship domestically; we arrange pickup from their store.
             </li>
             <li>
-              <strong>We buy.</strong> ShipIN settles with the seller in INR —
+              <strong>We buy.</strong> ShipIN settles with the seller in INR -
               the foreign-card wall simply does not apply.
             </li>
             <li>
@@ -136,7 +136,7 @@ export default function ShopFromIndiaPage() {
               <strong>Consolidate and quote.</strong> Orders from different
               stores that arrive inside the free storage window ship as one
               manifest. The quote shows product, freight, service fee and
-              duties, itemised, in your currency — you approve once.
+              duties, itemised, in your currency - you approve once.
             </li>
           </ul>
           <p>
@@ -168,14 +168,14 @@ export default function ShopFromIndiaPage() {
           </p>
           <h3>Do I need an Indian card or an Indian account?</h3>
           <p>
-            No. That is the point of the buying service — ShipIN pays the seller
+            No. That is the point of the buying service - ShipIN pays the seller
             in INR and you settle with us in your billing currency, once,
             against the itemised quote.
           </p>
           <h3>Can I combine orders from different stores?</h3>
           <p>
             Yes. Orders that reach the hub inside the free storage window ship
-            as one manifest — several stores, one parcel, one international base
+            as one manifest - several stores, one parcel, one international base
             charge.
           </p>
           <h3>What if the item that arrives is wrong?</h3>

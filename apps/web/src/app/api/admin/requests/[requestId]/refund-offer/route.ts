@@ -210,7 +210,7 @@ export const POST = withErrorHandler(
           detail: { amount: outcome.amount, reason },
         });
       } catch {
-        /* best-effort — the offer was already persisted */
+        /* best-effort - the offer was already persisted */
       }
 
       return NextResponse.json({

@@ -30,7 +30,7 @@ const IN_QUERY_CHUNK = 30;
 
 /**
  * `auth/user-not-found` from deleteUser means the account is already gone, which
- * is the state erasure wanted — not a failure.
+ * is the state erasure wanted - not a failure.
  */
 function isAlreadyDeleted(error: unknown): boolean {
   return (
@@ -67,14 +67,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         .collection("walletHolds")
         .where("userId", "==", uid)
         .where("status", "==", "reserved")
-        // firestore-list: internal — existence probe for any active hold.
+        // firestore-list: internal - existence probe for any active hold.
         .limit(1)
         .get(),
       adminDb
         .collection("walletTopupOrders")
         .where("userId", "==", uid)
         .where("capturePending", "==", true)
-        // firestore-list: internal — existence probe for any pending top-up.
+        // firestore-list: internal - existence probe for any pending top-up.
         .limit(1)
         .get(),
     ]);
@@ -356,7 +356,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           }`,
         });
     } catch {
-      // Nothing else to do — the 500 below is the signal.
+      // Nothing else to do - the 500 below is the signal.
     }
 
     return NextResponse.json(

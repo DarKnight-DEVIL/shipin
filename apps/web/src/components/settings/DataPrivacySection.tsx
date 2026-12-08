@@ -42,8 +42,8 @@ export default function DataPrivacySection() {
       /*
        * Clear the page session before the erase: DELETE /api/auth/session
        * verifies the caller's token, and after the Auth user is deleted there
-       * is nothing left to verify against. A failure here is harmless — the
-       * cookie expires on its own — so it must not block the erasure.
+       * is nothing left to verify against. A failure here is harmless - the
+       * cookie expires on its own - so it must not block the erasure.
        */
       await endPageSession();
 

@@ -23,7 +23,7 @@ const REQUEST_STATUSES: string[] = Object.values(REQUEST_STATUS);
  *
  * This used to read the whole collection and return it as one body (see
  * docs/AUDIT.md §2.3). It now serves `?limit`/`?cursor` pages, newest first,
- * and an optional `?status=` filter — a single status or a comma-separated
+ * and an optional `?status=` filter - a single status or a comma-separated
  * list (served as a Firestore `in`, still one composite-indexed query) so the
  * warehouse inventory can ask for its three statuses in one paged read
  * instead of scanning the collection client-side.
@@ -88,7 +88,7 @@ async function handleGetRequests(request: NextRequest): Promise<NextResponse> {
   } else if (statuses.length > 1) {
     query = query.where("status", "in", statuses);
   }
-  // firestore-list: pagination — cursor + hasMore per page.
+  // firestore-list: pagination - cursor + hasMore per page.
   query = query.orderBy("createdAt", "desc").limit(params.limit);
   if (params.cursorMs !== null) {
     query = query.startAfter(Timestamp.fromMillis(params.cursorMs));

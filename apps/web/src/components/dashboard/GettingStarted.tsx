@@ -6,7 +6,7 @@
  * The dashboard's empty state already invites a first request; what it cannot
  * say is *why* a request stalls. A customer who never verifies their email is
  * blocked from paying, and one with no shipping address is blocked from a
- * quote — both silently, because nothing tells them until they try.
+ * quote - both silently, because nothing tells them until they try.
  *
  * Deliberately small: three steps, each a link to the place that fixes it, and
  * a dismissal the customer controls. Everything is derived from state the
@@ -19,7 +19,7 @@
  * pass, so there is no setState-in-effect and no hydration mismatch.
  *
  * Hidden once the account is verified *and* has a request: at that point it is
- * noise. The dismissal is device-local on purpose — the alternative is a
+ * noise. The dismissal is device-local on purpose - the alternative is a
  * profile write plus a migration for a UI hint.
  */
 

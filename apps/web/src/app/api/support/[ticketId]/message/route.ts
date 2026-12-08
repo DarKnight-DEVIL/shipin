@@ -109,7 +109,7 @@ export const POST = withErrorHandler(
       throw new Error("Unable to read support ticket.");
     }
 
-    // Authorization: decided by the central policy table (self) — a customer
+    // Authorization: decided by the central policy table (self) - a customer
     // may only reply to their own tickets; a foreign id answers 404.
     if (
       sender === "customer" &&

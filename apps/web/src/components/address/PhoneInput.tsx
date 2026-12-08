@@ -13,7 +13,7 @@ interface Props {
   onChange: (value: string) => void;
 }
 
-/** Custom country picker — flag only (no dial code here) */
+/** Custom country picker - flag only (no dial code here) */
 function CountrySelect({
   value,
   onChange,

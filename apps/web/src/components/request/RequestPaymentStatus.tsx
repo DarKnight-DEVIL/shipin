@@ -69,7 +69,7 @@ export default function RequestPaymentStatus({
     }
   }
 
-  /* ─── Already paid — expiry irrelevant ─── */
+  /* ─── Already paid - expiry irrelevant ─── */
   if (paid) {
     const payment = request.payment as {
       paymentMethod?: string;
@@ -196,7 +196,7 @@ export default function RequestPaymentStatus({
     );
   }
 
-  /* ─── Quote ready — only if still valid ─── */
+  /* ─── Quote ready - only if still valid ─── */
   if (request.status === "review") {
     return (
       <div className="shipin-surface p-5">
@@ -218,7 +218,7 @@ export default function RequestPaymentStatus({
     );
   }
 
-  /* ─── Payment required — only if still valid ─── */
+  /* ─── Payment required - only if still valid ─── */
   if (request.status === "awaiting_payment" && !request.payment) {
     return (
       <div className="shipin-surface p-5">

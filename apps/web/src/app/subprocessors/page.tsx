@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  * configuration, not a plan: the privacy policy's sharing table names the
  * same parties, and this page adds where each one keeps data and which
  * terms govern the relationship. A subprocessor added to the code before it
- * is added here is a disclosure gap — the row list and the integrations
+ * is added here is a disclosure gap - the row list and the integrations
  * must move together.
  */
 const SUBPROCESSORS = [
@@ -40,7 +40,7 @@ const SUBPROCESSORS = [
     terms:
       "Firebase Data Processing and Security Terms; Cloud Data Processing Addendum",
     termsUrl: "https://cloud.google.com/terms/data-processing-addendum",
-    note: "The Data Processing Addendum is incorporated into the Google Cloud Platform terms that govern Firestore, Authentication and App Check — it applies by using the service, with no separate acceptance step.",
+    note: "The Data Processing Addendum is incorporated into the Google Cloud Platform terms that govern Firestore, Authentication and App Check - it applies by using the service, with no separate acceptance step.",
   },
   {
     name: "PayPal",
@@ -73,7 +73,7 @@ const SUBPROCESSORS = [
   {
     name: "Functional Software, Inc. (Sentry)",
     role: "Error monitoring and session replay",
-    data: "Technical error data and privacy-masked session replays as described in the Privacy Policy — text, form inputs and media are masked or blocked, and request/response bodies are not recorded",
+    data: "Technical error data and privacy-masked session replays as described in the Privacy Policy - text, form inputs and media are masked or blocked, and request/response bodies are not recorded",
     region: "United States",
     terms:
       "Sentry Data Processing Addendum; subprocessor list published at sentry.io/legal/subprocessors",
@@ -83,7 +83,7 @@ const SUBPROCESSORS = [
   {
     name: "Upstash Inc.",
     role: "Rate limiting and login-abuse protection",
-    data: "Short-lived, hashed rate-limit counters keyed by IP address — no message content, no profile data",
+    data: "Short-lived, hashed rate-limit counters keyed by IP address - no message content, no profile data",
     region: "Upstash global edge regions",
     terms: "Upstash Terms of Service",
     termsUrl: "https://upstash.com/terms",

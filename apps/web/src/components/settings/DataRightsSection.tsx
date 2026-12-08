@@ -13,7 +13,7 @@ import { inputClass, labelClass } from "./settingsStyles";
 /*
  * Self-service data rights (DPDP/GDPR): access & portability via a data
  * download, granular consent management, and a grievance channel. The
- * endpoints behind these controls already existed and were tested — the only
+ * endpoints behind these controls already existed and were tested - the only
  * missing piece was a UI that calls them (docs/AUDIT.md §2.5).
  */
 

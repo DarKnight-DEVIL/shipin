@@ -4,7 +4,7 @@
  * Admin console error boundary.
  *
  * Without this file a throw in any `/admin/**` page bubbles to the root
- * boundary, which replaces the whole app shell — including the sidebar the
+ * boundary, which replaces the whole app shell - including the sidebar the
  * operator needs to navigate away. Keeping the boundary inside `/admin` means
  * a single broken panel degrades to a panel.
  */

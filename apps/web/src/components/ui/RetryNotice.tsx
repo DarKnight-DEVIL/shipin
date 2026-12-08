@@ -34,7 +34,7 @@ export default function RetryNotice() {
         aria-hidden="true"
         className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
       />
-      <span>Connection hiccup — retrying…</span>
+      <span>Connection hiccup - retrying…</span>
     </div>
   );
 }

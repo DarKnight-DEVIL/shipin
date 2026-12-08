@@ -20,9 +20,9 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /**
  * Ask for a presigned PUT for one inspection clip.
  *
- * A 100 MB clip cannot pass through this function — the existing photo route
+ * A 100 MB clip cannot pass through this function - the existing photo route
  * buffers the whole file in `arrayBuffer()`, which is fine at 10 MB and not at
- * 100 — so the browser PUTs the bytes straight to R2 and this route only mints
+ * 100 - so the browser PUTs the bytes straight to R2 and this route only mints
  * the URL. Like the photo upload it takes the admin gate (role + MFA): evidence
  * is staff work.
  *

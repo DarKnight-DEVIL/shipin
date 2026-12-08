@@ -15,11 +15,11 @@ import { PrimaryButton } from "./SettingsButtons";
 import { inputClass, labelClass } from "./settingsStyles";
 
 /*
- * DPDP Act 2023 §9 — age gate and parental consent (docs/AUDIT.md §2.5).
+ * DPDP Act 2023 §9 - age gate and parental consent (docs/AUDIT.md §2.5).
  *
  * The endpoints behind this section (`GET/POST /api/user/age-verification`,
  * the `dateOfBirth` field on `PATCH /api/profile`) already existed and were
- * tested — the missing piece was a UI that calls them, so the gate was
+ * tested - the missing piece was a UI that calls them, so the gate was
  * dormant: with no date of birth collected anywhere, `enforceAgeGate` always
  * allowed. This section collects the date of birth, shows where the caller
  * stands, and runs the parental-consent flow for under-18 accounts.

@@ -119,7 +119,7 @@ export default function RootLayout({
       <head>
         {/*
          * No preconnect to Google. The fonts are self-hosted at build time by
-         * `next/font/google`, so nothing is fetched from Google at runtime —
+         * `next/font/google`, so nothing is fetched from Google at runtime -
          * but a preconnect would still open a connection and hand Google the
          * visitor's IP, which is exactly what LG München penalised
          * (3 O 17493/20, 2022) when a site loaded fonts from Google. The

@@ -1,5 +1,5 @@
 /**
- * @fileoverview Admin audit page — thin composition root.
+ * @fileoverview Admin audit page - thin composition root.
  *
  * Uses `useAdminAudit` hook for data/business logic and
  * `CustomerSidebarPanel` + `RequestDetailPanel` for presentation.

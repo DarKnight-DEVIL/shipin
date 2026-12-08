@@ -14,7 +14,7 @@ import { z } from "zod";
  * Put a request into a consolidation shipment. This used to be a direct
  * browser-side transaction from the admin consolidation panel: the pair
  * write (shipment gains the request id, request gains the consolidation
- * pointer) is one fact, so it stays one transaction — but the server owns
+ * pointer) is one fact, so it stays one transaction - but the server owns
  * it now, with the existence checks and the audit row.
  */
 

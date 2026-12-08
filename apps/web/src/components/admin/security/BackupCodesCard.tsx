@@ -2,7 +2,7 @@
 
 /**
  * Backup code management. Codes are stored hashed, so existing ones can never
- * be displayed again — regenerating replaces all of them and requires a
+ * be displayed again - regenerating replaces all of them and requires a
  * current authenticator code.
  */
 

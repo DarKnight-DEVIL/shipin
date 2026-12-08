@@ -53,8 +53,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   /*
    * The key decides what this is. `parseInspectionKey` is the whole check: it
-   * accepts only `inspection/<requestId>/<file>`, so `labels/` — which nothing
-   * writes yet and no authorizer covers — is refused here rather than trusted.
+   * accepts only `inspection/<requestId>/<file>`, so `labels/` - which nothing
+   * writes yet and no authorizer covers - is refused here rather than trusted.
    */
   const keys = [...new Set(parsed.data.keys)];
   const requestIds: string[] = [];

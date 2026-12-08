@@ -79,7 +79,7 @@ export const maxDuration = 60;
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
   // The proxy matcher excludes this path so signature verification sees the
-  // raw body — which also means the global API limiter never sees it. Meter
+  // raw body - which also means the global API limiter never sees it. Meter
   // it here, before any external call: an unauthenticated flood would
   // otherwise spend a PayPal OAuth token and a verify-webhook-signature call
   // on every request. Fail open on `unavailable` so a limiter outage cannot
@@ -156,7 +156,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   /*
    * Parse before verifying. An unparseable body can never carry a valid
    * PayPal signature, so rejecting it here answers 400 without spending an
-   * OAuth token or a verification round trip on it — and without letting the
+   * OAuth token or a verification round trip on it - and without letting the
    * JSON.parse inside the verification helper turn garbage into a 500. The
    * parsed event is only used after the signature gate below passes.
    */
@@ -327,7 +327,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         const capture = event.resource as Record<string, unknown>;
         await handleCaptureCompleted(capture);
         // PayPal's final answer: stop reporting the capture as in flight. Only
-        // after settlement succeeded — a throw above leaves the row pending so
+        // after settlement succeeded - a throw above leaves the row pending so
         // the next delivery (or the reconciler) still sees the gap.
         await resolvePendingCapture(captureIdOf(capture), "completed");
         break;
@@ -507,7 +507,7 @@ async function handleCapturePending(
  * PayPal's delivery is the server-side confirmation that does not depend on the
  * browser coming back, so it must settle exactly the way the browser does. It
  * does: every write that moves money or state is `settleMainPayment`'s, and what
- * is left here is what is specific to an asynchronous event — finding our order
+ * is left here is what is specific to an asynchronous event - finding our order
  * in the capture, refusing amount drift loudly enough that PayPal retries, and
  * acknowledging a capture whose request no longer exists.
  */
@@ -587,7 +587,7 @@ async function handleCaptureCompleted(capture: PayPalCapture) {
    * settlement below: the add-on is bought after the main payment, so the
    * request is normally already "paid" here. The main path's already-paid
    * early return would mark this order completed without recording the item
-   * as paid or writing an additionalPayments entry — the add-on would keep
+   * as paid or writing an additionalPayments entry - the add-on would keep
    * showing awaiting_payment (a second charge waiting to happen) and the
    * daily reconciliation would report order_completed_addon_not_settled
    * forever. Settle it exactly as the browser capture and the sweep do.

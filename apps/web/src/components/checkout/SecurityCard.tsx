@@ -47,7 +47,7 @@ export default function SecurityCard() {
       {/* Footer */}
       <div className="border-t border-[var(--border)] bg-[var(--surface-2)] px-5 py-3.5">
         <p className="text-[12px] leading-5 text-[var(--muted)]">
-          Your financial information is never stored on ShipIN — payments are
+          Your financial information is never stored on ShipIN - payments are
           processed by PayPal.
         </p>
       </div>

@@ -99,19 +99,19 @@ export default function PricingPage() {
           </h2>
           <ul className="mt-4 space-y-2 text-gray-700 dark:text-gray-300">
             <li>
-              <strong>Products</strong> — the price the Indian store charges,
+              <strong>Products</strong> - the price the Indian store charges,
               confirmed with you before purchase.
             </li>
             <li>
-              <strong>Domestic delivery inside India</strong> — from the seller
+              <strong>Domestic delivery inside India</strong> - from the seller
               to the Mumbai hub.
             </li>
             <li>
-              <strong>International freight</strong> — priced on the packed
+              <strong>International freight</strong> - priced on the packed
               weight and destination after repacking.
             </li>
             <li>
-              <strong>Duties</strong> — quoted before dispatch; DDP on every
+              <strong>Duties</strong> - quoted before dispatch; DDP on every
               published corridor, or DDU with your own broker. See{" "}
               <Link
                 href="/customs-duties"
@@ -122,7 +122,7 @@ export default function PricingPage() {
               .
             </li>
             <li>
-              <strong>Service fee</strong> — one of the bands above.
+              <strong>Service fee</strong> - one of the bands above.
             </li>
           </ul>
           <p className="mt-4 text-gray-700 dark:text-gray-300">
@@ -217,7 +217,7 @@ export default function PricingPage() {
                     <td className="py-3">
                       {row.preference === "hold"
                         ? formatUsd(PRICING.shipping.hold.price)
-                        : "—"}
+                        : "-"}
                     </td>
                   </tr>
                 ))}

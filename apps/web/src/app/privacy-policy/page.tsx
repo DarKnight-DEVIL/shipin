@@ -100,7 +100,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Account information</strong>: display name (initially
                 derived from your email address), email address, phone number
                 (optional), profile photo (from Google, if you use Google
-                sign-in), and — where our age-verification flow requires it —
+                sign-in), and - where our age-verification flow requires it -
                 your <strong>date of birth</strong>.
               </li>
               <li>
@@ -129,7 +129,7 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong>Consent records</strong>: which policy versions you
                 accepted, which optional processing (such as WhatsApp updates)
-                you consented to, and when — recorded with your IP address and
+                you consented to, and when - recorded with your IP address and
                 user agent, so your choices are provable.
               </li>
             </ul>
@@ -137,7 +137,7 @@ export default function PrivacyPolicyPage() {
             <h3 className={H3}>2.2 Payment information</h3>
             <p className={P}>
               Payments are processed entirely by <strong>PayPal</strong>. We
-              never collect or store card numbers or bank details — no card data
+              never collect or store card numbers or bank details - no card data
               exists on our servers. When you pay, you interact with PayPal
               (which acts as an independent controller of your payment data
               under its own privacy policy), and our system receives only the
@@ -148,8 +148,8 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={H3}>2.3 Information collected automatically</h3>
             <p className={P}>
-              Some information — such as your IP address and browser
-              characteristics — is collected automatically when you visit the
+              Some information - such as your IP address and browser
+              characteristics - is collected automatically when you visit the
               Services:
             </p>
             <ul className={LI}>
@@ -190,40 +190,40 @@ export default function PrivacyPolicyPage() {
                 <strong>
                   Account creation, authentication and account management
                 </strong>{" "}
-                — so you can create and log in to your account and keep it in
+                - so you can create and log in to your account and keep it in
                 working order.
               </li>
               <li>
-                <strong>Delivering the service</strong> — receiving your
+                <strong>Delivering the service</strong> - receiving your
                 purchases, inspecting them, packing and forwarding them, and
                 keeping you informed with quotes, order status and shipping
                 updates.
               </li>
               <li>
-                <strong>Fulfilling and managing orders</strong> — creating and
+                <strong>Fulfilling and managing orders</strong> - creating and
                 reconciling PayPal orders, settling payments, issuing refunds
                 and managing wallet credits.
               </li>
               <li>
-                <strong>Responding to inquiries</strong> — support tickets and
+                <strong>Responding to inquiries</strong> - support tickets and
                 messages.
               </li>
               <li>
-                <strong>Sending administrative information</strong> —
+                <strong>Sending administrative information</strong> -
                 transactional email (receipts, policy changes) and opt-in
                 WhatsApp order updates.
               </li>
               <li>
-                <strong>Protecting the Services</strong> — rate limiting, error
+                <strong>Protecting the Services</strong> - rate limiting, error
                 tracking, audit records, App Check bot protection and
                 multi-factor authentication.
               </li>
               <li>
-                <strong>Identifying usage trends</strong> — aggregated, to
+                <strong>Identifying usage trends</strong> - aggregated, to
                 understand and improve the service.
               </li>
               <li>
-                <strong>Vital interests</strong> — where necessary to protect
+                <strong>Vital interests</strong> - where necessary to protect
                 someone&apos;s life or safety.
               </li>
             </ul>
@@ -238,9 +238,9 @@ export default function PrivacyPolicyPage() {
           <section id="legal-basis" className="mb-12">
             <h2 className={H2}>4. Legal Bases for Processing</h2>
             <p className={P}>
-              Where data protection law requires a legal basis — the GDPR in the
+              Where data protection law requires a legal basis - the GDPR in the
               EEA and UK, and India&apos;s Digital Personal Data Protection Act,
-              2023 — this is what we rely on for each purpose.
+              2023 - this is what we rely on for each purpose.
             </p>
             <div className="overflow-x-auto my-6">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -260,14 +260,14 @@ export default function PrivacyPolicyPage() {
                 <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                   <tr>
                     <td className="px-4 py-3">Account and sign-in</td>
-                    <td className="px-4 py-3">Contract — Art. 6(1)(b)</td>
+                    <td className="px-4 py-3">Contract - Art. 6(1)(b)</td>
                     <td className="px-4 py-3">
                       There is no service without an account.
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Buying, inspecting, shipping</td>
-                    <td className="px-4 py-3">Contract — Art. 6(1)(b)</td>
+                    <td className="px-4 py-3">Contract - Art. 6(1)(b)</td>
                     <td className="px-4 py-3">
                       Includes sharing the delivery address with the carrier.
                     </td>
@@ -275,7 +275,7 @@ export default function PrivacyPolicyPage() {
                   <tr>
                     <td className="px-4 py-3">Payments, refunds, invoices</td>
                     <td className="px-4 py-3">
-                      Contract + legal obligation — Art. 6(1)(b), (c)
+                      Contract + legal obligation - Art. 6(1)(b), (c)
                     </td>
                     <td className="px-4 py-3">
                       Tax and accounting law requires the records.
@@ -286,7 +286,7 @@ export default function PrivacyPolicyPage() {
                       Fraud prevention, rate limiting, security logs
                     </td>
                     <td className="px-4 py-3">
-                      Legitimate interests — Art. 6(1)(f)
+                      Legitimate interests - Art. 6(1)(f)
                     </td>
                     <td className="px-4 py-3">
                       Keeping the platform and payments safe for everyone.
@@ -294,14 +294,14 @@ export default function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Order and status email</td>
-                    <td className="px-4 py-3">Contract — Art. 6(1)(b)</td>
+                    <td className="px-4 py-3">Contract - Art. 6(1)(b)</td>
                     <td className="px-4 py-3">
                       You can turn the channel off from any email.
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3">WhatsApp status updates</td>
-                    <td className="px-4 py-3">Consent — Art. 6(1)(a)</td>
+                    <td className="px-4 py-3">Consent - Art. 6(1)(a)</td>
                     <td className="px-4 py-3">
                       Opt-in only, timestamped, revocable in Settings.
                     </td>
@@ -312,7 +312,7 @@ export default function PrivacyPolicyPage() {
                       session replay
                     </td>
                     <td className="px-4 py-3">
-                      Legitimate interests — Art. 6(1)(f)
+                      Legitimate interests - Art. 6(1)(f)
                     </td>
                     <td className="px-4 py-3">
                       Cookieless and aggregated; no advertising profile. Replays
@@ -326,7 +326,7 @@ export default function PrivacyPolicyPage() {
               Under India&apos;s DPDP Act, we process your personal data on the
               basis of your consent (given when you accept this policy and,
               separately, when you opt into WhatsApp updates) and for the
-              legitimate uses the Act permits — fulfilling your orders, keeping
+              legitimate uses the Act permits - fulfilling your orders, keeping
               records the law requires, and protecting the service and its
               users. You can withdraw consent at any time in Settings;
               withdrawal does not affect processing that was lawful before it.
@@ -347,8 +347,8 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               We do <strong>not</strong> sell your personal data, and we do not
               share it for advertising. We share it only with the service
-              providers below — the same list published, with more detail, on
-              our <a href="/subprocessors">Subprocessors page</a> — and in the
+              providers below - the same list published, with more detail, on
+              our <a href="/subprocessors">Subprocessors page</a> - and in the
               situations described afterwards.
             </p>
             <div className="overflow-x-auto my-6">
@@ -439,7 +439,7 @@ export default function PrivacyPolicyPage() {
                     <td className="px-4 py-3">Delivery carriers</td>
                     <td className="px-4 py-3">Shipping labels and delivery</td>
                     <td className="px-4 py-3">
-                      Recipient name, address, phone — what the parcel must
+                      Recipient name, address, phone - what the parcel must
                       carry to reach you
                     </td>
                   </tr>
@@ -455,9 +455,9 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className={P}>
               We may also disclose your personal information where the law
-              requires or permits it — to comply with a subpoena, court order or
+              requires or permits it - to comply with a subpoena, court order or
               regulatory request, to exercise or defend legal rights, or as
-              evidence in litigation — and in a{" "}
+              evidence in litigation - and in a{" "}
               <strong>business transfer</strong>: in connection with, or during
               negotiations of, any merger, sale of company assets, financing or
               acquisition of all or a portion of our business, in which case we
@@ -481,11 +481,15 @@ export default function PrivacyPolicyPage() {
               request header, never with an ambient cookie.
             </p>
             <p className={P}>
-              Because the only cookies are strictly necessary ones, we do not
-              show a cookie consent banner. Our analytics (Section 8) are
-              cookieless. If we ever introduce cookie-based analytics or
-              advertising, this policy and a consent mechanism will come first.
-              Further detail is in our{" "}
+              The site shows a small consent banner - not because anything needs
+              permission, since the only cookies are strictly necessary ones,
+              but so the use of analytics is disclosed and your answer is
+              recorded. Both answers carry equal weight, the choice is versioned
+              so a changed disclosure asks again, and{" "}
+              <strong>Cookie settings</strong> in the footer reopens it. Our
+              analytics (Section 8) are cookieless. If we ever introduce
+              cookie-based analytics or advertising, a granular consent
+              mechanism will come first. Further detail is in our{" "}
               <a href="/cookie-policy">Cookie Policy</a>.
             </p>
           </section>
@@ -496,7 +500,7 @@ export default function PrivacyPolicyPage() {
               Our Services offer one third-party login:{" "}
               <strong>Google sign-in</strong> (&ldquo;Continue with
               Google&rdquo;). If you choose it, we receive your Google
-              account&apos;s name, email address and profile picture — no
+              account&apos;s name, email address and profile picture - no
               friends lists, no contacts, no social graph. We use that
               information to create and identify your account, for the purposes
               described in this policy and nothing else.
@@ -525,7 +529,7 @@ export default function PrivacyPolicyPage() {
               <strong>Session replay.</strong> To diagnose and fix errors, we
               use the session-replay feature of our error-monitoring provider
               (Sentry). A replay is a screen-like reconstruction of a page as
-              you use it — its layout and structure, and your interactions with
+              you use it - its layout and structure, and your interactions with
               it, such as clicks, scrolls and page changes. It does not capture
               your content: all text, form inputs and media are masked or
               blocked before anything is recorded, and the data your browser
@@ -657,7 +661,7 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               No electronic transmission or storage technology can be guaranteed
               100% secure, so we cannot promise that unauthorised third parties
-              will never defeat our security — but we design so that the data we
+              will never defeat our security - but we design so that the data we
               hold is the least that the service can run on, and what we hold is
               protected as described above.
             </p>
@@ -682,9 +686,9 @@ export default function PrivacyPolicyPage() {
           <section id="your-rights" className="mb-12">
             <h2 className={H2}>12. Your Rights</h2>
             <p className={P}>
-              Depending on where you live — the EEA, the United Kingdom,
+              Depending on where you live - the EEA, the United Kingdom,
               Switzerland, Canada, the United States states listed in Section
-              12.3, or India — you have rights over your personal information.{" "}
+              12.3, or India - you have rights over your personal information.{" "}
               <strong>
                 The easiest way to exercise them is self-service, at
                 https://shipin-psi.vercel.app/settings
@@ -708,7 +712,7 @@ export default function PrivacyPolicyPage() {
               restrict processing, (iv) data portability, (v) object to
               processing, and (vi) not to be subject to solely automated
               decision-making that produces legal or similarly significant
-              effects — we make none. Where we rely on consent, you can withdraw
+              effects - we make none. Where we rely on consent, you can withdraw
               it at any time; withdrawal does not affect the lawfulness of
               processing before it.
             </p>
@@ -860,7 +864,7 @@ export default function PrivacyPolicyPage() {
               verify requests against the information we already hold and may
               ask for more only for verification and security. Under certain
               state laws you may appeal a refusal by emailing
-              contact.shipin@gmail.com — we will inform you in writing of the
+              contact.shipin@gmail.com - we will inform you in writing of the
               action taken and the reasons, and if your appeal is denied you may
               complain to your state attorney general.
             </p>
@@ -878,10 +882,10 @@ export default function PrivacyPolicyPage() {
               As a Data Principal you have the right to access a summary of your
               data and the processing carried out on it, to correction and
               completion, to erasure, to withdraw consent at any time (Settings
-              — consent toggles, with every change logged), to nominate another
+              - consent toggles, with every change logged), to nominate another
               individual to exercise your rights if you cannot, and to register
               a grievance: use the support feature or email
-              contact.shipin@gmail.com — we will acknowledge and act on your
+              contact.shipin@gmail.com - we will acknowledge and act on your
               grievance as the Act requires. We do not process your data for
               behavioural advertising, and children&apos;s data is handled only
               as described in Section 13.
@@ -895,7 +899,7 @@ export default function PrivacyPolicyPage() {
               equivalent age under your jurisdiction&apos;s law). Where our
               age-verification flow identifies a user as a minor, we do not
               process their data until{" "}
-              <strong>verifiable parental consent</strong> is given — our flow
+              <strong>verifiable parental consent</strong> is given - our flow
               records the consent method (an emailed parental code, a digital
               signature completed with our support team, or the identity
               verification methods it advertises), timestamps it, and stores the
@@ -921,7 +925,7 @@ export default function PrivacyPolicyPage() {
               We do not run marketing or promotional email. Every message you
               receive is transactional: a quote, a payment receipt, a shipping
               update, a support reply, or a security notice. That is why there
-              is no newsletter toggle in Settings — there is no newsletter.
+              is no newsletter toggle in Settings - there is no newsletter.
             </p>
             <ul className={LI}>
               <li>
@@ -960,7 +964,7 @@ export default function PrivacyPolicyPage() {
               GPC is a &ldquo;do not sell or share&rdquo; signal. We do not sell
               or share personal information as those laws define it, and we do
               not run the advertising or cross-context tracking GPC exists to
-              stop — so there is nothing for a GPC signal to opt out of, and no
+              stop - so there is nothing for a GPC signal to opt out of, and no
               processing of it is required. If we ever begin a practice that GPC
               governs, we will honour the signal and update this section.
             </p>
@@ -973,7 +977,7 @@ export default function PrivacyPolicyPage() {
               a severity, an owner and a timeline. Where a breach is likely to
               put your rights and freedoms at risk, we notify you without undue
               delay with what happened, what data was involved and what you
-              should do — and, where the GDPR applies, we notify the competent
+              should do - and, where the GDPR applies, we notify the competent
               supervisory authority within 72 hours of becoming aware of it.
             </p>
             <p className={P}>
@@ -1015,6 +1019,8 @@ export default function PrivacyPolicyPage() {
               Visakhapatnam, Andhra Pradesh
               <br />
               India
+              <br />
+              Phone: +91 9356609154
             </address>
           </section>
         </div>

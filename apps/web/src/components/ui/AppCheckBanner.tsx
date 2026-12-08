@@ -10,7 +10,7 @@
  * - **Retry**, which reloads the page and requests a fresh App Check token
  *   (the forced-token retry inside `apiFetch` has already failed by the time
  *   this renders).
- * - **Contact support**, for the devices that stay blocked — a browser with
+ * - **Contact support**, for the devices that stay blocked - a browser with
  *   reCAPTCHA disabled, a locked-down corporate profile, an out-of-date client.
  * - **Dismiss**, because a banner fixed to the top of the screen with no way out
  *   is worse than the error it describes. Dismissing hides it for this problem

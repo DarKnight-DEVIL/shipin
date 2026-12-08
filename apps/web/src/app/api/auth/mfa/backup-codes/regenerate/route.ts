@@ -72,7 +72,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // Verify TOTP before regenerating backup codes — through the same shared
+  // Verify TOTP before regenerating backup codes - through the same shared
   // per-account budget the enrollment verify route and the admin gate use, so
   // a valid ID token cannot guess codes here freely: five failures lock TOTP
   // for 15 minutes, a success clears the count.

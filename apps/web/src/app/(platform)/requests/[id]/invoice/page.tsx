@@ -12,7 +12,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import InvoicePreview from "@/components/invoice/InvoicePreview";
 import dynamic from "next/dynamic";
 
-/* PayPal injects its own markup after mount — keep it off the server
+/* PayPal injects its own markup after mount - keep it off the server
    render so React never hydrates against a different tree. */
 const PayPalCheckout = dynamic(
   () => import("@/components/payment/PayPalCheckout"),

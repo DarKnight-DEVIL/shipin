@@ -79,7 +79,7 @@ export default function PlatformLayout({
         });
       } catch (error) {
         // ensureUserProfile already logs its own failures; this only catches a
-        // failed dynamic import. The screen still renders — apiFetch retries
+        // failed dynamic import. The screen still renders - apiFetch retries
         // once on USER_PROFILE_NOT_FOUND.
         console.error("[profile] Layout repair failed:", error);
       }

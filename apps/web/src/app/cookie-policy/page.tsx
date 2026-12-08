@@ -29,7 +29,7 @@ export default function CookiePolicyPage() {
           ]),
         ]}
       />
-      <LegalDocument title="Cookie Policy" updated="November 20, 2026">
+      <LegalDocument title="Cookie Policy" updated="8 December 2026">
         <section id="summary" className="mb-12">
           <h2>1. In short</h2>
           <p>
@@ -45,13 +45,24 @@ export default function CookiePolicyPage() {
           <p>
             A cookie is a small text file a site stores in your browser. Local
             storage and IndexedDB are similar, larger stores that stay on your
-            device. This policy covers all three, because the privacy impact —
-            and your control over it — is the same.
+            device. This policy covers all three, because the privacy impact -
+            and your control over it - is the same.
+          </p>
+        </section>
+
+        <section id="other-trackers" className="mb-12">
+          <h2>3. Web beacons and other tracking technologies</h2>
+          <p>
+            We use none. There are no tracking pixels or clear gifs on the site,
+            and the emails we send contain no open-tracking images - a received
+            email tells us nothing beyond what the mail server logs already
+            record. If we ever add a technology that tracks visitors, this
+            policy will describe it here first.
           </p>
         </section>
 
         <section id="cookies-we-set" className="mb-12">
-          <h2>3. Cookies and storage ShipIN sets</h2>
+          <h2>4. Cookies and storage ShipIN sets</h2>
           <div className="overflow-x-auto my-6">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-800">
@@ -109,7 +120,7 @@ export default function CookiePolicyPage() {
         </section>
 
         <section id="analytics" className="mb-12">
-          <h2>4. Analytics and error reporting</h2>
+          <h2>5. Analytics and error reporting</h2>
           <p>
             We use <strong>Vercel Analytics</strong> and{" "}
             <strong>Vercel Speed Insights</strong> to count page views and
@@ -119,13 +130,13 @@ export default function CookiePolicyPage() {
           </p>
           <p>
             Because none of these use cookies or track you across other sites,
-            they are not consent-gated. We still tell you they exist — the
+            they are not consent-gated. We still tell you they exist - the
             banner is transparency, not a permission wall in front of content.
           </p>
         </section>
 
         <section id="processors" className="mb-12">
-          <h2>5. Services that receive your data</h2>
+          <h2>6. Services that receive your data</h2>
           <div className="overflow-x-auto my-6">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-800">
@@ -202,7 +213,7 @@ export default function CookiePolicyPage() {
         </section>
 
         <section id="choices" className="mb-12">
-          <h2>6. Your choices</h2>
+          <h2>7. Your choices</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
               The consent banner records your choice on this device. Click{" "}
@@ -221,16 +232,17 @@ export default function CookiePolicyPage() {
         </section>
 
         <section id="contact" className="mb-12">
-          <h2>7. Contact</h2>
+          <h2>8. Contact</h2>
           <p>
             Questions about this policy:{" "}
             <a
-              href="mailto:support@shipin.co"
+              href="mailto:contact.shipin@gmail.com"
               className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
             >
-              support@shipin.co
-            </a>
-            . See also our{" "}
+              contact.shipin@gmail.com
+            </a>{" "}
+            or by post to ShipIN, Visakhapatnam, Andhra Pradesh, India (phone:
+            +91 9356609154). See also our{" "}
             <a
               href="/privacy-policy"
               className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"

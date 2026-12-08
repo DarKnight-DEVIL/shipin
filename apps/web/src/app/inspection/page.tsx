@@ -39,7 +39,7 @@ export default function InspectionPage() {
           <h2>1. In short</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              Nothing leaves the hub without a photo set — every request is
+              Nothing leaves the hub without a photo set - every request is
               inspected, photographed and measured before it ships.
             </li>
             <li>
@@ -48,7 +48,7 @@ export default function InspectionPage() {
             </li>
             <li>
               Wrong size, damage or a counterfeit is caught while it can still
-              go back to the seller — not after it has crossed an ocean.
+              go back to the seller - not after it has crossed an ocean.
             </li>
             <li>
               Consolidation happens here too: several stores&rsquo; orders
@@ -61,7 +61,7 @@ export default function InspectionPage() {
           <h2>2. Why inspection matters more from India</h2>
           <p>
             When you order from a store that ships to your country, the
-            store&rsquo;s own returns process is your safety net — wrong item,
+            store&rsquo;s own returns process is your safety net - wrong item,
             send it back. When you order across a border through a forwarder,
             that net does not exist: international returns are slow, expensive,
             and sometimes impossible. The only place a problem can still be
@@ -83,7 +83,7 @@ export default function InspectionPage() {
             </li>
             <li>
               <strong>Inspected.</strong> The box is opened and the contents are
-              checked against what you ordered — the item, its condition, and
+              checked against what you ordered - the item, its condition, and
               anything the seller should have included.
             </li>
             <li>
@@ -94,7 +94,7 @@ export default function InspectionPage() {
             <li>
               <strong>Measured.</strong> Actual weight and dimensions are
               recorded, so the freight quote is based on what the parcel really
-              is — not on the seller&rsquo;s guess.
+              is - not on the seller&rsquo;s guess.
             </li>
             <li>
               <strong>Ready for your approval.</strong> If you chose the
@@ -109,14 +109,14 @@ export default function InspectionPage() {
           <p>
             Orders from different stores arrive at different times, so every
             request has a free storage window at the hub. Orders that arrive
-            inside the window are consolidated into one box — one manifest, one
+            inside the window are consolidated into one box - one manifest, one
             international base charge instead of one per store. This is where
             the real freight savings come from: the landing page&rsquo;s own
             worked example shows freight dropping 40% after consolidation.
           </p>
           <p>
             The storage clock is visible on your request, and the timer only
-            starts under the rules you were quoted — there is no silent meter
+            starts under the rules you were quoted - there is no silent meter
             running from day one.
           </p>
         </section>
@@ -127,7 +127,7 @@ export default function InspectionPage() {
             If an item arrives wrong, damaged or not at all, the shipment is
             held at the hub and you get the images. Because this happens while
             the parcel is still in India, the seller&rsquo;s own return or
-            replacement process is still available — the refund policy spells
+            replacement process is still available - the refund policy spells
             out how claims and refunds work. Nothing is disputed from abroad,
             after the fact, from a photograph you took yourself.
           </p>

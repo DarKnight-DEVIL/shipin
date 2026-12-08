@@ -39,8 +39,8 @@ interface SweepState {
  *
  * Finds R2 objects under `inspection/` that no request document references and
  * deletes them. This is the half the retention purge cannot do: it works from
- * documents, so an object with no document — the PUT that was never appended,
- * or a rejected upload whose delete failed — is invisible to it, and stays in
+ * documents, so an object with no document - the PUT that was never appended,
+ * or a rejected upload whose delete failed - is invisible to it, and stays in
  * the bucket forever. That is a published-retention and erasure gap, not just a
  * storage bill.
  *
@@ -49,7 +49,7 @@ interface SweepState {
  * - a 24-hour grace window, so an upload that is still completing is not an
  *   orphan yet (`INSPECTION_ORPHAN_GRACE_MS`);
  * - "referenced" means a request document lists the exact key, not that the
- *   request exists — an unappended upload belongs to a real request;
+ *   request exists - an unappended upload belongs to a real request;
  * - a bounded walk (four pages of 250) that stores its continuation cursor;
  * - `?dryRun=false` is required to delete. The default is a report.
  *

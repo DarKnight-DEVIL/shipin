@@ -55,7 +55,7 @@ async function verifyCurrentPassword(
     return response.ok;
   } catch {
     /*
-     * A transport failure — the timeout above, DNS, TLS — is not a rejected
+     * A transport failure - the timeout above, DNS, TLS - is not a rejected
      * password. Answering `false` here would tell the user their password is
      * wrong and invite a retry loop with a credential that may be fine. 503
      * keeps the question open, and the caller can try again.

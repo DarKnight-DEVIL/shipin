@@ -41,7 +41,7 @@ type RefundOutcome =
  * completes the refund, exactly as they do for a refund they initiate.
  *
  * Ownership comes from the request document's `userId` compared with the
- * verified token — never from the path alone. A missing request and somebody
+ * verified token - never from the path alone. A missing request and somebody
  * else's request both answer 404 so an id cannot be used to confirm existence.
  *
  * Accepting a full-refund offer re-checks the balance inside the transaction.
@@ -105,7 +105,7 @@ export const POST = withErrorHandler(
          * Two ways in: the customer starts a refund on a purchased order, or
          * they accept an admin's full-refund offer. The offer moves the request
          * to `refund_offered`, so accepting it is the only reason that status
-         * is accepted here — and only while the offer is still active.
+         * is accepted here - and only while the offer is still active.
          */
         const refundOfferActive =
           data.status === "refund_offered" &&
@@ -162,7 +162,7 @@ export const POST = withErrorHandler(
         }
 
         // Only completed refunds count against the balance, including one that
-        // completed after the offer was created — this read is in-transaction.
+        // completed after the offer was created - this read is in-transaction.
         const previousRefunded = Number(data.totalRefundedAmount ?? 0);
         if (!Number.isFinite(previousRefunded) || previousRefunded < 0) {
           throw createShipINError(

@@ -72,7 +72,7 @@ async function collect(
   if (to) scoped = scoped.where(timestampField, "<=", to);
 
   for (;;) {
-    // firestore-list: pagination — one page of the export window at a time.
+    // firestore-list: pagination - one page of the export window at a time.
     let paged = scoped.orderBy(timestampField).limit(PAGE_LIMIT);
 
     /*

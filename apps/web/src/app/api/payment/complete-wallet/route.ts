@@ -61,7 +61,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   //
   // The client sends this key again when it retries after a dropped response.
   // Without the replay, that retry would reach the service and come back as
-  // ALREADY_PAID — a successful payment reported to the customer as a failure.
+  // ALREADY_PAID - a successful payment reported to the customer as a failure.
   //
   // A read followed by a write is a check-then-act race: two concurrent
   // duplicates both see no record, both call the service, and the loser is the
@@ -125,7 +125,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
      * The attempt is over, so give the claim back. Otherwise a retry inside the
      * 60s lease is answered 409 for work nobody is doing, and the customer
      * waits a minute to be told the real reason (an insufficient balance, a
-     * missing quote) — or, worse, retries a payment that already failed.
+     * missing quote) - or, worse, retries a payment that already failed.
      */
     if (claimToken) {
       await releaseIdempotentClaim({ ...replayScope, token: claimToken });

@@ -16,7 +16,7 @@ import {
  * The site sets no advertising or tracking cookies and the analytics are
  * cookieless, so this banner is a disclosure with a recorded answer rather than
  * a gate in front of content. Both answers are given equal weight and the same
- * styling on purpose — one big coloured "Accept" next to a grey "Decline" is the
+ * styling on purpose - one big coloured "Accept" next to a grey "Decline" is the
  * textbook dark pattern, and the choice here has no effect on what loads.
  *
  * The decision is versioned (see `@/lib/consent`); changing the disclosure

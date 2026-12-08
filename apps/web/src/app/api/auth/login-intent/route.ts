@@ -105,7 +105,7 @@ function attachDeviceCookie(
  * reports a credential rejection so it weighs more than a plain attempt; it
  * never gates anything, because it arrives after Firebase has already answered.
  *
- * This endpoint intentionally does NO authentication — its only job
+ * This endpoint intentionally does NO authentication - its only job
  * is to count and throttle anonymous sign-in attempts.
  */
 export const POST = withErrorHandler(async (request: Request) => {
@@ -167,7 +167,7 @@ export const POST = withErrorHandler(async (request: Request) => {
    * instead of waiting out the window. The token is verified server-side and
    * bound to the `login_intent` action; a passing assessment waives the
    * remaining delay once and the attempt is recorded like any other. A failed
-   * or missing token leaves the wait in place — and an unconfigured deployment
+   * or missing token leaves the wait in place - and an unconfigured deployment
    * never offers the waiver at all, keeping the pure Phase 1 behaviour.
    */
   if (!decision.allowed && body.captchaToken && isLoginCaptchaConfigured()) {

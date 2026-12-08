@@ -110,7 +110,7 @@ export default function ComparisonPage({
             {profile.name} forwards parcels you buy yourself; ShipIN buys them
             for you, so the payment step stops being the blocker. The fee is per
             request with no membership, and duties are quoted before dispatch
-            rather than invoiced afterwards — see the{" "}
+            rather than invoiced afterwards - see the{" "}
             <Link
               href="/pricing"
               className="font-medium underline underline-offset-2"

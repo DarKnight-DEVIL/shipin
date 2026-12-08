@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * @fileoverview Admin wallet page — thin composition root.
+ * @fileoverview Admin wallet page - thin composition root.
  *
  * Uses `useAdminWallet` hook for data/business logic and
  * `CustomerListPanel` + `CreditFormPanel` for presentation.

@@ -232,7 +232,7 @@ export default function CustomerMfaSection() {
                   />
                 ) : (
                   <p className="w-[150px] text-center text-[11px] text-slate-600">
-                    QR unavailable — enter the key manually.
+                    QR unavailable - enter the key manually.
                   </p>
                 )}
               </div>

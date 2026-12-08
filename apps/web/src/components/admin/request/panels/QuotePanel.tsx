@@ -420,7 +420,7 @@ export default function QuotePanel({ request }: Props) {
         </div>
 
         {/* ========================================
-            RIGHT — INVOICE PREVIEW
+            RIGHT - INVOICE PREVIEW
             ======================================== */}
 
         <InvoicePreview invoice={invoice} />

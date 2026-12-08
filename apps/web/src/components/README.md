@@ -1,4 +1,4 @@
-# ShipIN — Component Library
+# ShipIN - Component Library
 
 > Every component follows PascalCase. Files are colocated next to their tests (`.test.tsx`).
 

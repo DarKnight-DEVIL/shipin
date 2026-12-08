@@ -54,7 +54,7 @@ export const POST = withErrorHandler(
       );
     }
 
-    // Idempotent by design: marking a read ticket read is a no-op write —
+    // Idempotent by design: marking a read ticket read is a no-op write -
     // the sidebar re-marks on every selection.
     if (snapshot.data()?.adminUnread !== false) {
       await ticketRef.update({

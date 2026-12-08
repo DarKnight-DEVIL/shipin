@@ -46,7 +46,7 @@ export default function SupportPanel({ request }: Props) {
    * so the panel resolves the email behind each `createdBy` uid through the
    * staff-only attribution endpoint. Records that still carry a stored email
    * (written before migration 008 runs) keep using it. A failed resolution
-   * degrades to the entry rendering without its "By:" line — the panel
+   * degrades to the entry rendering without its "By:" line - the panel
    * itself, the amounts and the statuses are unaffected.
    */
   const [staffEmails, setStaffEmails] = useState<Record<string, string>>({});
@@ -643,7 +643,7 @@ export default function SupportPanel({ request }: Props) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-orange-300">
-                          Active offer — $
+                          Active offer - $
                           {Number(activeOffer.amount ?? 0).toFixed(2)}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-400">
@@ -659,7 +659,7 @@ export default function SupportPanel({ request }: Props) {
                       >
                         {activeOffer.status === "offered"
                           ? "Awaiting customer"
-                          : "Accepted — processing"}
+                          : "Accepted - processing"}
                       </span>
                     </div>
                     {activeOffer.selectedMethod && (
@@ -702,7 +702,7 @@ export default function SupportPanel({ request }: Props) {
                               ? "ShipIN Wallet"
                               : entry.method === "original_payment"
                                 ? "Original payment"
-                                : entry.method || "—"}
+                                : entry.method || "-"}
                           </span>
                           {entry.walletRefundAmount != null &&
                             Number(entry.walletRefundAmount) > 0 && (

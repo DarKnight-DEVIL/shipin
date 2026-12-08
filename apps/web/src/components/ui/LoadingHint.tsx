@@ -28,7 +28,7 @@ export default function LoadingHint({
 
   return (
     <p role="status" className="mt-6 text-sm text-gray-500 dark:text-gray-400">
-      {label} If this takes much longer, check your connection — this page needs
+      {label} If this takes much longer, check your connection - this page needs
       the network.
     </p>
   );

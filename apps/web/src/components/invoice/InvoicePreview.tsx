@@ -251,7 +251,7 @@ export default function InvoicePreview({ invoice }: InvoicePreviewProps) {
           <p className="mt-2 text-[12px] leading-6 text-slate-600 dark:text-slate-300">
             The international shipping charge shown above is an estimate. The
             final cost is confirmed after your package reaches the ShipIN
-            warehouse — if it differs, only the difference is charged or
+            warehouse - if it differs, only the difference is charged or
             refunded before dispatch.
           </p>
         </div>

@@ -77,8 +77,8 @@ export default function AccessibilityPage() {
             <p className="mb-4">
               ShipIN is a shipping and shopping-forwarding service. If a screen
               reader, a keyboard, a switch device or any other assistive
-              technology cannot complete a task on this site — tracking a
-              shipment, paying for an order, reading a policy — that is a defect
+              technology cannot complete a task on this site - tracking a
+              shipment, paying for an order, reading a policy - that is a defect
               in our product, not a limitation of the tool. We treat it as
               something to fix, and we say here what we test so that claim can
               be checked.
@@ -108,8 +108,8 @@ export default function AccessibilityPage() {
                 An automated accessibility scan (axe-core) runs in continuous
                 integration against the landing page, sign-in, shipment
                 tracking, and every legal and marketing page. Any serious or
-                critical finding — missing labels, insufficient contrast,
-                missing landmarks, broken heading order, duplicate ids — fails
+                critical finding - missing labels, insufficient contrast,
+                missing landmarks, broken heading order, duplicate ids - fails
                 the build rather than being filed for later.
               </li>
               <li>
@@ -136,8 +136,8 @@ export default function AccessibilityPage() {
                 been reviewed to the same standard.
               </li>
               <li>
-                Third-party embeds outside our control — the PayPal checkout,
-                Google sign-in — have their own accessibility commitments. We
+                Third-party embeds outside our control - the PayPal checkout,
+                Google sign-in - have their own accessibility commitments. We
                 have not audited them and cannot repair them; we can report
                 problems raised with us.
               </li>
@@ -164,7 +164,7 @@ export default function AccessibilityPage() {
               with the page, what you were trying to do, and the assistive
               technology you use. You do not need to know the name of the
               problem. We aim to reply within five business days, and we will
-              tell you plainly whether we can fix it and when — not that it is
+              tell you plainly whether we can fix it and when - not that it is
               being &ldquo;looked into&rdquo;.
             </p>
             <p className="mb-4">

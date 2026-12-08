@@ -12,11 +12,11 @@ import {
 import { formatUsd } from "@/config/serviceBands";
 
 const INSPECTION_OPTIONS: { value: InspectionTier; label: string }[] = [
-  { value: "none", label: "No inspection — free" },
-  { value: "standard", label: "Standard inspection — included" },
+  { value: "none", label: "No inspection - free" },
+  { value: "standard", label: "Standard inspection - included" },
   {
     value: "detailed",
-    label: `Detailed inspection with photos — ${formatUsd(PRICING.inspection.detailed.price)}`,
+    label: `Detailed inspection with photos - ${formatUsd(PRICING.inspection.detailed.price)}`,
   },
 ];
 
@@ -25,7 +25,7 @@ const SHIPPING_OPTIONS: { value: ShippingPreference; label: string }[] = [
   { value: "approval", label: "Wait for my approval after inspection" },
   {
     value: "hold",
-    label: `Hold it in the warehouse — ${formatUsd(PRICING.shipping.hold.price)}`,
+    label: `Hold it in the warehouse - ${formatUsd(PRICING.shipping.hold.price)}`,
   },
 ];
 

@@ -13,7 +13,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /**
  * Remove one recorded clip: delete the object, then clear the entry.
  *
- * The order matters and is the same rule the retention purge follows — storage
+ * The order matters and is the same rule the retention purge follows - storage
  * first, pointer second. Clearing the entry after a failed delete would strand
  * the object, because nothing would reference it and no later sweep could find
  * it. A failed delete therefore answers 502 and leaves the document untouched.

@@ -103,7 +103,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     .collection("addresses");
 
   /*
-   * Release the claim only when the create itself failed — nothing was written,
+   * Release the claim only when the create itself failed - nothing was written,
    * so a retry should be allowed immediately instead of waiting out the 60s
    * lease. A failure in the default-flag cleanup below happens after the
    * address exists, and there the claim must stand: releasing it would let the

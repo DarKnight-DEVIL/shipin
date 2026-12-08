@@ -312,7 +312,7 @@ export default function NotificationsPage() {
         })}
       </div>
 
-      {/* List — the header and chips stay put while a chip loads. */}
+      {/* List - the header and chips stay put while a chip loads. */}
       {loading ? (
         <div className="app-panel app-panel-flush">
           {[1, 2, 3, 4].map((i) => (
@@ -328,7 +328,7 @@ export default function NotificationsPage() {
             Couldn&apos;t load notifications
           </p>
           <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-[var(--muted)]">
-            Something went wrong fetching this list. Try again in a moment — if
+            Something went wrong fetching this list. Try again in a moment - if
             it keeps happening, contact support.
           </p>
           <button

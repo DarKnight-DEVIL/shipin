@@ -151,7 +151,7 @@ function RequestsPageContent() {
       {listTruncated && (
         <p role="status" className="app-panel mb-4 px-4 py-3 text-[12px]">
           Showing your {requests.length} most recent requests. Older requests
-          are not loaded — search or filter by status to find one, or open it
+          are not loaded - search or filter by status to find one, or open it
           from its email receipt.
         </p>
       )}
@@ -332,7 +332,7 @@ function RequestsPageContent() {
                   {quoteReady && (
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-300">
                       <AlertCircle size={11} />
-                      Quote ready — review and approve
+                      Quote ready - review and approve
                     </p>
                   )}
                 </div>
@@ -343,7 +343,7 @@ function RequestsPageContent() {
                         day: "numeric",
                         month: "short",
                       })
-                    : "—"}
+                    : "-"}
                 </span>
 
                 <span className="flex shrink-0 items-center justify-end gap-2 sm:w-[160px]">

@@ -173,7 +173,7 @@ export default function OverviewPanel({ request, onGoToQuote }: Props) {
         </div>
       </Section>
 
-      {/* REFUND ACTION — TOP PRIORITY */}
+      {/* REFUND ACTION - TOP PRIORITY */}
       <RefundActionCard request={request} />
 
       {/* PAYMENT DETAILS */}
@@ -459,7 +459,7 @@ function PaymentDetails({
         <PaymentDetail label="Payment Method" value={paymentMethodLabel} />
         <PaymentDetail
           label="Total Paid"
-          value={totalPaid > 0 ? `$${totalPaid.toFixed(2)}` : "—"}
+          value={totalPaid > 0 ? `$${totalPaid.toFixed(2)}` : "-"}
         />
         <PaymentDetail label="Currency" value={payment?.currency || "USD"} />
       </div>

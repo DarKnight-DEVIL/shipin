@@ -82,7 +82,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * it, and completing that refund later would credit the wallet a second time.
      *
      * A goodwill credit while a refund is pending is legitimate, so this does
-     * not refuse outright — but a passive warning is not a decision: it lives
+     * not refuse outright - but a passive warning is not a decision: it lives
      * in a transient toast and leaves no trace that the admin ever saw it. The
      * admin must send `force: true` to issue the credit anyway, and the audit
      * row records that acknowledgement.
@@ -90,14 +90,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * A credit that *covers* an open refund's wallet share is that share: below,
      * the request is marked as returned in the same transaction as the money, so
      * the refund cannot pay the same amount twice. A smaller credit stays
-     * unlinked — it is a goodwill amount, and the refund still owes what it
+     * unlinked - it is a goodwill amount, and the refund still owes what it
      * fixed.
      */
     const pendingRefund = await adminDb
       .collection("requests")
       .where("userId", "==", customerId)
       .where("refundRequest.status", "==", "requested")
-      // firestore-list: internal — a customer has a refund open at most a few at
+      // firestore-list: internal - a customer has a refund open at most a few at
       // a time; the cap is what keeps this advisory from paging.
       .limit(5)
       .get();
@@ -110,14 +110,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
      * so the query above could not see it: an admin could credit the wallet with
      * no warning and no trace, and `/partial-refund/complete` would then pay the
      * wallet portion again. Equality filters only, which Firestore serves by
-     * merging single-field indexes — an `in` here would need a composite index
+     * merging single-field indexes - an `in` here would need a composite index
      * and silently start failing if that index were ever dropped.
      */
     const pendingPartialRefund = await adminDb
       .collection("requests")
       .where("userId", "==", customerId)
       .where("partialRefundOffer.status", "==", "accepted")
-      // firestore-list: internal — same bound as the advisory above.
+      // firestore-list: internal - same bound as the advisory above.
       .limit(5)
       .get();
 
@@ -157,7 +157,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     /*
      * What the partial refund would pay into the wallet, so the warning names a
-     * number instead of a hazard. Read-only arithmetic on the same documents —
+     * number instead of a hazard. Read-only arithmetic on the same documents -
      * completion recomputes it from the same function, so the figure an admin is
      * warned about is the figure that would be paid.
      */
@@ -185,16 +185,16 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const pendingRefundWarning =
       pendingPartialRefundDocs.length > 0
         ? "This customer has a partial refund awaiting payment. This credit is " +
-          "not part of it — completing that refund will credit the wallet a " +
+          "not part of it - completing that refund will credit the wallet a " +
           `further ${roundMoney(duplicateWalletAmount).toFixed(2)}.`
         : pendingRefundDocs.length === 0
           ? undefined
           : linkedRefund
             ? "This customer has a pending refund request. This credit covers " +
-              "that refund's wallet share, so it is recorded as returned — " +
+              "that refund's wallet share, so it is recorded as returned - " +
               "completing the refund will not credit the wallet again."
             : "This customer has a pending refund request. This credit is not " +
-              "linked to it — completing the refund later will credit the " +
+              "linked to it - completing the refund later will credit the " +
               "wallet again.";
 
     if (pendingRefundWarning && !force) {
@@ -363,7 +363,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       /*
        * Marks the refund's wallet share as returned, in the same transaction as
        * the money. Without this the refund credits the same share again and the
-       * customer is paid twice — legitimate ledger rows, balanced balance, and
+       * customer is paid twice - legitimate ledger rows, balanced balance, and
        * no job that can tell.
        *
        * `update`, not `set` with merge: a dotted key passed to `set` is stored as
@@ -409,7 +409,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         amount: creditAmount,
         // Durable trace of the acknowledgement a transient toast could never
         // provide: the ledger shows the admin knew the credit was unlinked
-        // from a pending refund when it was issued — or, when `linkedRefundId`
+        // from a pending refund when it was issued - or, when `linkedRefundId`
         // is present, which refund's wallet share this credit settled.
         ...(pendingRefundWarning ? { pendingRefundAcknowledged: true } : {}),
         ...(pendingPartialRefundDocs.length > 0

@@ -53,7 +53,7 @@ export default function WarehousePanel({ request }: Props) {
   const [updatingChecklist, setUpdatingChecklist] = useState(false);
 
   // Sync checklist from parent warehouse data when it changes.
-  // Using useEffect here is intentional — we must react to external data
+  // Using useEffect here is intentional - we must react to external data
   // updates from Firestore without polling. This is the standard React
   // pattern for prop-to-state synchronization.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -123,7 +123,7 @@ export default function WarehousePanel({ request }: Props) {
         shippingPreference === "approval"
       ) {
         // The route derives the grace window from the stored request's
-        // shipping preference and box size — the server's read is the
+        // shipping preference and box size - the server's read is the
         // authority, not this page's copy.
         await startStorageTimer(request.id);
       }
