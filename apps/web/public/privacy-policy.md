@@ -44,10 +44,7 @@ collect and store:
 - **Payment records**: PayPal order and capture identifiers, amounts, currency.
 - **Support communications**: messages you send through our support system.
 - **Authentication security**: multi-factor authentication configuration
-  (TOTP secrets and backup codes, stored hashed) if you enable it. The
-  authenticator app is the standard second factor; administrators may
-  additionally enrol a phone factor, whose verification codes are sent by
-  Google's identity service.
+  (TOTP secrets and backup codes, stored hashed) if you enable it. The authenticator app is the standard second factor.
 - **Consent records**: which policy versions you accepted, which optional
   processing (such as WhatsApp updates) you consented to, and when - recorded
   with your IP address and user agent, so your choices are provable.
@@ -168,13 +165,10 @@ one.
 
 ## 6. Cookies and Tracking Technologies
 
-We use **no cookies for tracking, advertising or analytics**. The only cookie
-we set is an essential **multi-factor authentication session cookie**
-(`shipin_admin_mfa`), issued only after an administrator completes a
-security-check challenge. It is set with `HttpOnly`, `Secure` and
-`SameSite=Strict` flags and expires after 12 hours. All other requests are
-authenticated with a bearer token in the request header, never with an ambient
-cookie.
+We use **no cookies for tracking, advertising or analytics**. Your
+signed-in session is kept by Firebase Authentication in your browser's
+storage and cleared when you sign out; all other requests are authenticated
+with a bearer token in the request header, never with an ambient cookie.
 
 The site shows a small consent banner - not because anything needs
 permission, since the only cookies are strictly necessary ones, but so the
@@ -250,7 +244,7 @@ We take reasonable precautions to protect your data:
   that restrict access to your own records
 - **Server-side authentication** via Firebase ID tokens (verified, not trusted)
 - **Email verification** is required before accessing your account
-- **Multi-factor authentication** is enforced for administrative access
+- **Multi-factor authentication** is available to protect your account
 - **Rate limiting** prevents abuse, with bot protection via App Check
 - **Content Security Policy** (CSP) blocks cross-site scripting
 - **No secrets are stored in logs**

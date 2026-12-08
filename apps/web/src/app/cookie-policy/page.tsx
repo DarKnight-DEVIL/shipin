@@ -33,10 +33,12 @@ export default function CookiePolicyPage() {
         <section id="summary" className="mb-12">
           <h2>1. In short</h2>
           <p>
-            ShipIN sets <strong>one cookie</strong>, and only for administrators
-            completing a security check. There are no advertising cookies, no
-            cross-site tracking pixels, and no third-party marketing scripts.
-            The analytics we use are cookieless.
+            ShipIN sets <strong>no advertising or tracking cookies</strong>.
+            Your signed-in session is kept by your sign-in provider (Firebase
+            Authentication) in your browser&apos;s storage and cleared when you
+            sign out; the rest of the site authenticates requests with tokens in
+            headers, never with ambient cookies. The analytics we use are
+            cookieless.
           </p>
         </section>
 
@@ -79,16 +81,6 @@ export default function CookiePolicyPage() {
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr>
-                  <td className="px-4 py-3">
-                    <code>shipin_admin_mfa</code>
-                  </td>
-                  <td className="px-4 py-3">Strictly necessary cookie</td>
-                  <td className="px-4 py-3">
-                    Remembers that an administrator passed the second-factor
-                    check. HttpOnly, Secure, SameSite=Strict, 12 hours.
-                  </td>
-                </tr>
                 <tr>
                   <td className="px-4 py-3">Firebase Auth (IndexedDB)</td>
                   <td className="px-4 py-3">Strictly necessary storage</td>
@@ -220,9 +212,8 @@ export default function CookiePolicyPage() {
               <strong>Cookie settings</strong> in the footer to change it.
             </li>
             <li>
-              Blocking the necessary cookie does not stop the site working for
-              customers; it would only prevent an administrator from completing
-              the security check.
+              Blocking browser storage does not stop the site working; signing
+              out clears the session token as well.
             </li>
             <li>
               Your browser can delete these stores at any time. Signing out
