@@ -20,6 +20,7 @@ const FOOTER_LINKS = [
   { href: "/track", label: "Track a shipment" },
   { href: "/privacy-policy", label: "Privacy Policy" },
   { href: "/terms", label: "Terms of Service" },
+  { href: "/acceptable-use", label: "Acceptable Use" },
   { href: "/refund-policy", label: "Refund Policy" },
   { href: "/accessibility", label: "Accessibility" },
 ];
