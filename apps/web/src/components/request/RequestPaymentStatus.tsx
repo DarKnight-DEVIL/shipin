@@ -27,6 +27,10 @@ export default function RequestPaymentStatus({
 }: Props) {
   const router = useRouter();
   const [requestingQuote, setRequestingQuote] = useState(false);
+  // Optimistic: the requested state shows the moment the customer clicks, not
+  // when the Firestore snapshot lands. Reverted on error; the snapshot
+  // reconciles the truth either way.
+  const [optimisticallyRequested, setOptimisticallyRequested] = useState(false);
 
   if (!request.quote) return null;
 
@@ -42,7 +46,17 @@ export default function RequestPaymentStatus({
   );
 
   async function handleRequestNewQuote() {
-    if (regenerationAlreadyRequested || requestingQuote) return;
+    if (
+      regenerationAlreadyRequested ||
+      optimisticallyRequested ||
+      requestingQuote
+    )
+      return;
+
+    // Optimistic: show the "already requested" notice the moment the customer
+    // clicks, not when the Firestore snapshot lands. Reverted on error; the
+    // snapshot reconciles the truth either way.
+    setOptimisticallyRequested(true);
 
     try {
       setRequestingQuote(true);
@@ -55,6 +69,7 @@ export default function RequestPaymentStatus({
           "Our team will send an updated quote. You'll be notified when it's ready.",
       });
     } catch (error) {
+      setOptimisticallyRequested(false);
       console.error(error);
       toast.error("Could not request a new quote.", {
         description:
@@ -173,7 +188,7 @@ export default function RequestPaymentStatus({
           and our team will review your order again.
         </p>
 
-        {regenerationAlreadyRequested ? (
+        {regenerationAlreadyRequested || optimisticallyRequested ? (
           <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             New quote already requested. You&apos;ll see it here when it&apos;s
             ready.
