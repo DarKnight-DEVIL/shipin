@@ -169,6 +169,9 @@ We use **no cookies for tracking, advertising or analytics**. Your
 signed-in session is kept by Firebase Authentication in your browser's
 storage and cleared when you sign out; all other requests are authenticated
 with a bearer token in the request header, never with an ambient cookie.
+An in-progress purchase request may also be kept in your browser's storage
+so a refresh does not lose it; it never leaves your browser and is cleared
+when you submit or discard it (see the Cookie Policy).
 
 The site shows a small consent banner - not because anything needs
 permission, since the only cookies are strictly necessary ones, but so the

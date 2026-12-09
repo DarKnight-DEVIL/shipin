@@ -91,6 +91,18 @@ export default function CookiePolicyPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3">
+                    <code>shipin_request_draft</code>
+                  </td>
+                  <td className="px-4 py-3">Convenience (local storage)</td>
+                  <td className="px-4 py-3">
+                    Your in-progress purchase request on the new-request page,
+                    so a refresh or an accidental tab close does not lose it.
+                    Never sent to a server; cleared when you submit the request
+                    or discard the draft.
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3">
                     <code>cookie-consent</code>
                   </td>
                   <td className="px-4 py-3">Preference (local storage)</td>
