@@ -38,6 +38,11 @@ export default function CustomerSupportCenter({ customerId }: Props) {
     "wallet" | "original_payment"
   >("wallet");
   const [refundSubmitting, setRefundSubmitting] = useState(false);
+  // Optimistic: the refund-requested state hides the offer panel the moment
+  // the customer submits, not when the Firestore snapshot lands. Reverted on
+  // error; the snapshot reconciles the truth either way.
+  const [optimisticRefundRequestedFor, setOptimisticRefundRequestedFor] =
+    useState<string | null>(null);
   const [ticketCreating, setTicketCreating] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -50,6 +55,8 @@ export default function CustomerSupportCenter({ customerId }: Props) {
     (request) =>
       request.status === "refund_offered" &&
       request.refundOffer?.offered === true &&
+      // Hidden optimistically once the customer submits for this request.
+      optimisticRefundRequestedFor !== request.id &&
       !tickets.some((ticket) => ticket.requestId === request.id)
   );
 
@@ -76,6 +83,11 @@ export default function CustomerSupportCenter({ customerId }: Props) {
     const requestId = selectedTicket?.requestId || selectedRequest?.id;
     if (!requestId || refundSubmitting) return;
 
+    // Optimistic: hide the offer panel the moment the customer submits, not
+    // when the Firestore snapshot lands. Reverted on error; the snapshot
+    // reconciles the truth either way.
+    setOptimisticRefundRequestedFor(requestId);
+
     try {
       setRefundSubmitting(true);
       await customerApi(`/api/requests/${requestId}/refund`, {
@@ -87,6 +99,7 @@ export default function CustomerSupportCenter({ customerId }: Props) {
       });
       toast.success("Refund request submitted.");
     } catch (error) {
+      setOptimisticRefundRequestedFor(null);
       console.error(error);
       toast.error(
         error instanceof CustomerApiError
@@ -256,89 +269,92 @@ export default function CustomerSupportCenter({ customerId }: Props) {
               </div>
             )}
 
-            {/* Active refund offer */}
-            {refundOffer && !selectedRequest?.refundRequest && (
-              <div className="app-notice-warning animate-modal-in border-b px-4 py-4 sm:px-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--foreground)]">
-                      Refund offered
-                      {typeof refundOffer.amount === "number" && (
-                        <span className="ml-1.5 font-semibold tabular-nums text-[var(--accent)]">
-                          · ${refundOffer.amount.toFixed(2)}
-                        </span>
-                      )}
-                    </p>
-                    {refundOffer.reason && (
-                      <p className="mt-1 text-sm text-[var(--muted)]">
-                        {refundOffer.reason}
+            {/* Active refund offer - hidden optimistically once submitted */}
+            {refundOffer &&
+              !selectedRequest?.refundRequest &&
+              optimisticRefundRequestedFor !==
+                (selectedTicket?.requestId || selectedRequest?.id) && (
+                <div className="app-notice-warning animate-modal-in border-b px-4 py-4 sm:px-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        Refund offered
+                        {typeof refundOffer.amount === "number" && (
+                          <span className="ml-1.5 font-semibold tabular-nums text-[var(--accent)]">
+                            · ${refundOffer.amount.toFixed(2)}
+                          </span>
+                        )}
                       </p>
-                    )}
-                  </div>
-                  <Link
-                    href={`/requests/${selectedTicket?.requestId || selectedRequest?.id}`}
-                    className="shrink-0 text-xs font-medium text-[var(--accent)] underline-offset-2 hover:underline"
-                  >
-                    Open request
-                  </Link>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-medium text-[var(--foreground)]">
-                    How should we refund you?
-                  </p>
-                  {(
-                    [
-                      {
-                        value: "wallet" as const,
-                        title: "Wallet credit",
-                        desc: "Instant credit to your ShipIN wallet",
-                      },
-                      {
-                        value: "original_payment" as const,
-                        title: "Original payment",
-                        desc: "Back to the method you paid with",
-                      },
-                    ] as const
-                  ).map((opt) => (
-                    <label
-                      key={opt.value}
-                      className={`flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 transition ${
-                        refundPreference === opt.value
-                          ? "border-[var(--border-strong)] bg-[var(--card)]"
-                          : "border-[var(--border)] bg-[var(--card)]/60"
-                      }`}
+                      {refundOffer.reason && (
+                        <p className="mt-1 text-sm text-[var(--muted)]">
+                          {refundOffer.reason}
+                        </p>
+                      )}
+                    </div>
+                    <Link
+                      href={`/requests/${selectedTicket?.requestId || selectedRequest?.id}`}
+                      className="shrink-0 text-xs font-medium text-[var(--accent)] underline-offset-2 hover:underline"
                     >
-                      <input
-                        type="radio"
-                        name="support-refund-preference"
-                        value={opt.value}
-                        checked={refundPreference === opt.value}
-                        onChange={() => setRefundPreference(opt.value)}
-                        disabled={refundSubmitting}
-                        className="mt-1 accent-[var(--accent-solid)]"
-                      />
-                      <div>
-                        <p className="text-sm font-medium text-[var(--foreground)]">
-                          {opt.title}
-                        </p>
-                        <p className="text-xs text-[var(--muted)]">
-                          {opt.desc}
-                        </p>
-                      </div>
-                    </label>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={handleRefundRequest}
-                    disabled={refundSubmitting}
-                    className="app-btn app-btn-primary mt-1 w-full"
-                  >
-                    {refundSubmitting ? "Submitting…" : "Request refund"}
-                  </button>
+                      Open request
+                    </Link>
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs font-medium text-[var(--foreground)]">
+                      How should we refund you?
+                    </p>
+                    {(
+                      [
+                        {
+                          value: "wallet" as const,
+                          title: "Wallet credit",
+                          desc: "Instant credit to your ShipIN wallet",
+                        },
+                        {
+                          value: "original_payment" as const,
+                          title: "Original payment",
+                          desc: "Back to the method you paid with",
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <label
+                        key={opt.value}
+                        className={`flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 transition ${
+                          refundPreference === opt.value
+                            ? "border-[var(--border-strong)] bg-[var(--card)]"
+                            : "border-[var(--border)] bg-[var(--card)]/60"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="support-refund-preference"
+                          value={opt.value}
+                          checked={refundPreference === opt.value}
+                          onChange={() => setRefundPreference(opt.value)}
+                          disabled={refundSubmitting}
+                          className="mt-1 accent-[var(--accent-solid)]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-[var(--foreground)]">
+                            {opt.title}
+                          </p>
+                          <p className="text-xs text-[var(--muted)]">
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={handleRefundRequest}
+                      disabled={refundSubmitting}
+                      className="app-btn app-btn-primary mt-1 w-full"
+                    >
+                      {refundSubmitting ? "Submitting…" : "Request refund"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Refund status */}
             {selectedRequest?.refundRequest && (
