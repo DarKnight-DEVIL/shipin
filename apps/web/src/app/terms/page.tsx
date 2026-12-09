@@ -578,6 +578,9 @@ export default function TermsPage() {
             <Link href="/privacy-policy" className={linkClass}>
               Privacy Policy
             </Link>
+            <Link href="/disclaimer" className={linkClass}>
+              Disclaimer
+            </Link>
             <Link href="/refund-policy" className={linkClass}>
               Refund Policy
             </Link>
