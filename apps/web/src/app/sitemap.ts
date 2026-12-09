@@ -33,6 +33,11 @@ const ROUTE_META: Record<
     priority: 0.7,
     lastModified: "2026-09-01",
   },
+  "/disclaimer": {
+    changeFrequency: "monthly",
+    priority: 0.5,
+    lastModified: "2026-12-09",
+  },
   "/refund-policy": {
     changeFrequency: "monthly",
     priority: 0.6,

@@ -38,6 +38,11 @@ const ROUTE_SUMMARY: Record<
     summary:
       "Eligibility, quotes and payment, shipping and customs duties, restricted items, liability and governing law.",
   },
+  "/disclaimer": {
+    title: "Disclaimer",
+    summary:
+      "How the information on the site may be used, and how customer testimonials are collected and published.",
+  },
   "/refund-policy": {
     title: "Refund & Cancellation Policy",
     summary:
