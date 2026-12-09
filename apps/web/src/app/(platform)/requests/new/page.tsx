@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Link2,
@@ -22,6 +22,14 @@ import PageHeader from "@/components/ui/PageHeader";
 import { auth } from "@/lib/firebase";
 import { CustomerApiError, customerApi } from "@/lib/customerApiClient";
 import { newIdempotencyKey } from "@/lib/idempotencyKey";
+import {
+  buildRequestDraft,
+  clearRequestDraft,
+  matchDraftAddress,
+  readRequestDraft,
+  writeRequestDraft,
+  type RequestDraft,
+} from "@/lib/requestDraft";
 import {
   getAddresses,
   addAddress,
@@ -77,10 +85,44 @@ export default function NewRequestPage() {
   const [dobValue, setDobValue] = useState("");
   const [savingDob, setSavingDob] = useState(false);
 
+  // The draft is applied exactly once, from inside the auth subscription
+  // callback (an external-system event, not the effect body), so a later
+  // auth change can never clobber the customer's edits.
+  const draftAppliedRef = useRef(false);
+  const applyDraftOnce = (addressList: Address[]) => {
+    if (draftAppliedRef.current) return;
+    draftAppliedRef.current = true;
+
+    const draft: RequestDraft | null = readRequestDraft();
+    if (!draft) return;
+
+    setItems(draft.items);
+    setNotes(draft.notes);
+    setInspection(draft.inspection);
+    setShippingPreference(draft.shippingPreference);
+    const address = matchDraftAddress(draft, addressList);
+    if (address) setSelectedAddress(address);
+
+    toast.info("Draft restored.", {
+      description: "We kept your in-progress request in this browser.",
+      action: {
+        label: "Discard",
+        onClick: () => {
+          clearRequestDraft();
+          setItems([{ name: "", url: "", quantity: 1 }]);
+          setNotes("");
+          setInspection("standard");
+          setShippingPreference("approval");
+        },
+      },
+    });
+  };
+
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (!user) {
         setLoadingAddresses(false);
+        applyDraftOnce([]);
         return;
       }
 
@@ -91,6 +133,7 @@ export default function NewRequestPage() {
           const defaultAddress = data.find((a) => a.isDefault);
           setSelectedAddress(defaultAddress ?? data[0]);
         }
+        applyDraftOnce(data);
       } finally {
         setLoadingAddresses(false);
       }
@@ -98,6 +141,31 @@ export default function NewRequestPage() {
 
     return () => unsubscribe();
   }, []);
+
+  // Autosave: persist the form (debounced) whenever it changes, and clear the
+  // stored draft when the form is empty again.
+  useEffect(() => {
+    if (loadingAddresses) return;
+    const timer = setTimeout(() => {
+      writeRequestDraft(
+        buildRequestDraft({
+          items,
+          notes,
+          inspection,
+          shippingPreference,
+          selectedAddress,
+        })
+      );
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [
+    items,
+    notes,
+    inspection,
+    shippingPreference,
+    selectedAddress,
+    loadingAddresses,
+  ]);
 
   const addItem = () =>
     setItems((prev) =>
@@ -167,6 +235,7 @@ export default function NewRequestPage() {
         },
       });
 
+      clearRequestDraft();
       toast.success("Request submitted successfully!");
       setItems([emptyItem()]);
       setNotes("");
