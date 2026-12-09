@@ -57,6 +57,7 @@ export default function LegalDocument({
               { href: "/privacy-policy", label: "Privacy Policy" },
               { href: "/terms", label: "Terms of Service" },
               { href: "/disclaimer", label: "Disclaimer" },
+              { href: "/acceptable-use", label: "Acceptable Use" },
               { href: "/refund-policy", label: "Refund Policy" },
               { href: "/cookie-policy", label: "Cookie Policy" },
               { href: "/licences", label: "Licences" },

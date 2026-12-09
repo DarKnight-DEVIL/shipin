@@ -43,6 +43,11 @@ const ROUTE_SUMMARY: Record<
     summary:
       "How the information on the site may be used, and how customer testimonials are collected and published.",
   },
+  "/acceptable-use": {
+    title: "Acceptable Use Policy",
+    summary:
+      "Prohibited uses of the service beyond the Terms, the consequences of breach, and how to report abuse.",
+  },
   "/refund-policy": {
     title: "Refund & Cancellation Policy",
     summary:
