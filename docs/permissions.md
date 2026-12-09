@@ -49,6 +49,8 @@ still rate-limits them.
 | `/api/admin/customers` | admin | admin | any |  |
 | `/api/admin/errors/watch` | machine | public | none | cron HMAC |
 | `/api/admin/notifications/broadcast` | admin | admin | any |  |
+| `/api/admin/notifications/dead-letters` | admin | admin | any |  |
+| `/api/admin/notifications/dead-letters/[id]/resend` | admin | admin | any |  |
 | `/api/admin/notifications/outbox/drain` | machine | public | none | cron HMAC |
 | `/api/admin/payments/reconcile` | machine | public | none | cron HMAC |
 | `/api/admin/payments/sweep` | machine | public | none | cron HMAC |

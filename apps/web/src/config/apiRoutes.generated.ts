@@ -17,6 +17,8 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/admin/customers",
   "/api/admin/errors/watch",
   "/api/admin/notifications/broadcast",
+  "/api/admin/notifications/dead-letters",
+  "/api/admin/notifications/dead-letters/[id]/resend",
   "/api/admin/notifications/outbox/drain",
   "/api/admin/payments/reconcile",
   "/api/admin/payments/sweep",

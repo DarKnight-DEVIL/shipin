@@ -96,6 +96,16 @@ export const POLICY: readonly PolicyEntry[] = [
     ownership: "any",
   },
   {
+    path: "/api/admin/notifications/dead-letters",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
+    path: "/api/admin/notifications/dead-letters/[id]/resend",
+    audience: "admin",
+    ownership: "any",
+  },
+  {
     path: "/api/admin/notifications/outbox/drain",
     audience: "machine",
     ownership: "none",
