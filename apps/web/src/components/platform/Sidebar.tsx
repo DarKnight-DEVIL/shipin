@@ -27,6 +27,8 @@ interface SidebarProps {
   onLogout: () => void;
   /** Opens the command palette (Cmd/Ctrl+K or this button). */
   onOpenPalette: () => void;
+  /** Opens the keyboard shortcut sheet (? or this hint). */
+  onShowShortcuts: () => void;
 }
 
 const WORKSPACE_ITEMS = [
@@ -52,6 +54,7 @@ export default function Sidebar({
   onCloseMobile,
   onLogout,
   onOpenPalette,
+  onShowShortcuts,
 }: SidebarProps) {
   return (
     <>
@@ -135,6 +138,17 @@ export default function Sidebar({
             </span>
             <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px]">
               ⌘K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={onShowShortcuts}
+            className="mt-1 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-[var(--muted)] transition hover:text-[var(--foreground)]"
+          >
+            <span>Keyboard shortcuts</span>
+            <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px]">
+              ?
             </kbd>
           </button>
         </div>
