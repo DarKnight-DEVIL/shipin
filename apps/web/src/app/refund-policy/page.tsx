@@ -31,7 +31,7 @@ export default function RefundPolicyPage() {
       />
       <LegalDocument
         title="Refund & Cancellation Policy"
-        updated="November 24, 2026"
+        updated="9 December 2026"
       >
         <section id="summary" className="mb-12">
           <h2>1. In short</h2>
@@ -194,12 +194,13 @@ export default function RefundPolicyPage() {
             Open a support ticket from the request itself - it carries the
             request ID and inspection photos - or email{" "}
             <a
-              href="mailto:support@shipin.co"
+              href="mailto:contact.shipin@gmail.com"
               className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
             >
-              support@shipin.co
-            </a>
-            . We answer refund questions within one business day.
+              contact.shipin@gmail.com
+            </a>{" "}
+            or call +91 9356609154. We answer refund questions within one
+            business day.
           </p>
         </section>
       </LegalDocument>
