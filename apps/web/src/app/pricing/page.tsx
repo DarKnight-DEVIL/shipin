@@ -240,8 +240,9 @@ export default function PricingPage() {
             at checkout; wallet balance does not.
           </p>
           <p className="text-gray-700 dark:text-gray-300">
-            Cancel free before procurement starts. After that, refunds follow
-            the{" "}
+            Cancel free before procurement starts: everything we received is
+            refunded, minus the refund transaction fee PayPal itself keeps.
+            After that, refunds follow the{" "}
             <Link
               href="/refund-policy"
               className="font-medium underline underline-offset-2"
