@@ -43,6 +43,17 @@ export default function AdminRequestsPage() {
   // Cards stay the default: they carry the rich per-request detail. The table
   // view is for scanning, sorting, multi-select and CSV export.
   const [view, setView] = useState<"cards" | "table">("cards");
+  // Column filters for the table view, controlled here so the filter UI and
+  // the DataTable pipeline stay in one place.
+  const [statusFilter, setStatusFilter] = useState("");
+  const [createdAfter, setCreatedAfter] = useState("");
+  const columnFilters = useMemo(
+    () => ({
+      ...(statusFilter ? { status: { equals: statusFilter } } : {}),
+      ...(createdAfter ? { created: { min: createdAfter } } : {}),
+    }),
+    [statusFilter, createdAfter]
+  );
   const [requests, setRequests] = useState<Request[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -302,28 +313,72 @@ export default function AdminRequestsPage() {
           }
         />
       ) : view === "table" ? (
-        <DataTable<Request>
-          rows={visible}
-          getId={(request) => request.id}
-          columns={columns}
-          searchPlaceholder="Search by email or request ID"
-          selectable
-          exportable={false}
-          emptyState={
-            <p className="px-4 py-8 text-center text-sm text-slate-400">
-              Nothing matches.
-            </p>
-          }
-          bulkActions={(selectedIds) => (
-            <button
-              type="button"
-              onClick={() => exportQueueCsv(selectedIds)}
-              className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-purple-500"
-            >
-              Export selected CSV
-            </button>
-          )}
-        />
+        <div>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+              Status
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none"
+              >
+                <option value="">All statuses</option>
+                {FILTERS.filter((option) => option.key).map((option) => (
+                  <option
+                    key={option.key as string}
+                    value={option.key as string}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+              Created from
+              <input
+                type="date"
+                value={createdAfter}
+                onChange={(event) => setCreatedAfter(event.target.value)}
+                className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none"
+              />
+            </label>
+            {(statusFilter || createdAfter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("");
+                  setCreatedAfter("");
+                }}
+                className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <DataTable<Request>
+            rows={visible}
+            getId={(request) => request.id}
+            columns={columns}
+            searchPlaceholder="Search by email or request ID"
+            columnFilters={columnFilters}
+            selectable
+            exportable={false}
+            emptyState={
+              <p className="px-4 py-8 text-center text-sm text-slate-400">
+                Nothing matches.
+              </p>
+            }
+            bulkActions={(selectedIds) => (
+              <button
+                type="button"
+                onClick={() => exportQueueCsv(selectedIds)}
+                className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-purple-500"
+              >
+                Export selected CSV
+              </button>
+            )}
+          />
+        </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((request) => (

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bricolage_Grotesque } from "next/font/google";
 import { signOut } from "firebase/auth";
+
+import CommandPalette from "@/components/platform/CommandPalette";
 import { useRouter } from "next/navigation";
 import { useUnreadNotifications } from "@/hooks/useUnreadNotifications";
 import Sidebar from "./Sidebar";
@@ -34,6 +36,20 @@ export default function PlatformShell({
   const router = useRouter();
   const unreadCount = useUnreadNotifications();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The command palette registers its own Cmd/Ctrl+K listener; the sidebar's
+  // search button opens it through the shared window event.
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     // Close mobile drawer after every navigation - safe to reset state here.
@@ -92,6 +108,12 @@ export default function PlatformShell({
         mobileOpen={mobileOpen}
         onOpenMobile={() => setMobileOpen(true)}
         onCloseMobile={() => setMobileOpen(false)}
+        onLogout={handleLogout}
+        onOpenPalette={() => setPaletteOpen(true)}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
         onLogout={handleLogout}
       />
       <section
