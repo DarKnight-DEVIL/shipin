@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
 
 /**
- * Terms §6.3 used to defer to "our refund policy, available in your account
- * dashboard" and say refunds were reviewed "on a case-by-case basis" — while the
- * Refund Policy promises a full refund, tier fee included, for any request
- * cancelled before procurement. A customer could read both and not know which
- * applied, and the vaguer one was in the contract.
- *
- * These assertions pin the subsection to the published policy: the link must be
- * there, the full-refund promise must be stated, and the two phrases that
- * contradicted it must not come back.
+ * Terms §6.3 pins the refund promise to the published Refund Policy. The
+ * owner narrowed the contract on 2026-12-09: no returns to ShipIN (a
+ * forwarding service), seller returns only inside the seller's own window,
+ * seller deductions and PayPal's retained refund fee passed through, and
+ * transit damage handled as a carrier claim. These assertions pin the new
+ * promises, and keep the retired ones from coming back.
  */
 
 import { describe, expect, it } from "vitest";
@@ -32,23 +29,52 @@ describe("Terms refunds", () => {
     ).toBe(true);
   });
 
-  it("states the pre-procurement full refund the policy promises", () => {
+  it("states the pre-procurement refund with the PayPal fee carve-out", () => {
     renderTerms();
 
     expect(
-      screen.getByText(/refunded in full, including the service fee/i)
+      screen.getByText(/everything we\s+received is refunded/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/less any seller restocking charge/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/no restocking fee, cancellation penalty or claim fee/i)
+      screen.getByText(/transaction fee PayPal itself retains/i)
     ).toBeInTheDocument();
   });
 
-  it("does not defer to a dashboard policy or a case-by-case review", () => {
+  it("scopes post-procurement recovery to the seller's own window", () => {
     renderTerms();
 
+    expect(
+      screen.getByText(
+        /only where their own policy allows it and their return\s+window\s+is still open/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/restocking charges, RTO fees or cancellation fees/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/there is nothing for us to recover/i)
+    ).toBeInTheDocument();
+  });
+
+  it("routes transit damage to the carrier claim, not a ShipIN refund", () => {
+    renderTerms();
+
+    expect(
+      screen.getByText(
+        /the inspection photos and videos are the record of condition at\s+dispatch/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/compensation comes from the carrier, not from ShipIN/i)
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the no-own-fees promise and does not defer to a dashboard policy", () => {
+    renderTerms();
+
+    expect(
+      screen.getByText(/no restocking fee, cancellation penalty or claim fee/i)
+    ).toBeInTheDocument();
     expect(screen.queryByText(/case-by-case/i)).not.toBeInTheDocument();
     expect(
       screen.queryByText(/available in your account dashboard/i)

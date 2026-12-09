@@ -9,8 +9,11 @@ export const metadata: Metadata = {
   robots: INDEX_ROBOTS,
   title: "Refund & Cancellation Policy",
   description:
-    "When ShipIN refunds a request, how cancellations work before and after procurement, and how damaged or missing items are resolved.",
+    "When ShipIN refunds a request, how cancellations work before and after procurement, and what happens when items are damaged in transit.",
 };
+
+const linkClass =
+  "text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300";
 
 export default function RefundPolicyPage() {
   return (
@@ -21,7 +24,7 @@ export default function RefundPolicyPage() {
             path: "/refund-policy",
             name: "Refund & Cancellation Policy",
             description:
-              "Cancellation windows, refund methods and the damaged-item process for ShipIN forwarding requests.",
+              "Cancellation windows, refund methods and how transit damage and seller returns are handled for ShipIN forwarding requests.",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
@@ -37,82 +40,135 @@ export default function RefundPolicyPage() {
           <h2>1. In short</h2>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              Cancel before we buy: refunded in full, including the service fee.
+              Cancel before we buy: everything we received is refunded,
+              including the service fee, minus the transaction fee PayPal itself
+              keeps when it processes a refund.
             </li>
             <li>
-              Cancel after we buy: we resell or return what we can and refund
-              the balance.
+              Cancel after we buy: only what the seller&apos;s own return policy
+              allows, while the seller&apos;s return window is still open, less
+              the deductions the seller makes.
             </li>
             <li>
-              Wrong, damaged or missing: photographed at the hub, then refunded
-              or replaced.
+              We do not accept returns: we are a forwarding service, not the
+              shop you bought from.
             </li>
             <li>
-              No restocking fee, no cancellation penalty, no fee to open a
-              claim.
+              Damage during international carriage is a carrier matter - we give
+              you the inspection record and help you file the carrier claim; any
+              compensation comes from the carrier, not from us.
+            </li>
+            <li>
+              We charge no restocking fee, no cancellation penalty and no fee to
+              open a claim.
             </li>
           </ul>
         </section>
 
+        <section id="what-we-are" className="mb-12">
+          <h2>2. What ShipIN is, and what we are not</h2>
+          <p>
+            ShipIN is a forwarding service. You choose the product and the
+            seller; we buy on your instruction, inspect, pack and forward. We
+            are not the seller of the goods, and we do not accept returns -
+            there is no shop to send a product back to.
+          </p>
+          <p>
+            Returns and refunds after purchase are governed by each
+            seller&apos;s own policy. Not every seller accepts returns or
+            refunds, sellers set their own return windows, and many deduct
+            charges such as RTO (return to origin) fees or cancellation fees
+            from what they send back. You must check the seller&apos;s own
+            website for their return and refund policy before you approve a
+            quote. We do not guarantee that any seller accepts returns, and we
+            cannot recover more from a seller than that seller&apos;s policy
+            allows.
+          </p>
+        </section>
+
         <section id="cancellation" className="mb-12">
-          <h2>2. Cancelling a request</h2>
-          <h3>2.1 Before procurement starts</h3>
+          <h2>3. Cancelling a request</h2>
+          <h3>3.1 Before procurement starts</h3>
           <p>
             A request is not charged until you approve its quote. While the
             request is still in <em>quote pending</em> or{" "}
             <em>quote approved, not yet purchased</em>, you can cancel from the
-            request page and everything you paid is refunded - the full quoted
-            amount, including the service fee and any add-ons you selected.
+            request page and everything we received is refunded: the full quoted
+            amount, including the service fee and any add-ons you selected. The
+            one deduction is the transaction fee PayPal itself retains when it
+            processes a refund - that money is taken by PayPal, not by us, so we
+            cannot refund it.
           </p>
-          <h3>2.2 After procurement starts</h3>
+          <h3>3.2 After procurement starts</h3>
           <p>
             Once we have paid the seller the request cannot be cancelled
-            outright. We will ask the seller for a return where their policy
-            allows it, and we resell or return the items on your behalf. You
-            receive the proceeds, less any seller restocking charge and the
-            domestic shipping already spent. We tell you the exact figure before
-            we act on it; nothing further is deducted silently.
+            outright. What happens next depends entirely on the seller&apos;s
+            own return and refund policy:
           </p>
-          <h3>2.3 Service fee</h3>
+          <ul className="list-disc list-inside space-y-2">
+            <li>
+              If the seller accepts returns and the seller&apos;s return window
+              is still open, we ask the seller for a return and resell or return
+              the items on your behalf. You receive the proceeds, less the
+              deductions the seller makes - restocking charges, RTO fees,
+              cancellation fees - and the domestic shipping already spent.
+            </li>
+            <li>
+              If the seller&apos;s return window has closed, there is nothing
+              for us to recover and no refund is due. This is why the return
+              window matters: we can only work inside it.
+            </li>
+            <li>
+              If the seller does not accept returns or refunds, we cannot
+              recover the amount from them at all.
+            </li>
+          </ul>
+          <p>
+            We tell you the exact figure before we act on it; nothing further is
+            deducted silently.
+          </p>
+          <h3>3.3 Service fee</h3>
           <p>
             The service fee is calculated from the value of the products in your
             quote and is part of the quoted amount, so it is refunded with it
-            under 2.1. The same applies to the optional add-ons - detailed
+            under 3.1. The same applies to the optional add-ons - detailed
             inspection and hold. Nothing recurring is charged.
           </p>
         </section>
 
         <section id="problems" className="mb-12">
-          <h2>3. Wrong, damaged or missing items</h2>
+          <h2>4. Problems with items</h2>
+          <h3>4.1 What inspection catches</h3>
           <p>
-            Every parcel is inspected at the Mumbai hub and photographed before
-            consolidation, so a mismatch is usually caught before international
-            dispatch. If something still goes wrong:
+            Every parcel is inspected at the hub and photographed or videoed
+            before consolidation, so a mismatch is usually caught before
+            international dispatch. If inspection finds a problem, we resolve it
+            with the seller before your parcel ships - a replacement or a refund
+            under the seller&apos;s policy, exactly as set out in section 3.2.
           </p>
-          <ul className="list-disc list-inside space-y-2">
-            <li>
-              Open a support ticket from the request within{" "}
-              <strong>7 days</strong> of delivery, with photos of the item and
-              the packaging.
-            </li>
-            <li>
-              We compare your photos with the hub inspection record and the
-              seller invoice.
-            </li>
-            <li>
-              Resolution is a replacement sourced at the same price, a partial
-              refund for a damaged item, or a full refund where the item cannot
-              be used and cannot be replaced.
-            </li>
-          </ul>
+          <h3>4.2 After inspection has passed</h3>
           <p>
-            Where a carrier caused the damage, we file the carrier claim
-            ourselves. You do not have to deal with the carrier.
+            When inspection passes an item, the inspection photos and videos are
+            the record of its condition when it left the hub. If a problem was
+            not visible at inspection, we are not responsible for it: we showed
+            you the condition at dispatch, and we did not manufacture, sell or
+            own the item before that point.
+          </p>
+          <h3>4.3 Damage during international carriage</h3>
+          <p>
+            Once a parcel is with the carrier, its handling is the
+            carrier&apos;s responsibility, not ours. If a parcel is mishandled
+            in international transit, report it within <strong>7 days</strong>{" "}
+            of delivery with photos of the item and the packaging, so we can
+            file the carrier claim inside the carrier&apos;s deadline. We give
+            you the inspection photos and videos as evidence of the condition at
+            dispatch and help you file the claim. Any compensation comes from
+            the carrier&apos;s claim process, not from ShipIN.
           </p>
         </section>
 
         <section id="how-refunds-are-paid" className="mb-12">
-          <h2>4. How refunds are paid</h2>
+          <h2>5. How refunds are paid</h2>
           <div className="overflow-x-auto my-6">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-800">
@@ -135,7 +191,7 @@ export default function RefundPolicyPage() {
                     PayPal (original payment method)
                   </td>
                   <td className="px-4 py-3">
-                    5–10 business days, as processed by PayPal
+                    5-10 business days, as processed by PayPal
                   </td>
                 </tr>
               </tbody>
@@ -149,8 +205,17 @@ export default function RefundPolicyPage() {
         </section>
 
         <section id="not-refundable" className="mb-12">
-          <h2>5. What is not refundable</h2>
+          <h2>6. What is not refundable</h2>
           <ul className="list-disc list-inside space-y-2">
+            <li>
+              The transaction fee PayPal itself retains when it processes a
+              refund - it is taken by PayPal, not by us.
+            </li>
+            <li>
+              Any amount a seller deducts - RTO fees, cancellation fees,
+              restocking charges - beyond what the seller actually returns to
+              us.
+            </li>
             <li>International freight once the parcel has left the hub.</li>
             <li>
               Duties and taxes already paid to a customs authority - these are
@@ -169,7 +234,7 @@ export default function RefundPolicyPage() {
         </section>
 
         <section id="chargebacks" className="mb-12">
-          <h2>6. Before you open a chargeback</h2>
+          <h2>7. Before you open a chargeback</h2>
           <p>
             Contact support first. A chargeback freezes the request while the
             payment provider investigates, which usually delays the outcome you
@@ -179,7 +244,7 @@ export default function RefundPolicyPage() {
         </section>
 
         <section id="your-rights" className="mb-12">
-          <h2>7. Your statutory rights</h2>
+          <h2>8. Your statutory rights</h2>
           <p>
             Nothing in this policy limits rights you have under the Indian
             Consumer Protection Act, 2019 or the consumer law of your own
@@ -189,14 +254,11 @@ export default function RefundPolicyPage() {
         </section>
 
         <section id="contact" className="mb-12">
-          <h2>8. Contact</h2>
+          <h2>9. Contact</h2>
           <p>
             Open a support ticket from the request itself - it carries the
             request ID and inspection photos - or email{" "}
-            <a
-              href="mailto:contact.shipin@gmail.com"
-              className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
-            >
+            <a href="mailto:contact.shipin@gmail.com" className={linkClass}>
               contact.shipin@gmail.com
             </a>{" "}
             or call +91 9356609154. We answer refund questions within one

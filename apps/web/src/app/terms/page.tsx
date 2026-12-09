@@ -237,21 +237,28 @@ export default function TermsPage() {
             </p>
             <ul className="list-disc list-inside space-y-2 mb-4">
               <li>
-                Cancel before we have paid the seller and you are refunded in
-                full, including the service fee.
+                Cancel before we have paid the seller and everything we received
+                is refunded, including the service fee - minus the transaction
+                fee PayPal itself retains when it processes a refund, which we
+                never received.
               </li>
               <li>
-                Once we have paid the seller, we ask them for a return where
-                their policy allows, resell or return the items for you, and
-                refund the proceeds less any seller restocking charge and the
-                domestic shipping already spent. We tell you the figure before
-                acting on it.
+                Once we have paid the seller, we ask the seller for a return
+                only where their own policy allows it and their return window is
+                still open, resell or return the items for you, and refund the
+                proceeds less the deductions the seller makes - such as
+                restocking charges, RTO fees or cancellation fees - and the
+                domestic shipping already spent. Once the seller&apos;s return
+                window has closed, there is nothing for us to recover. We tell
+                you the figure before acting on it.
               </li>
               <li>
-                Wrong, damaged or missing items are reported within 7 days of
-                delivery with photos, and resolved with a replacement, a partial
-                refund, or a full refund where the item cannot be used and
-                cannot be replaced.
+                Problems that inspection catches are resolved with the seller
+                before international dispatch. Once inspection has passed, the
+                inspection photos and videos are the record of condition at
+                dispatch; mishandling during international carriage is a carrier
+                matter - we help you file the carrier claim, and any
+                compensation comes from the carrier, not from ShipIN.
               </li>
               <li>
                 Refunds are paid to your wallet immediately once agreed, or to

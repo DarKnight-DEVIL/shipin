@@ -98,30 +98,50 @@ describe("terms retired statements stay retired", () => {
 
   it("carries the carrier disclosure required for the data-sharing story", () => {
     for (const [, source] of sources) {
-      expect(source).toMatch(/carriers\s+receive the recipient/i);
+      expect(source).toMatch(/carriers\s+receive\s+the\s+recipient/i);
     }
   });
 
   it("quotes the same consumer-rights carve-out in both documents", () => {
     for (const [, source] of sources) {
-      expect(source).toMatch(/non-waivable\s+consumer rights/i);
+      expect(source).toMatch(/non-waivable\s+consumer\s+rights/i);
     }
   });
 
   it("quotes the same consumer-rights carve-out in both documents", () => {
     for (const [, source] of sources) {
-      expect(source).toMatch(/non-waivable\s+consumer rights/i);
+      expect(source).toMatch(/non-waivable\s+consumer\s+rights/i);
     }
   });
 
   it("carries the shipping commitments adopted from the delivery policy", () => {
     for (const [, source] of sources) {
       // EU/UK 30-day delivery period and the delay-notification promise.
-      expect(source).toMatch(/within 30 days after the day we accept your/i);
-      expect(source).toMatch(/advise you of a revised estimated date/i);
+      expect(source).toMatch(
+        /within\s+30\s+days\s+after\s+the\s+day\s+we\s+accept\s+your/i
+      );
+      expect(source).toMatch(
+        /advise\s+you\s+of\s+a\s+revised\s+estimated\s+date/i
+      );
       // Destinations are hedged, not "worldwide".
-      expect(source).toMatch(/wide\s+range of\s+international destinations/i);
+      expect(source).toMatch(
+        /wide\s+range\s+of\s+international\s+destinations/i
+      );
       expect(source).not.toMatch(/free shipping/i);
+    }
+  });
+
+  it("carries the refund contract as the owner set it", () => {
+    for (const [, source] of sources) {
+      expect(source).toMatch(/everything\s+we\s+received\s+is\s+refunded/i);
+      expect(source).toMatch(/transaction\s+fee\s+PayPal\s+itself\s+retains/i);
+      expect(source).toMatch(/their\s+return\s+window\s+is\s+still\s+open/i);
+      expect(source).toMatch(
+        /compensation\s+comes\s+from\s+the\s+carrier,\s+not\s+from\s+ShipIN/i
+      );
+      expect(source).not.toMatch(
+        /refunded in full, including the service fee/i
+      );
     }
   });
 });
