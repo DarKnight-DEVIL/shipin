@@ -259,3 +259,74 @@ describe("POST /api/admin/notifications/dead-letters/[id]/resend", () => {
     expect(mocks.deadDocGet).not.toHaveBeenCalled();
   });
 });
+
+describe("GET dead-letters — pagination edge branches", () => {
+  it("reports hasMore and a nextCursor when the collection exceeds the page", async () => {
+    // The route reads limit+1 entries (26) and slices to 25, so a full page
+    // proves there is at least one more behind it.
+    mocks.collectionDocs.mockResolvedValue({
+      docs: Array.from({ length: 26 }, (_, i) => deadDoc(`e${i}`)),
+    });
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      adminRequest("https://x.test/api/admin/notifications/dead-letters")
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.entries).toHaveLength(25);
+    expect(body.hasMore).toBe(true);
+    expect(body.nextCursor).toBe("e24");
+  });
+
+  it("answers an empty page with hasMore false and a null cursor", async () => {
+    mocks.collectionDocs.mockResolvedValue({ docs: [] });
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      adminRequest(
+        "https://x.test/api/admin/notifications/dead-letters?cursor=tail"
+      )
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.entries).toHaveLength(0);
+    expect(body.hasMore).toBe(false);
+    expect(body.nextCursor).toBeNull();
+  });
+});
+
+describe("GET dead-letters — malformed entries", () => {
+  it("nulls fields a malformed document does not carry instead of crashing", async () => {
+    mocks.collectionDocs.mockResolvedValue({
+      docs: [
+        {
+          id: "malformed",
+          data: () => ({
+            attempts: "not-a-number",
+            lastError: 42,
+            deadLetteredAt: { toDate: null },
+            notification: null,
+          }),
+        },
+      ],
+    });
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      adminRequest("https://x.test/api/admin/notifications/dead-letters")
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.entries[0]).toEqual({
+      id: "malformed",
+      attempts: null,
+      lastError: null,
+      deadLetteredAt: null,
+      notification: { kind: null, to: null },
+    });
+  });
+});
