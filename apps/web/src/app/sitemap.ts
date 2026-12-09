@@ -31,7 +31,7 @@ const ROUTE_META: Record<
   "/terms": {
     changeFrequency: "monthly",
     priority: 0.7,
-    lastModified: "2026-09-01",
+    lastModified: "2026-12-09",
   },
   "/disclaimer": {
     changeFrequency: "monthly",

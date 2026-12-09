@@ -274,7 +274,12 @@ export default function TermsPage() {
             <p className="mb-4">
               Transit times are estimates provided by carriers and are not
               guaranteed. We are not liable for delays caused by carriers,
-              customs, or events beyond our control.
+              customs, or events beyond our control. We ship to a wide range of
+              international destinations, including the United Kingdom, European
+              Union, United Arab Emirates, Singapore, the United States and
+              Canada. Some destinations and items are restricted by carrier or
+              customs rules; if we cannot ship to your address, we will tell you
+              before you approve a quote.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
@@ -307,6 +312,27 @@ export default function TermsPage() {
                 Privacy Policy
               </Link>
               .
+            </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
+              7.5 Delivery periods
+            </h3>
+            <p className="mb-4">
+              All times and dates given for delivery are given in good faith but
+              are estimates only, and reflect the earliest available delivery.
+              Unless your quote states a different period, where consumer law
+              requires it - for EU and UK consumers - delivery will be made
+              within 30 days after the day we accept your order. This does not
+              affect your statutory rights.
+            </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
+              7.6 Delays
+            </h3>
+            <p className="mb-4">
+              If delivery is delayed for any reason, we will let you know as
+              soon as possible and advise you of a revised estimated date for
+              delivery.
             </p>
           </section>
 

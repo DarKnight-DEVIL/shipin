@@ -107,4 +107,21 @@ describe("terms retired statements stay retired", () => {
       expect(source).toMatch(/non-waivable\s+consumer rights/i);
     }
   });
+
+  it("quotes the same consumer-rights carve-out in both documents", () => {
+    for (const [, source] of sources) {
+      expect(source).toMatch(/non-waivable\s+consumer rights/i);
+    }
+  });
+
+  it("carries the shipping commitments adopted from the delivery policy", () => {
+    for (const [, source] of sources) {
+      // EU/UK 30-day delivery period and the delay-notification promise.
+      expect(source).toMatch(/within 30 days after the day we accept your/i);
+      expect(source).toMatch(/advise you of a revised estimated date/i);
+      // Destinations are hedged, not "worldwide".
+      expect(source).toMatch(/wide\s+range of\s+international destinations/i);
+      expect(source).not.toMatch(/free shipping/i);
+    }
+  });
 });
