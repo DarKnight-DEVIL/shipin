@@ -60,6 +60,9 @@ const emptyItem = (): ItemDraft => ({
  * into a request the server would reject. */
 const MAX_ITEMS = 3;
 
+/** Inline messages for one item row, keyed by the row index. */
+type ItemErrors = Record<number, { name?: string; url?: string }>;
+
 export default function NewRequestPage() {
   const router = useRouter();
 
@@ -84,6 +87,9 @@ export default function NewRequestPage() {
   const [needsDob, setNeedsDob] = useState(false);
   const [dobValue, setDobValue] = useState("");
   const [savingDob, setSavingDob] = useState(false);
+  // Field-level messages for the item rows. The submit guard used to be a
+  // single toast, which named no field and vanished before it could be read.
+  const [itemErrors, setItemErrors] = useState<ItemErrors>({});
 
   // The draft is applied exactly once, from inside the auth subscription
   // callback (an external-system event, not the effect body), so a later
@@ -167,12 +173,15 @@ export default function NewRequestPage() {
     loadingAddresses,
   ]);
 
-  const addItem = () =>
+  const addItem = () => {
     setItems((prev) =>
       prev.length >= MAX_ITEMS ? prev : [...prev, emptyItem()]
     );
+  };
 
   const removeItem = (index: number) => {
+    // Row indexes shift, so the old messages no longer point at the right row.
+    setItemErrors({});
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -186,6 +195,14 @@ export default function NewRequestPage() {
       next[index] = { ...next[index], [field]: value };
       return next;
     });
+    // Clear only the message for the field being edited.
+    if (field === "name" || field === "url") {
+      setItemErrors((prev) =>
+        prev[index]?.[field]
+          ? { ...prev, [index]: { ...prev[index], [field]: undefined } }
+          : prev
+      );
+    }
   };
 
   const adjustQuantity = (index: number, delta: number) => {
@@ -203,10 +220,19 @@ export default function NewRequestPage() {
       toast.warning("Please login again.");
       return;
     }
-    if (items.some((item) => !item.name.trim() || !item.url.trim())) {
-      toast.warning("Please complete all item details.");
+    const nextItemErrors: ItemErrors = {};
+    items.forEach((item, index) => {
+      const row: { name?: string; url?: string } = {};
+      if (!item.name.trim()) row.name = "Enter the product name.";
+      if (!item.url.trim()) row.url = "Enter the product link.";
+      if (Object.keys(row).length > 0) nextItemErrors[index] = row;
+    });
+    if (Object.keys(nextItemErrors).length > 0) {
+      setItemErrors(nextItemErrors);
+      toast.warning("Please complete the highlighted item details.");
       return;
     }
+    setItemErrors({});
     if (!selectedAddress) {
       toast.warning("Please select an address.");
       return;
@@ -358,8 +384,21 @@ export default function NewRequestPage() {
 
                   <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                     <div className="space-y-3">
-                      <Field label="Product name">
+                      <Field
+                        label="Product name"
+                        error={itemErrors[index]?.name}
+                        errorId={`item-${index}-name-error`}
+                      >
                         <input
+                          id={`item-${index}-name`}
+                          aria-invalid={
+                            itemErrors[index]?.name ? true : undefined
+                          }
+                          aria-describedby={
+                            itemErrors[index]?.name
+                              ? `item-${index}-name-error`
+                              : undefined
+                          }
                           value={item.name}
                           onChange={(e) =>
                             updateItem(index, "name", e.target.value)
@@ -369,13 +408,26 @@ export default function NewRequestPage() {
                         />
                       </Field>
 
-                      <Field label="Product URL">
+                      <Field
+                        label="Product URL"
+                        error={itemErrors[index]?.url}
+                        errorId={`item-${index}-url-error`}
+                      >
                         <div className="relative">
                           <Link2
                             size={16}
                             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                           />
                           <input
+                            id={`item-${index}-url`}
+                            aria-invalid={
+                              itemErrors[index]?.url ? true : undefined
+                            }
+                            aria-describedby={
+                              itemErrors[index]?.url
+                                ? `item-${index}-url-error`
+                                : undefined
+                            }
                             value={item.url}
                             onChange={(e) =>
                               updateItem(index, "url", e.target.value)
@@ -487,8 +539,15 @@ export default function NewRequestPage() {
                       <p className="text-[13px] font-medium text-[var(--foreground)]">
                         No saved address
                       </p>
-                      <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">
-                        Add a shipping address before submitting this request.
+                      {/* A missing address disables the submit button, so the
+                          reason has to be visible without a click. Same wiring
+                          as an item field: an id the button points at. */}
+                      <p
+                        id="request-address-error"
+                        role="alert"
+                        className="mt-0.5 text-[12px] font-medium text-rose-600 dark:text-rose-400"
+                      >
+                        Select a delivery address to submit this request.
                       </p>
                     </div>
                   </div>
@@ -649,6 +708,11 @@ export default function NewRequestPage() {
                 type="button"
                 onClick={submitRequest}
                 disabled={submitting || !selectedAddress}
+                aria-describedby={
+                  !selectedAddress && !loadingAddresses
+                    ? "request-address-error"
+                    : undefined
+                }
                 className="app-btn app-btn-primary app-btn-lg app-btn-block mt-4"
               >
                 {submitting ? (
@@ -768,15 +832,28 @@ function Field({
   label,
   children,
   className = "",
+  error,
+  errorId,
 }: {
   label: string;
   children: React.ReactNode;
   className?: string;
+  error?: string;
+  errorId?: string;
 }) {
   return (
     <label className={`block ${className}`}>
       <span className="app-label mb-1.5">{label}</span>
       {children}
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-1 text-[11px] text-rose-600 dark:text-rose-400"
+        >
+          {error}
+        </p>
+      )}
     </label>
   );
 }

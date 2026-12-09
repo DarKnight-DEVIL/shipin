@@ -77,6 +77,10 @@ describe("the generated manifest", () => {
   it("matches the routes that exist", () => {
     const expected = buildManifestSource(collectApiRoutePaths(API_ROUTE_DIR));
 
-    expect(readFileSync(MANIFEST_PATH, "utf8")).toBe(expected);
+    // Git may check the manifest out with CRLF on Windows; compare against LF
+    // so the check tests content, not checkout settings.
+    expect(readFileSync(MANIFEST_PATH, "utf8").replace(/\r\n/g, "\n")).toBe(
+      expected
+    );
   });
 });

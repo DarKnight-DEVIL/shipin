@@ -15,6 +15,7 @@ import CommandPalette from "./CommandPalette";
 const push = vi.fn();
 const onLogout = vi.fn();
 const onClose = vi.fn();
+const onShowShortcuts = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -22,7 +23,12 @@ vi.mock("next/navigation", () => ({
 
 function renderPalette(open = true) {
   return render(
-    <CommandPalette open={open} onClose={onClose} onLogout={onLogout} />
+    <CommandPalette
+      open={open}
+      onClose={onClose}
+      onLogout={onLogout}
+      onShowShortcuts={onShowShortcuts}
+    />
   );
 }
 

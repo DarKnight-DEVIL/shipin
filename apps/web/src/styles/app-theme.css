@@ -154,6 +154,14 @@
 .shipin-app .app-btn-primary:hover:not(:disabled) {
   background: var(--accent-solid-hover);
 }
+/* A disabled primary button ("Submit request" with no address) must not read as
+   ready. The shared :disabled rule only dims it, and a bright accent stays
+   orange, so the surface and label go neutral as well. */
+.shipin-app .app-btn-primary:disabled {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+}
 .shipin-app .app-btn-secondary {
   background: var(--surface-2);
   border-color: var(--border);
