@@ -215,7 +215,9 @@ describe("authorization matrix", () => {
     if (process.env.UPDATE_PERMISSIONS_DOC) {
       fs.writeFileSync(DOC_PATH, doc);
     }
-    expect(fs.readFileSync(DOC_PATH, "utf8")).toBe(doc);
+    // Git may check the doc out with CRLF on Windows; compare against LF like
+    // apiDocs.test.ts does, so the check tests content, not checkout settings.
+    expect(fs.readFileSync(DOC_PATH, "utf8").replace(/\r\n/g, "\n")).toBe(doc);
   });
 
   it("every route has a POLICY entry — generation fails otherwise", () => {
