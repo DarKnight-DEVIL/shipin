@@ -760,6 +760,9 @@ export default function Home() {
             <a href="/terms" className="footer__link">
               Terms of Service
             </a>
+            <a href="/acceptable-use" className="footer__link">
+              Acceptable Use
+            </a>
             <a href="/refund-policy" className="footer__link">
               Refund Policy
             </a>
