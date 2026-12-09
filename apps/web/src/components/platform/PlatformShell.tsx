@@ -131,6 +131,7 @@ export default function PlatformShell({
         onCloseMobile={() => setMobileOpen(false)}
         onLogout={handleLogout}
         onOpenPalette={() => setPaletteOpen(true)}
+        onShowShortcuts={() => setShortcutsOpen(true)}
       />
       <CommandPalette
         open={paletteOpen}
