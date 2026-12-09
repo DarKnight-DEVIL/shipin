@@ -127,7 +127,11 @@ Nothing in this section limits your statutory rights.
 
 Transit times are estimates provided by carriers and are not guaranteed. We are
 not liable for delays caused by carriers, customs, or events beyond our
-control.
+control. We ship to a wide range of international destinations, including the
+United Kingdom, European Union, United Arab Emirates, Singapore, the United
+States and Canada. Some destinations and items are restricted by carrier or
+customs rules; if we cannot ship to your address, we will tell you before you
+approve a quote.
 
 ### 7.2 Customs and Duties
 
@@ -144,6 +148,19 @@ We reserve the right to refuse or cancel any request.
 Shipments are carried by third-party carriers. To arrange delivery, carriers
 receive the recipient's name, delivery address and phone number. How carriers
 handle that information is described in our Privacy Policy.
+
+### 7.5 Delivery periods
+
+All times and dates given for delivery are given in good faith but are
+estimates only, and reflect the earliest available delivery. Unless your quote
+states a different period, where consumer law requires it - for EU and UK
+consumers - delivery will be made within 30 days after the day we accept your
+order. This does not affect your statutory rights.
+
+### 7.6 Delays
+
+If delivery is delayed for any reason, we will let you know as soon as
+possible and advise you of a revised estimated date for delivery.
 
 ## 8. Prohibited Activities
 
