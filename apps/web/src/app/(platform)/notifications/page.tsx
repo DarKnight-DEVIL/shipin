@@ -185,20 +185,50 @@ export default function NotificationsPage() {
 
   const hasRead = notifications.some((n) => n.read);
 
+  /**
+   * Mark one notification read.
+   *
+   * The write is a network round trip, and the row is also a link that leaves
+   * the page, so waiting for it left the row looking unread on the way out and
+   * after Back. The row and the header count now change first; a failed write
+   * puts both back, because the server still holds the row as unread.
+   */
   async function handleMarkRead(notification: Notification) {
     if (notification.read) return;
+
+    const index = notifications.findIndex((n) => n.id === notification.id);
+
+    setNotifications((current) =>
+      filter === "unread"
+        ? current.filter((item) => item.id !== notification.id)
+        : current.map((item) =>
+            item.id === notification.id ? { ...item, read: true } : item
+          )
+    );
+    setUnreadCount((count) =>
+      count === null ? count : Math.max(0, count - 1)
+    );
+
     try {
       await markNotificationRead(notification.id);
-      setNotifications((current) =>
-        filter === "unread"
-          ? current.filter((item) => item.id !== notification.id)
-          : current.map((item) =>
-              item.id === notification.id ? { ...item, read: true } : item
-            )
-      );
-      refreshUnreadCount();
     } catch (error) {
       console.error("Failed to mark notification read:", error);
+      // Roll back. In the unread chip the row was removed, so it goes back at
+      // the place it occupied, not at the end of the list.
+      setNotifications((current) =>
+        filter === "unread"
+          ? current.some((item) => item.id === notification.id)
+            ? current
+            : [
+                ...current.slice(0, index),
+                { ...notification, read: false },
+                ...current.slice(index),
+              ]
+          : current.map((item) =>
+              item.id === notification.id ? { ...item, read: false } : item
+            )
+      );
+      setUnreadCount((count) => (count === null ? count : count + 1));
     }
   }
 
@@ -428,9 +458,11 @@ export default function NotificationsPage() {
                       {!notification.read && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await handleMarkRead(notification);
+                          onClick={() => {
+                            // Close first: the row changes optimistically, so the
+                            // menu must not sit open over a row that is already read.
                             setOpenMenu(null);
+                            void handleMarkRead(notification);
                           }}
                           className="w-full px-3 py-2 text-left text-[12px] text-[var(--foreground)] hover:bg-[var(--surface-2)]"
                         >
