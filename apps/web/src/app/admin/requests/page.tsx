@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Inbox, RefreshCw, Search } from "lucide-react";
+import { Inbox, LayoutList, RefreshCw, Search, Table2 } from "lucide-react";
 
+import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
 import RequestCard from "@/components/admin/RequestCard";
 import EmptyState from "@/components/ui/EmptyState";
+import { downloadCsv, toCsv } from "@/lib/csv";
 import {
   getAdminRequestQueue,
   type AdminRequestFilter,
@@ -38,6 +40,9 @@ const FILTERS: { key: AdminRequestFilter; label: string }[] = [
 export default function AdminRequestsPage() {
   const [filter, setFilter] = useState<AdminRequestFilter>(null);
   const [search, setSearch] = useState("");
+  // Cards stay the default: they carry the rich per-request detail. The table
+  // view is for scanning, sorting, multi-select and CSV export.
+  const [view, setView] = useState<"cards" | "table">("cards");
   const [requests, setRequests] = useState<Request[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +98,80 @@ export default function AdminRequestsPage() {
     );
   }, [requests, search]);
 
+  const columns: readonly DataTableColumn<Request>[] = [
+    {
+      key: "id",
+      header: "Request",
+      value: (request) => request.id,
+      render: (request) => (
+        <a
+          href={`/admin/requests/${request.id}`}
+          className="font-medium text-purple-300 underline-offset-2 hover:underline"
+        >
+          {request.id.slice(0, 8)}
+        </a>
+      ),
+    },
+    {
+      key: "email",
+      header: "Customer",
+      value: (request) => request.email ?? "",
+    },
+    { key: "status", header: "Status", value: (request) => request.status },
+    {
+      key: "items",
+      header: "Items",
+      value: (request) => request.items?.length ?? 0,
+    },
+    {
+      key: "total",
+      header: "Total",
+      value: (request) =>
+        typeof request.quote?.breakdown?.grandTotal === "number"
+          ? request.quote.breakdown.grandTotal
+          : null,
+      render: (request) =>
+        typeof request.quote?.breakdown?.grandTotal === "number"
+          ? `$${request.quote.breakdown.grandTotal.toFixed(2)}`
+          : "-",
+    },
+    {
+      key: "created",
+      header: "Created",
+      value: (request) => request.createdAt?.toMillis() ?? 0,
+      render: (request) =>
+        request.createdAt?.toDate
+          ? request.createdAt.toDate().toLocaleDateString()
+          : "-",
+    },
+  ];
+
+  const exportQueueCsv = (selectedIds: string[]) => {
+    const exportRows =
+      selectedIds.length > 0
+        ? visible.filter((request) => selectedIds.includes(request.id))
+        : visible;
+    const csv = toCsv(
+      ["Request ID", "Customer", "Status", "Items", "Total", "Created"],
+      exportRows.map((request) => [
+        request.id,
+        request.email ?? "",
+        request.status,
+        request.items?.length ?? 0,
+        typeof request.quote?.breakdown?.grandTotal === "number"
+          ? request.quote.breakdown.grandTotal.toFixed(2)
+          : "",
+        request.createdAt?.toDate
+          ? request.createdAt.toDate().toISOString()
+          : "",
+      ])
+    );
+    downloadCsv(
+      `shipin-requests-${new Date().toISOString().slice(0, 10)}.csv`,
+      csv
+    );
+  };
+
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -104,18 +183,52 @@ export default function AdminRequestsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={reload}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw
-            size={16}
-            className={loading ? "animate-spin" : undefined}
-          />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Queue view"
+            className="inline-flex overflow-hidden rounded-xl border border-slate-800"
+          >
+            <button
+              type="button"
+              onClick={() => setView("cards")}
+              aria-pressed={view === "cards"}
+              className={`inline-flex items-center gap-2 px-3 py-2 text-sm transition ${
+                view === "cards"
+                  ? "bg-purple-600 text-white"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <LayoutList size={16} />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("table")}
+              aria-pressed={view === "table"}
+              className={`inline-flex items-center gap-2 px-3 py-2 text-sm transition ${
+                view === "table"
+                  ? "bg-purple-600 text-white"
+                  : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <Table2 size={16} />
+              Table
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-800 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={loading ? "animate-spin" : undefined}
+            />
+            Refresh
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -187,6 +300,29 @@ export default function AdminRequestsPage() {
               ? "No request matches that email or ID. Clear the search to see the full queue."
               : "Requests appear here as soon as a customer submits them."
           }
+        />
+      ) : view === "table" ? (
+        <DataTable<Request>
+          rows={visible}
+          getId={(request) => request.id}
+          columns={columns}
+          searchPlaceholder="Search by email or request ID"
+          selectable
+          exportable={false}
+          emptyState={
+            <p className="px-4 py-8 text-center text-sm text-slate-400">
+              Nothing matches.
+            </p>
+          }
+          bulkActions={(selectedIds) => (
+            <button
+              type="button"
+              onClick={() => exportQueueCsv(selectedIds)}
+              className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-purple-500"
+            >
+              Export selected CSV
+            </button>
+          )}
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
