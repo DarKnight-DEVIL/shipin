@@ -107,7 +107,7 @@ describe("DataTable", () => {
   });
 
   it("selects rows, reports ids to the bulk bar, and clears", () => {
-    const bulk = vi.fn((_ids: string[], clear: () => void) => null);
+    const bulk = vi.fn((_ids: string[], _clear: () => void) => null);
     renderTable({ bulkActions: bulk });
 
     fireEvent.click(screen.getByLabelText("Select row a"));
