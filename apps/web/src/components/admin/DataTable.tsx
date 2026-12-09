@@ -34,6 +34,17 @@ export type DataTableColumn<T> = {
 
 type SortDirection = "asc" | "desc";
 
+/**
+ * A per-column filter. `equals` is an exact (case-insensitive) match for
+ * enums like status; `min`/`max` bound numeric or timestamp values. All three
+ * combine with AND, and compose with the global search.
+ */
+export type DataTableColumnFilter = {
+  equals?: string;
+  min?: number | string;
+  max?: number | string;
+};
+
 export type DataTableProps<T> = {
   rows: T[];
   getId: (row: T) => string;
@@ -54,6 +65,11 @@ export type DataTableProps<T> = {
   /** Adds a CSV export button over the visible (filtered, sorted) rows. */
   exportable?: boolean;
   csvFileName?: string;
+  /**
+   * Per-column filters keyed by column key, controlled by the consumer so a
+   * page can bind its own UI (status dropdowns, date ranges) to them.
+   */
+  columnFilters?: Record<string, DataTableColumnFilter>;
   emptyState?: ReactNode;
 };
 
@@ -68,6 +84,7 @@ export default function DataTable<T>({
   bulkActions,
   exportable = false,
   csvFileName = "export.csv",
+  columnFilters,
   emptyState,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
@@ -84,16 +101,77 @@ export default function DataTable<T>({
   );
 
   const filtered = useMemo(() => {
+    let candidate = rows;
+
+    // Column filters first: they are the precise cut (status = X, created
+    // after Y); the global search then narrows across columns on top.
+    if (columnFilters) {
+      const active = Object.entries(columnFilters).filter(([, filter]) =>
+        Boolean(
+          filter.equals?.trim() ||
+          filter.min !== undefined ||
+          filter.max !== undefined
+        )
+      );
+      if (active.length > 0) {
+        candidate = candidate.filter((row) =>
+          active.every(([key, filter]) => {
+            const column = columns.find((c) => c.key === key);
+            if (!column?.value) return true;
+            const value = column.value(row);
+
+            if (filter.equals?.trim()) {
+              if (
+                String(value ?? "").toLowerCase() !==
+                filter.equals.toLowerCase()
+              ) {
+                return false;
+              }
+            }
+            if (filter.min !== undefined) {
+              const minValue =
+                typeof filter.min === "number"
+                  ? filter.min
+                  : Number(filter.min);
+              const numeric = typeof value === "number" ? value : Number(value);
+              if (Number.isFinite(numeric) && numeric < minValue) return false;
+              if (
+                !Number.isFinite(numeric) &&
+                String(value ?? "") < String(filter.min)
+              ) {
+                return false;
+              }
+            }
+            if (filter.max !== undefined) {
+              const maxValue =
+                typeof filter.max === "number"
+                  ? filter.max
+                  : Number(filter.max);
+              const numeric = typeof value === "number" ? value : Number(value);
+              if (Number.isFinite(numeric) && numeric > maxValue) return false;
+              if (
+                !Number.isFinite(numeric) &&
+                String(value ?? "") > String(filter.max)
+              ) {
+                return false;
+              }
+            }
+            return true;
+          })
+        );
+      }
+    }
+
     const needle = search.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((row) =>
+    if (!needle) return candidate;
+    return candidate.filter((row) =>
       valueColumns.some((column) =>
         String(column.value?.(row) ?? "")
           .toLowerCase()
           .includes(needle)
       )
     );
-  }, [rows, search, valueColumns]);
+  }, [rows, search, valueColumns, columnFilters, columns]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;

@@ -201,3 +201,49 @@ describe("csv primitives", () => {
     expect(csv).toContain("H1,H2\r\na,b\r\n");
   });
 });
+
+describe("DataTable column filters", () => {
+  it("filters by exact match on a value column", () => {
+    renderTable({ columnFilters: { name: { equals: "ada" } } });
+
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.queryByText("Brahe")).toBeNull();
+    expect(screen.getByText("1 row")).toBeTruthy();
+  });
+
+  it("bounds numeric columns with min and max", () => {
+    renderTable({
+      columnFilters: { total: { min: 15, max: 35 } },
+    });
+
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.getByText("Copernicus")).toBeTruthy();
+    expect(screen.queryByText("Brahe")).toBeNull();
+    expect(screen.queryByText("Doppler")).toBeNull();
+  });
+
+  it("combines column filters and global search with AND", () => {
+    renderTable({
+      columnFilters: { total: { min: 15 } },
+    });
+
+    fireEvent.change(screen.getByLabelText(/search/i), {
+      target: { value: "o" },
+    });
+
+    // min 15 keeps Ada (30), Copernicus (20) and Doppler (40); Brahe (10)
+    // fails the bound. The search "o" then matches every survivor because
+    // their note column reads "ok" - the two filters AND, but the search hits
+    // a different column than the filter.
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.getByText("Copernicus")).toBeTruthy();
+    expect(screen.getByText("Doppler")).toBeTruthy();
+    expect(screen.queryByText("Brahe")).toBeNull();
+  });
+
+  it("ignores empty filter objects", () => {
+    renderTable({ columnFilters: { name: {} } });
+
+    expect(screen.getByText("4 rows")).toBeTruthy();
+  });
+});

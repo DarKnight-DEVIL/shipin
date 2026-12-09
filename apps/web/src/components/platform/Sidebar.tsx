@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import {
   Bell,
   LayoutGrid,
@@ -25,6 +25,8 @@ interface SidebarProps {
   onOpenMobile: () => void;
   onCloseMobile: () => void;
   onLogout: () => void;
+  /** Opens the command palette (Cmd/Ctrl+K or this button). */
+  onOpenPalette: () => void;
 }
 
 const WORKSPACE_ITEMS = [
@@ -49,6 +51,7 @@ export default function Sidebar({
   onOpenMobile,
   onCloseMobile,
   onLogout,
+  onOpenPalette,
 }: SidebarProps) {
   return (
     <>
@@ -118,6 +121,22 @@ export default function Sidebar({
             <Plus size={15} className="text-[var(--muted)]" />
             New request
           </Link>
+        </div>
+
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--foreground)]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Search size={15} aria-hidden="true" />
+              Search…
+            </span>
+            <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px]">
+              ⌘K
+            </kbd>
+          </button>
         </div>
 
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
