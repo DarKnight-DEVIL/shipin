@@ -6,6 +6,7 @@ import { Bricolage_Grotesque } from "next/font/google";
 import { signOut } from "firebase/auth";
 
 import CommandPalette from "@/components/platform/CommandPalette";
+import ShortcutHelp from "@/components/platform/ShortcutHelp";
 import { useRouter } from "next/navigation";
 import { useUnreadNotifications } from "@/hooks/useUnreadNotifications";
 import Sidebar from "./Sidebar";
@@ -39,12 +40,32 @@ export default function PlatformShell({
   // The command palette registers its own Cmd/Ctrl+K listener; the sidebar's
   // search button opens it through the shared window event.
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen((value) => !value);
+        return;
+      }
+
+      // "?" is Shift+/ on most layouts. Inside a field it is a character the
+      // customer is typing, not a request for help, so typing wins.
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target instanceof HTMLElement &&
+        target.closest("input, textarea, select, [contenteditable='true']");
+
+      if (
+        event.key === "?" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !typing
+      ) {
+        event.preventDefault();
+        setShortcutsOpen((value) => !value);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -115,6 +136,14 @@ export default function PlatformShell({
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onLogout={handleLogout}
+        onShowShortcuts={() => {
+          setPaletteOpen(false);
+          setShortcutsOpen(true);
+        }}
+      />
+      <ShortcutHelp
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
       <section
         id="platform-content"

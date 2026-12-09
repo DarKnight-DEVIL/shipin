@@ -36,10 +36,12 @@ export default function CommandPalette({
   open,
   onClose,
   onLogout,
+  onShowShortcuts,
 }: {
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
+  onShowShortcuts: () => void;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -136,6 +138,13 @@ export default function CommandPalette({
         run: navigate("/settings"),
       },
       {
+        id: "shortcuts",
+        label: "Keyboard shortcuts",
+        hint: "?",
+        icon: HelpCircle,
+        run: onShowShortcuts,
+      },
+      {
         id: "sign-out",
         label: "Sign out",
         icon: LifeBuoy,
@@ -144,7 +153,7 @@ export default function CommandPalette({
         },
       },
     ];
-  }, [router, onLogout]);
+  }, [router, onLogout, onShowShortcuts]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
