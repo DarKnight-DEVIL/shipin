@@ -89,7 +89,10 @@ counted separately.
 - **There are no reviews, ratings, testimonials or "trusted by N customers"
   claims.** The only artefact was an unused "infinite testimonials marquee"
   stylesheet block, which was removed on 2026-12-06 with a comment pointing
-  here.
+  here. **Update 2026-12-09: the owner plans to add testimonials**, so the
+  checklist below is now an active precondition, not a dormant note - do not
+  ship a testimonials section until each line is satisfiable, and disclose
+  any material connection next to the quote.
 - No star-rating markup, no `Review`/`AggregateRating` structured data is
   emitted — `src/lib/seo/structuredData.ts` has no review schema.
 
