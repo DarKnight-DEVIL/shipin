@@ -1,0 +1,27 @@
+// Cloudflare Workers configuration for the OpenNext spike.
+// Docs: https://opennext.js.org/cloudflare
+//
+// Deploy: `npm run cf:deploy` (needs `wrangler login` first).
+// Preview locally: `npm run cf:preview` (runs the worker in workerd via
+// wrangler dev, no Cloudflare account needed for the local mode).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shipin-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-01-20",
+  // nodejs_compat backs the Node API surface firebase-admin and the AWS S3
+  // client touch; populating it fully is what the spike smoke test verifies.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  // observability: worker logs visible in the Cloudflare dashboard during the
+  // spike; costs nothing on the free plan.
+  "observability": {
+    "enabled": true,
+  },
+  // Secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2 keys)
+  // are set with `wrangler secret put`, mirroring the Vercel env contract in
+  // DEPLOYMENT.md - never in this file, which is committed.
+}

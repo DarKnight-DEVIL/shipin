@@ -8,7 +8,7 @@ import {
   type ServiceAccount,
 } from "firebase-admin/app";
 
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, initializeFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { serverEnv } from "@/config/env";
 import { normalizePrivateKey } from "@/lib/privateKey";
@@ -68,7 +68,31 @@ export function ensureAdminApp(): App {
   });
 }
 
+/**
+ * Cloudflare Workers detection (the check Cloudflare itself recommends).
+ * Under workerd only the REST transport works; on Node the default gRPC
+ * transport stays exactly as it is, so the Vercel deployment - including the
+ * money paths - keeps its transport across the migration.
+ */
+export function isCloudflareWorkers(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    navigator.userAgent === "Cloudflare-Workers"
+  );
+}
+
 function createAdminDb() {
+  if (isCloudflareWorkers()) {
+    /*
+     * Firestore's default gRPC transport needs Node TCP sockets, which
+     * workerd does not provide. preferRest swaps the transport for REST and
+     * supports the operations this app uses (get, set, update, runTransaction);
+     * it does not support realtime listeners, which server-side code does
+     * not use. Verified against the firebase-admin Workers guidance before
+     * the first Workers deploy.
+     */
+    return initializeFirestore(ensureAdminApp(), { preferRest: true });
+  }
   return getFirestore(ensureAdminApp());
 }
 
