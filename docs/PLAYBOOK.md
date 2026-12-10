@@ -38,7 +38,8 @@ When finishing work, report:
 `docs/engineering-coverage.md` maps a 111-concept backend/distributed-systems
 list onto this repository row by row: what is implemented, what the platform
 provides, and where the real gaps are. It is the reference for "do we have X?"
-questions that the 15 layers are too coarse to answer.
+questions that the 15 layers are too coarse to answer. The remaining gaps and
+partial-completion decisions live in `docs/DECISIONS-OPEN.md`.
 
 ## 15-layer status
 

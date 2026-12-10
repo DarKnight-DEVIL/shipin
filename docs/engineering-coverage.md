@@ -33,7 +33,7 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 7 | Docker | N/A | `output: "standalone"` + `scripts/prepare-standalone.mjs` for a non-Vercel host | No `Dockerfile` committed |
 | 8 | Kubernetes | N/A | — | Managed platform |
 | 9 | Service discovery | N/A | Provider endpoints from env (`config/env`) | No dynamic registry |
-| 10 | Circuit breakers | Partial | `lib/mfaDenylist.ts` degraded window (`MFA_DENYLIST_DEGRADED_MODE`, bounded seconds); alert/outbound timeouts | No general breaker for PayPal/Resend |
+| 10 | Circuit breakers | In place | `lib/circuitBreaker.ts` (Redis-backed, fails open) wired into the WhatsApp send path; MFA denylist degraded window; alert/outbound timeouts | Money paths intentionally not covered — a payment call must never be skipped by a counter |
 | 11 | Timeouts | In place | `fetchWithTimeout` (`lib/http.ts`), `AbortSignal.timeout` in mailer, App Check, Redis, India Post; `maxDuration` on 14 routes | — |
 | 12 | Retries | In place | `fetchWithRetry` for idempotent calls; `apiFetch` replays once honouring `Retry-After`; outbox drain | Retries are bounded and idempotency-aware |
 | 13 | Exponential backoff | In place | `calculateDelay` in `lib/http.ts`: `base·2^n`, capped, with jitter | — |
@@ -43,7 +43,7 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 17 | Event-driven architecture | Partial | Outbox, PayPal webhook, cron sweeps | No internal event bus |
 | 18 | Distributed transactions | Partial | Firestore transactions + same-transaction outbox write; PayPal settled via claims and reconciliation | PayPal cannot join a transaction |
 | 19 | Saga pattern | Partial | Capture → settle → notify; refund settle; daily reconcile compensates drift | No saga engine or step log |
-| 20 | Dead letter queues | Partial | Outbox rows stay queued after a failed send (`503 OUTBOX_DRAIN_INCOMPLETE`); `attempts` counted with exponential backoff capped at 1 h (`lib/notifications/outbox.ts`) | No dead-letter state and no replay UI: an entry retries indefinitely |
+| 20 | Dead letter queues | In place | Outbox entries move to the dead-letter collection after 10 attempts with exponential backoff capped at 1 h (`lib/notifications/outbox.ts`); admin triage list + one-transaction resend shipped (`api/admin/notifications/dead-letters*`, PR #83) | No automatic aggregate alerting on the dead-letter count beyond the per-entry critical alert |
 | 21 | Cron jobs | In place | 8 workflows: 7 jobs (quotes, outbox, reconcile, sweep, wallet invariants, retention, backup) plus `cron-watchdog.yml`, all writing `system/cronHeartbeats` | GitHub schedules are best-effort; the watchdog re-dispatches and alerts |
 | 22 | WebSockets | N/A | No transport in the app | Console reads are request/response |
 | 23 | Long polling | N/A | — | — |
@@ -74,7 +74,7 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 48 | CDN | In place | Vercel edge; `immutable` year-long cache for `/_next/static` | — |
 | 49 | Edge caching | In place | Static assets at the edge; personalised responses `no-store` | No edge compute cache |
 | 50 | Cache invalidation | Partial | Immutable hashed filenames + TTLs; tracking caches bounded | No `revalidateTag` strategy (none used) |
-| 51 | Feature flags | Gap | — | Deploys are the only switch; env vars gate services |
+| 51 | Feature flags | In place | `lib/featureFlags.ts` — Redis runtime switch (admin-toggled, audited, 30 s cache) over `FEATURE_FLAG_*` env defaults; admin routes under `api/admin/feature-flags`; wired to broadcast + the WhatsApp channel | Two flags exist; add more only when a surface needs a switch |
 | 52 | Blue-green deployment | Partial | Vercel immutable builds + instant promotion is the same shape | Not practised or documented as such |
 | 53 | Canary releases | Gap | — | No traffic split |
 | 54 | Rolling deployments | N/A | Atomic deployment swap | — |
@@ -134,22 +134,19 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 108 | Dependency hell | In place | Pinned versions, `overrides`, `dependency-gate.yml`, `check:licenses` | — |
 | 109 | Production incidents | In place | `docs/runbooks/incident.md` | Log lives in `OPERATIONS.md` as prose |
 | 110 | On-call | Partial | `docs/OPERATIONS.md` §6 quick reference | Single operator; no rotation or paging tool |
-| 111 | Postmortems | Partial | Incident-log requirement + regression-test rule | No template file |
+| 111 | Postmortems | In place | `docs/runbooks/postmortem.md` template (blameless, action items with owners, regression-test closure) + incident-log requirement | The first real postmortem should be linked from the template |
 
 ## Where the real gaps are
 
-Not every **Gap** deserves work. These are the ones with a plausible failure
-mode for this product, in order:
+Not every **Gap** deserves work. Every remaining Gap — and every partial whose
+missing half is not a coding task — now carries an owner decision in
+`docs/DECISIONS-OPEN.md` with cost, risk and a recommendation. The ones with a
+plausible failure mode for this product, in order:
 
-1. **Feature flags (51)** — every behaviour change is a deploy. A kill switch for
-   one route would need a Vercel rollback today.
-2. **WAF (74)** and **production p99 (93)** — the first is an edge-provider
-   decision, the second already exists in the load harness but never sees live
-   traffic.
-3. **Chaos (87)** — the MFA-denylist outage path is documented but never
-   exercised end to end.
-4. **IaC (104)** — the environment is reconstructible from `DEPLOYMENT.md` prose,
-   not from a file.
+1. **WAF (74)** — an hour in the Vercel console; the register recommends doing it.
+2. **Production p99 (93)** — fold into the next error-watch cron change.
+3. **Chaos (87)** — one fault-injection scenario per load-test run.
+4. **IaC (104)** — start with the next new environment piece done as code.
 5. **Pub/Sub (16) / SSE (24) / canary (53)** — correctly not built yet: no
    fan-out, no realtime UI, one operator.
 
