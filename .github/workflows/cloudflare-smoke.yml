@@ -13,11 +13,14 @@ name: Cloudflare Spike Smoke
 #   - the prerendered /login page serves 200 (the OpenNext routing path),
 #   - /api/health answers within timeout at all.
 #
-# This is a required-feel gate now that it is green (2026-12-10): the SSR 500
-# turned out to be the smoke's own dummy Redis URL failing the rate limiter's
-# *.upstash.io shape check, not a workerd problem (full story in
-# docs/CLOUDFLARE-MIGRATION.md). Nothing is deployed to Cloudflare by this
-# job; Vercel remains the production host.
+# Currently NON-BLOCKING again, honestly: the smoke is flaky, not fixed. On
+# identical app code it ran green once (PR #91 first push) and red twice
+# (gate-flip run, experiment-3 run) - /login 500s in tens of milliseconds,
+# with no error from onRequestError or the wrangler log, meaning the failure
+# never reaches Next's error pipeline. Flakiness plus silence points at a
+# boot/request race in the OpenNext worker or proxy layer, not app code.
+# See docs/CLOUDFLARE-MIGRATION.md "The flaky SSR 500". The flag comes off
+# when the smoke passes three consecutive runs.
 ## This is the spike's green light, not a deploy: nothing is published to
 # Cloudflare, and Vercel remains the production host.
 #
@@ -68,6 +71,8 @@ jobs:
 
       - name: Smoke the worker in local workerd
         working-directory: apps/web
+        # Non-blocking while flaky (see header comment).
+        continue-on-error: true
         run: node scripts/e2e/cf-smoke.mjs
 
       - name: Upload the wrangler smoke log
