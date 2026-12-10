@@ -14,13 +14,13 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
   },
   // observability: worker logs visible in the Cloudflare dashboard during the
   // spike; costs nothing on the free plan.
   "observability": {
-    "enabled": true
-  }
+    "enabled": true,
+  },
   // Secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2 keys)
   // are set with `wrangler secret put`, mirroring the Vercel env contract in
   // DEPLOYMENT.md - never in this file, which is committed.
