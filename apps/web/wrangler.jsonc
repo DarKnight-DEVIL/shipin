@@ -11,7 +11,7 @@
   "compatibility_date": "2026-01-20",
   // nodejs_compat backs the Node API surface firebase-admin and the AWS S3
   // client touch; populating it fully is what the spike smoke test verifies.
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",

@@ -31,6 +31,45 @@ assumed it says so.
 | 84 prerendered pages + static assets | Served from Workers assets / CDN |
 | `proxy.ts` security edge (CSP, HSTS, CORS, rate limit) | **Runs, with a caveat below** |
 
+## Spike smoke-test results (local wrangler dev, Windows, 2026-12-10)
+
+What the first local run established — three real platform fixes landed:
+
+1. **`process.exit` in boot validation kills the worker** (observed: every
+   route 500ed with `The Node.js process.exit(1) API was called`).
+   `instrumentation.ts` `failBoot` now detects workerd via
+   `lib/runtime.ts`'s user-agent check and throws instead — the misconfig
+   surfaces as a thrown boot error and `/api/health` degraded, matching the
+   documented trade. Vercel's fail-fast roll-back behaviour is unchanged.
+2. **The Sentry Node SDK hangs workerd boot** (observed: boot never
+   completed). OpenNext reports `NEXT_RUNTIME=nodejs` under Workers, so the
+   Node config — whose OpenTelemetry instrumentation assumes real Node —
+   loaded and blocked. Now gated off under `isCloudflareWorkers()`; Sentry
+   on Workers needs `@sentry/cloudflare` (below).
+3. **Firestore REST selection verified live**: a probe worker confirmed
+   local workerd reports `navigator.userAgent === "Cloudflare-Workers"`, so
+   `preferRest` engages on Workers and gRPC stays on Node.
+
+Also verified: `opennextjs-cloudflare build` completes (after Windows
+Developer Mode fixed the symlink `EPERM`), and static assets serve (200)
+through the assets binding.
+
+**Not yet verified: dynamic SSR routes.** Local `wrangler dev` returned 500
+from the OpenNext handler on `/` and `/login`, and the local loop proved too
+noisy to diagnose — repeated runs alternated between a full boot (all steps
+logged, App Check initialized) and no boot at all, matching OpenNext's own
+documentation that Windows support "is not guaranteed". The two live
+suspects, both cheap to test on Linux CI, are: (a) App Check verification on
+the first SSR request against dummy local credentials, and (b) residual
+worker self-fetch behaviour — `global_fetch_strictly_public` was removed
+from `wrangler.jsonc` because it can break OpenNext's internal fetch.
+
+**Next step (decided): move verification to Linux CI.** Add a workflow job
+that runs `npm run cf:build` + a `wrangler dev` smoke script on ubuntu — the
+authoritative environment — before any further local debugging. The script
+must kill wrangler by command line between runs: orphaned workerd instances
+caused false hangs in the Windows loop.
+
 ## Requires change (verified gaps)
 
 1. **Build on Windows is blocked — environmental, not code.**
@@ -54,7 +93,12 @@ assumed it says so.
    `unoptimized`-style loader or R2+transform worker. Decide before cutover;
    not a blocker for the smoke test.
 
-4. **`maxDuration` route configs are Vercel-only.** The 14 routes carrying
+4. **Sentry needs the Cloudflare SDK.** The Node SDK is gated off on Workers
+   (above). `@sentry/cloudflare` is the supported path for spans/errors on
+   workerd; until it is added, server errors on Workers reach logs but not
+   Sentry, so the error-watch cron's thresholds must not be relied on for a
+   Workers deployment.
+5. **`maxDuration` route configs are Vercel-only.** The 14 routes carrying
    `maxDuration` need equivalent wall-clock budgets verified under Workers'
    CPU model. The 10 ms free-plan CPU cap is **per-request compute**, not
    wall-clock: Firestore/PayPal/Redis waits are I/O, not CPU. The pages that

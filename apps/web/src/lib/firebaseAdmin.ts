@@ -12,6 +12,7 @@ import { getFirestore, initializeFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { serverEnv } from "@/config/env";
 import { normalizePrivateKey } from "@/lib/privateKey";
+import { isCloudflareWorkers } from "./runtime";
 import { ShipINError } from "@/utils/errors";
 
 /**
@@ -73,13 +74,10 @@ export function ensureAdminApp(): App {
  * Under workerd only the REST transport works; on Node the default gRPC
  * transport stays exactly as it is, so the Vercel deployment - including the
  * money paths - keeps its transport across the migration.
+ *
+ * Re-exported from `lib/runtime.ts` so existing imports keep working.
  */
-export function isCloudflareWorkers(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    navigator.userAgent === "Cloudflare-Workers"
-  );
-}
+export { isCloudflareWorkers } from "./runtime";
 
 function createAdminDb() {
   if (isCloudflareWorkers()) {

@@ -8,6 +8,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 import { childLogger } from "@/lib/logger";
+import { isCloudflareWorkers } from "@/lib/runtime";
 import { installRequestContext } from "@/lib/requestContext";
 import { appCheckLogger } from "@/lib/appCheck";
 import { getAppCheckAlertTarget } from "@/lib/appCheckMetrics";
@@ -36,9 +37,21 @@ import {
  * Exiting non-zero makes the platform roll the deployment back. The edge
  * runtime has no `process.exit`, so there the throw is all we can do — hence the
  * single guarded exit here rather than one per call site.
+ *
+ * Cloudflare Workers is the third runtime: it presents the Node.js API
+ * (nodejs_compat), so the edge guard alone would let `process.exit` through -
+ * but under workerd an exit has no deployment to roll back, it just kills the
+ * request (observed in the first wrangler-dev smoke: every route 500ed).
+ * There the boot refusal degrades instead: the fatal is logged, boot
+ * continues, and the misconfiguration surfaces through `/api/health`'s
+ * degraded status and the cron watchdog - visible, not fatal-per-request.
  */
 function failBoot(error: unknown): never {
   console.error(error instanceof Error ? error.message : error);
+
+  if (isCloudflareWorkers()) {
+    throw error;
+  }
 
   // `process.exit` is Node-only, and this module is compiled for the edge
   // runtime as well. A literal `process.exit()` call there is reported as an
@@ -184,7 +197,13 @@ export async function register() {
   // means the SDK starts capturing unhandled promise rejections, node warnings,
   // and HTTP instrumented spans automatically; our own handlers still call
   // `captureServerError` explicitly for deduplication and alerting.
-  if (process.env.NEXT_RUNTIME === "nodejs") {
+  //
+  // Cloudflare Workers exception: under OpenNext the worker reports
+  // NEXT_RUNTIME=nodejs, but the Node SDK's OpenTelemetry instrumentation does
+  // not run under workerd — the first smoke test hung boot on it. Sentry on
+  // Workers needs @sentry/cloudflare (tracked in the migration doc); until
+  // then the worker logs errors locally and the browser SDK keeps working.
+  if (process.env.NEXT_RUNTIME === "nodejs" && !isCloudflareWorkers()) {
     try {
       await import("@/sentry.server.config");
     } catch (error) {
