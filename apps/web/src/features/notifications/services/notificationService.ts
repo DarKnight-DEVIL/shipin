@@ -6,6 +6,12 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebaseAdmin";
 import { sendWhatsAppTemplate, getWhatsAppStatus } from "@/lib/whatsapp";
+import { isFeatureEnabled } from "@/lib/featureFlags";
+import {
+  isCircuitAllowing,
+  recordCircuitFailure,
+  recordCircuitSuccess,
+} from "@/lib/circuitBreaker";
 import { isKnownWhatsAppTemplate } from "@/features/notifications/templates";
 import { allowNotification } from "@/lib/notificationRateLimit";
 import { sendMail } from "@/lib/mailer";
@@ -220,7 +226,10 @@ export async function sendNotification({
     preferences.channels.whatsapp &&
     preferences.whatsapp.consentedAt &&
     preferences.whatsapp.phone &&
-    whatsapp
+    whatsapp &&
+    // The admin kill switch: an admin who turns the WhatsApp flag off stops
+    // the channel everywhere within the flag-cache window, no deploy needed.
+    (await isFeatureEnabled("whatsappNotifications"))
   ) {
     const templateName = whatsapp.templateName;
 
@@ -245,6 +254,17 @@ export async function sendNotification({
       console.error(
         `WhatsApp notification skipped: "${templateName}" is not a registered template. Add it to WHATSAPP_TEMPLATES and get it approved in Meta Business Manager before sending.`
       );
+    } else if (!(await isCircuitAllowing("whatsapp"))) {
+      /*
+       * The provider is in an outage the breaker has already tripped on.
+       * Failing fast here keeps a notification burst from holding function
+       * slots for a full request timeout each; email still goes, and the
+       * circuit closes itself on the first successful probe after the
+       * cooldown.
+       */
+      console.error(
+        `WhatsApp notification skipped: the provider circuit is open after repeated failures; retrying after the cooldown.`
+      );
     } else {
       try {
         await sendWhatsAppTemplate({
@@ -256,7 +276,9 @@ export async function sendNotification({
 
           components: whatsapp.components ?? [],
         });
+        await recordCircuitSuccess("whatsapp");
       } catch (error) {
+        await recordCircuitFailure("whatsapp");
         /*
          * WhatsApp failure must not fail
          * the order/status operation.

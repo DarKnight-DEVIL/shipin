@@ -6,6 +6,7 @@ import { recordAdminAudit } from "@/lib/adminAudit";
 import { withErrorHandler, createShipINError } from "@/utils/errors";
 import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
 import { readAndValidateBody, broadcastBodySchema } from "@/lib/validation";
+import { isFeatureEnabled } from "@/lib/featureFlags";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -67,6 +68,23 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
         code: "INVALID_REQUEST_BODY",
       },
       { status: 400, headers: NO_STORE }
+    );
+  }
+
+  /*
+   * The kill switch sits after auth but before any audience scan: a mistyped
+   * broadcast during an incident is stopped with one toggle instead of a
+   * Vercel rollback, and the 503 tells the operator which door closed.
+   */
+  if (!(await isFeatureEnabled("adminBroadcast"))) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "Broadcasting is temporarily disabled by an administrator. Toggle it back under feature flags.",
+        code: "FEATURE_DISABLED",
+      },
+      { status: 503, headers: NO_STORE }
     );
   }
 
