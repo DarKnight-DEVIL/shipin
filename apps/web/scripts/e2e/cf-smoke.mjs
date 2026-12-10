@@ -71,7 +71,7 @@ const SMOKE_ENV = {
   R2_SECRET_ACCESS_KEY: "smoke-secret-key",
   R2_BUCKET_NAME: "smoke-bucket",
   MFA_SESSION_SECRET: "smoke-mfa-session-secret-0123456789abcdef",
-  UPSTASH_REDIS_REST_URL: "https://smoke.upstash.example.test",
+  UPSTASH_REDIS_REST_URL: "https://smoke-shipin.upstash.io",
   UPSTASH_REDIS_REST_TOKEN: "smoke-upstash-token",
   BREACH_ALERT_WEBHOOK_URL: "https://hooks.example.test/smoke-alert",
   CRON_SECRET: "smoke-cron-secret",
