@@ -70,6 +70,31 @@ authoritative environment — before any further local debugging. The script
 must kill wrangler by command line between runs: orphaned workerd instances
 caused false hangs in the Windows loop.
 
+## The SSR 500 — what is known and what is eliminated
+
+The blocking finding: on Linux CI (clean, reproducible), every HTML route
+returns 500 while static assets serve 200 and boot completes. The response
+carries a Next-generated ETag, i.e. it IS Next's production error page —
+the render pipeline runs and fails, and no error reaches the wrangler log
+(Next's production builds log errors via console; nothing appears).
+
+Eliminated by controlled experiment (each a single-variable CI run):
+
+| # | Hypothesis | Experiment | Result |
+|---|---|---|---|
+| 1 | The Node proxy (security edge) breaks under the experimental adapter | Renamed `proxy.ts` out of the build (with its dependents) | **Ruled out** — pages still 500. Proxy restored |
+| 2 | The unbound incremental cache breaks prerendered HTML | `incrementalCache: "dummy"` | **Ruled out** — pages still 500. Config kept (correct for now) |
+| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux — not a Windows artifact |
+| 4 | Boot/env validation | Boot completes fully (every step logged, App Check initialized) | Not boot |
+
+Remaining leads, in order: (a) capture the actual error — Next's production
+error page hides it; wire an error boundary/hook that logs (or run the smoke
+against a dev-mode build once, where the error page carries the stack);
+(b) malformed placeholder PEM in `.dev.vars.smoke` tripping `cert()` if any
+page path lazily touches the Admin SDK; (c) App Check verification on the
+first SSR request. All three are cheap follow-ups on the CI loop this job
+provides.
+
 ## Requires change (verified gaps)
 
 1. **Build on Windows is blocked — environmental, not code.**
