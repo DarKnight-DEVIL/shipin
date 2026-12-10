@@ -179,6 +179,47 @@ proxy support as experimental (adapter ≥ 1.20.3). Two consequences:
 5. Cutover: DNS move (OPERATIONS §4a procedure), Vercel kept warm for one
    week as the rollback path, then decommission.
 
+## LIVE deployment results (2026-12-10) and the Firestore verdict
+
+A real deployment is live at `https://shipin-web.contact-shipin.workers.dev`
+(free tier): 29 secrets pushed from `.env.local` (staging overrides:
+`APP_URL`/`APP_ALLOWED_ORIGINS` on the workers.dev host, App Check in `log`
+mode until Firebase's authorized-domains list covers it), an R2-backed
+incremental cache (`shipin-opennext-cache` bucket), and the pages render —
+`/login` and `/` return 200 in ~400ms from the edge.
+
+**The blocker: Firestore cannot load on workerd.** The chain
+`@google-cloud/firestore → google-gax` (eager top-level `require` of
+`@grpc/proto-loader`, still in v6.18.0) `→ protobufjs/ext/descriptor →
+Root.fromJSON → resolveAll → @protobufjs/codegen` builds protobuf
+constructors with `Function.apply` — code generation workerd forbids at
+request time, and OpenNext evaluates externals per-request, so the
+startup-eval window never applies (a `register()`-time preload import was
+verified to run in a different module context and does not help).
+
+Mitigations attempted and their honest results:
+
+- Patching `@protobufjs/codegen` to no-op on codegen failure
+  (`scripts/cloudflare/patch-protobufjs-codegen.mjs`, idempotent, patches
+  all four bundled copies, fails loudly when shapes change): module load
+  survives, but protobufjs's own descriptor building needs the generated
+  constructors — Firestore then fails with `RangeError`. Net: health
+  returns 200 (degraded, internally caught) instead of hard-crashing.
+  Kept as a guard, not a fix.
+- Startup-window preload in `instrumentation.register()`: does not help
+  (different module context).
+- Dependency upgrades: google-gax 6.18.0 still eagerly requires grpc;
+  @google-cloud/firestore 9.4.1 is current.
+
+**Verdict (owner decision, recorded in `docs/DECISIONS-OPEN.md`):**
+(a) wait for upstream — google-gax lazy gRPC or protobufjs non-eval codegen
+would unblock this with zero local work; (b) fund a Firestore REST
+data-layer rewrite — a real project, not a patch; (c) stay on Vercel Pro
+at $20/mo. **Recommendation: (c) for a live payments app.** The migration
+proved the runtime, the edge and the build work at $0; but a working
+Firestore data layer is the product itself, and the residual saving does
+not justify a data-layer rewrite.
+
 ## Cost model (the honest arithmetic)
 
 | Item | Vercel | Cloudflare free |

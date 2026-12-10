@@ -16,6 +16,15 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
+  // Dedicated cache bucket for the OpenNext incremental cache (prerendered
+  // pages, ISR). Separate from the application R2 bucket that holds customer
+  // files - a cache bucket must never share a namespace with user data.
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "shipin-opennext-cache",
+    },
+  ],
   // observability: worker logs visible in the Cloudflare dashboard during the
   // spike; costs nothing on the free plan.
   "observability": {

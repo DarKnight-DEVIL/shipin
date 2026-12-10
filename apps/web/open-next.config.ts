@@ -1,16 +1,16 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
 
 /**
- * OpenNext configuration for the Cloudflare Workers spike.
+ * OpenNext configuration for the Cloudflare deployment.
  *
- * `incrementalCache: "dummy"` is the documented no-binding cache: prerendered
- * HTML is served through the cache layer, and the first smoke runs (local
- * Windows and Linux CI) returned 500 on every HTML page while static assets
- * served fine - the unbound cache is the leading suspect. The dummy
- * implementation treats every entry as a cache miss, which is correct for the
- * smoke test. An R2-backed cache (ShipIN already runs R2) is the follow-up
- * once the runtime is green.
+ * The incremental cache is backed by the dedicated R2 bucket
+ * `shipin-opennext-cache` (binding NEXT_INC_CACHE_R2_BUCKET in
+ * wrangler.jsonc) — NOT the application bucket that holds customer files.
+ * With the cache bound, prerendered pages are served from R2 instead of
+ * re-rendered per request (the "dummy" cache treated every request as a
+ * miss, which was correct for the smoke and wasteful for real traffic).
  */
 export default defineCloudflareConfig({
-  incrementalCache: "dummy",
+  incrementalCache: r2IncrementalCache,
 });
