@@ -55,7 +55,10 @@
     "check:client-admin-boundary": "node scripts/check-client-admin-boundary.mjs",
     "check:user-profile-reads": "node scripts/check-user-profile-direct-reads.mjs",
     "check:production-env": "node --experimental-strip-types scripts/check-production-env.ts",
-    "check:licenses": "node scripts/check-licenses.mjs"
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && wrangler dev",
+    "cf:deploy": "opennextjs-cloudflare build && wrangler deploy"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",
@@ -93,6 +96,7 @@
   },
   "devDependencies": {
     "@next/bundle-analyzer": "16.4.6",
+    "@opennextjs/cloudflare": "^1.20.20",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
@@ -113,6 +117,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "^4.172.1"
   }
 }
