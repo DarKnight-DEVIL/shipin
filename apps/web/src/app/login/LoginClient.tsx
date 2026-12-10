@@ -22,7 +22,6 @@ import {
   startSecondFactorChallenge,
   type SecondFactorChallenge,
 } from "@/lib/firebaseMfa";
-import { motion } from "framer-motion";
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
@@ -44,19 +43,6 @@ const display = Bricolage_Grotesque({
   variable: "--font-display",
   display: "swap",
 });
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
-  show: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: {
-      delay: 0.08 + i * 0.08,
-      duration: 0.5,
-      ease: [0.22, 1, 0.36, 1] as const,
-    },
-  }),
-};
 
 function Logo({ small = false }: { small?: boolean }) {
   return (
@@ -751,11 +737,9 @@ export default function LoginClient() {
         <div className="login__card">
           <Logo small />
 
-          <motion.div
-            custom={0}
-            variants={fadeUp}
-            initial="hidden"
-            animate="show"
+          <div
+            style={{ "--reveal-delay": "0.08s" } as React.CSSProperties}
+            className="login__reveal"
           >
             <h1 className="login__title">
               {isRegister ? "Create account" : "Sign in"}
@@ -765,7 +749,7 @@ export default function LoginClient() {
                 ? "Create a ShipIN account to track your international shipments."
                 : "Welcome back! Please sign in to continue."}
             </p>
-          </motion.div>
+          </div>
 
           {formError && (
             <p className="login__error" role="alert" id="login-error">
@@ -788,11 +772,9 @@ export default function LoginClient() {
 
           {!mfaChallenge && (
             <>
-              <motion.div
-                custom={1}
-                variants={fadeUp}
-                initial="hidden"
-                animate="show"
+              <div
+                style={{ "--reveal-delay": "0.16s" } as React.CSSProperties}
+                className="login__reveal"
               >
                 <button
                   type="button"
@@ -837,13 +819,11 @@ export default function LoginClient() {
                 <div className="login__divider" role="separator">
                   <span>or</span>
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div
-                custom={2}
-                variants={fadeUp}
-                initial="hidden"
-                animate="show"
+              <div
+                style={{ "--reveal-delay": "0.24s" } as React.CSSProperties}
+                className="login__reveal"
               >
                 <form
                   className="login__email-form"
@@ -993,7 +973,7 @@ export default function LoginClient() {
                     account and data at any time under Settings → Your data.
                   </p>
                 )}
-              </motion.div>
+              </div>
 
               <p className="login__legal">
                 © ShipIN · <a href="/privacy-policy">Privacy</a> ·{" "}
@@ -1003,12 +983,9 @@ export default function LoginClient() {
           )}
 
           {mfaChallenge && (
-            <motion.div
-              custom={0}
-              variants={fadeUp}
-              initial="hidden"
-              animate="show"
-              className="login__field"
+            <div
+              style={{ "--reveal-delay": "0.08s" } as React.CSSProperties}
+              className="login__field login__reveal"
             >
               <h2 className="login__title" style={{ fontSize: "1.1rem" }}>
                 Enter your SMS code
@@ -1069,7 +1046,7 @@ export default function LoginClient() {
               </button>
 
               <div id={RECAPTCHA_CONTAINER_ID} />
-            </motion.div>
+            </div>
           )}
         </div>
       </section>

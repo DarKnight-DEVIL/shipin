@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, reload } from "firebase/auth";
 import { useEffect } from "react";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -25,19 +24,6 @@ import {
   verifyEmailLink,
 } from "@/lib/emailVerification";
 import "@/styles/verify-email.css";
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
-  show: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: {
-      delay: 0.08 + i * 0.08,
-      duration: 0.5,
-      ease: [0.22, 1, 0.36, 1] as const,
-    },
-  }),
-};
 
 export default function VerifyEmailClient() {
   const router = useRouter();
@@ -275,12 +261,9 @@ export default function VerifyEmailClient() {
           Back to home
         </Link>
 
-        <motion.div
-          custom={0}
-          variants={fadeUp}
-          initial="hidden"
-          animate="show"
-          className="verify__card"
+        <div
+          style={{ "--reveal-delay": "0.08s" } as React.CSSProperties}
+          className="verify__card verify__reveal"
         >
           {verified ? (
             <>
@@ -379,7 +362,7 @@ export default function VerifyEmailClient() {
               </p>
             </>
           )}
-        </motion.div>
+        </div>
       </div>
     </main>
   );

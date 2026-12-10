@@ -172,8 +172,29 @@
   color: var(--fg);
 }
 
+/*
+ * Card reveal. Same curve and delay the framer-motion variant used, without
+ * shipping the library for one entrance animation.
+ */
+.verify__reveal {
+  animation: verify-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--reveal-delay, 0.08s);
+}
+
+@keyframes verify-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .verify__spin {
+  .verify__spin,
+  .verify__reveal {
     animation: none;
   }
 }
