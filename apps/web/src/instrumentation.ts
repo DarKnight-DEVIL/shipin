@@ -85,6 +85,27 @@ export async function register() {
   // dead code.
   installRequestContext();
 
+  /*
+   * Cloudflare Workers experiment: workerd permits dynamic code generation
+   * during worker startup but not at request time. The Firestore module
+   * chain (@google-cloud/firestore → google-gax → @grpc/proto-loader →
+   * protobufjs/ext/descriptor) runs protobufjs codegen at module
+   * initialisation, which OpenNext evaluates lazily on the first request —
+   * outside the allowed window. Loading it here, the earliest point the
+   * server runs, tests whether that counts as startup. Best-effort: a
+   * failure here is the same failure the first request would hit.
+   */
+  if (isCloudflareWorkers()) {
+    try {
+      await import("firebase-admin/firestore");
+    } catch (error) {
+      console.error(
+        "[instrumentation] Firestore module preload failed (codegen during startup):",
+        error instanceof Error ? error.message : error
+      );
+    }
+  }
+
   // Validate production-required env vars (PAYPAL_WEBHOOK_ID and the shared
   // rate-limit store).
   try {
