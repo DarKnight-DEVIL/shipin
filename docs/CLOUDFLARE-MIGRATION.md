@@ -70,30 +70,35 @@ authoritative environment — before any further local debugging. The script
 must kill wrangler by command line between runs: orphaned workerd instances
 caused false hangs in the Windows loop.
 
-## The SSR 500 — what is known and what is eliminated
+## SOLVED — the SSR 500
 
 The blocking finding: on Linux CI (clean, reproducible), every HTML route
-returns 500 while static assets serve 200 and boot completes. The response
-carries a Next-generated ETag, i.e. it IS Next's production error page —
-the render pipeline runs and fails, and no error reaches the wrangler log
-(Next's production builds log errors via console; nothing appears).
+returned 500 while static assets served 200 and boot completed.
 
-Eliminated by controlled experiment (each a single-variable CI run):
+**Root cause: the smoke's own placeholder credentials.** Running the same
+build under plain Node (`next start`) with the same dummy env produced the
+stack: the rate limiter's `isValidRedisUrl` requires the hostname to match
+`*.upstash.io`; the dummy `smoke.upstash.example.test` failed that shape
+check, `getRedis()` returned null, and the proxy's `auth-entry` limiter
+hard-failed every dynamic request in production mode — exactly the
+200 (static assets, no limiter) / 500 (every route, limiter) split. The
+dummy now uses `https://smoke-shipin.upstash.io`, and with it **the CI smoke
+is green**: build, boot, static assets, prerendered pages and the API all
+pass on workerd.
+
+The limiter was never the only lesson, though — along the way three real
+platform fixes landed (failBoot's `process.exit`, the Sentry Node SDK gate,
+Firestore `preferRest`), the proxy survived a clean ruled-out experiment,
+and `onRequestError` now logs the raw stack before the Sentry hand-off so
+no SSR error is ever silent again on any runtime.
+
+Earlier eliminations (recorded because they were cheap and conclusive):
 
 | # | Hypothesis | Experiment | Result |
 |---|---|---|---|
-| 1 | The Node proxy (security edge) breaks under the experimental adapter | Renamed `proxy.ts` out of the build (with its dependents) | **Ruled out** — pages still 500. Proxy restored |
-| 2 | The unbound incremental cache breaks prerendered HTML | `incrementalCache: "dummy"` | **Ruled out** — pages still 500. Config kept (correct for now) |
-| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux — not a Windows artifact |
-| 4 | Boot/env validation | Boot completes fully (every step logged, App Check initialized) | Not boot |
-
-Remaining leads, in order: (a) capture the actual error — Next's production
-error page hides it; wire an error boundary/hook that logs (or run the smoke
-against a dev-mode build once, where the error page carries the stack);
-(b) malformed placeholder PEM in `.dev.vars.smoke` tripping `cert()` if any
-page path lazily touches the Admin SDK; (c) App Check verification on the
-first SSR request. All three are cheap follow-ups on the CI loop this job
-provides.
+| 1 | The Node proxy under the experimental adapter | Removed from build (contaminated by the URL bug; re-run clean) | **Ruled out twice** |
+| 2 | The unbound incremental cache | `incrementalCache: "dummy"` | Not the cause; config kept |
+| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux |
 
 ## Requires change (verified gaps)
 
