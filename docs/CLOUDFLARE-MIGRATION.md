@@ -70,51 +70,45 @@ authoritative environment — before any further local debugging. The script
 must kill wrangler by command line between runs: orphaned workerd instances
 caused false hangs in the Windows loop.
 
-## The flaky SSR 500 — current state (updated after premature "SOLVED")
+## Solved — the two 500s (2026-12-10)
 
-After the dummy-URL fix below, the smoke ran **green once and red twice on
-identical app code** — the failure is flaky, not deterministic. Red runs:
-`/login` and `/` 500 in tens of milliseconds, no error from
-`onRequestError`, nothing in the wrangler log. Silence plus flakiness means
-the failure never reaches Next's error pipeline — it happens in the
-OpenNext worker/proxy layer before (or outside) render error handling, and
-it races with something at boot or first-request time.
+The CI smoke passes **5/5 boots green** (build, boot, static assets,
+prerendered pages, API — per-contract tallies all 5/5). There were two
+independent root causes, and the hunt's intermediate "flakiness" was an
+artefact of testing different code states through one opaque symptom:
 
-One confirmed sub-finding stands: with the corrected dummy Redis URL, a
-plain-Node `next start` with the same env renders `/login` and `/` at 200 —
-the app is sound, and the failure is specific to the workerd/OpenNext layer
-and intermittent there.
+1. **Everywhere: the smoke's dummy Redis URL.** The rate limiter's
+   `isValidRedisUrl` requires the hostname to match `*.upstash.io`; the
+   original dummy failed the shape check, `getRedis()` returned null, and
+   the proxy's `auth-entry` limiter hard-failed every dynamic request in
+   production mode — the 200 (static assets, no limiter) / 500 (every
+   route, limiter) split. Found by running the same build under plain Node
+   with the same env, where Node printed the stack workerd hid.
 
-Next diagnostics, in order: (a) run the smoke N=5 times per CI run to
-measure the flake rate instead of trusting single runs; (b) log at the
-adapter level (`wrangler dev --show-logs` / debug mode) to see whether the
-500 is produced by the proxy, the Next server, or the assets fallback;
-(c) pin/upgrade the adapter — flaky behaviour in an experimental Node-proxy
-path is exactly what patch releases fix.
+2. **CI-only: missing NEXT_PUBLIC_* at SSR runtime.** `validateClientEnv`
+   deliberately lets missing client vars through the build ("prerendering
+   evaluates client components in a bare build environment. Fail fast
+   whenever the app actually runs instead"). A CI runner has no `.env.local`,
+   so in the worker every page importing `clientEnv` threw
+   `Missing required environment variable` — a fast 500 with static assets
+   still serving. Local runs were immune: `.env.local` exists, and both
+   `next start` and `wrangler dev` read it. This is why the failure never
+   reached `onRequestError` and why the "flakiness" tracked which code state
+   a run actually checked out.
 
-### Root cause of the first, deterministic 500 (solved)
+3. **Operational: orphaned workerd on Linux.** `wrangler.kill()` does not
+   take down the workerd child; one surviving runtime held the port and
+   later runs silently skipped booting ("port free: 0/4"). The smoke now
+   pkills by command line on POSIX (as it already did on Windows) and waits
+   for the port to free between boots.
 
-The smoke's own dummy Redis URL: the rate limiter's `isValidRedisUrl`
-requires the hostname to match `*.upstash.io`; the original dummy failed
-that shape check, `getRedis()` returned null, and the proxy's `auth-entry`
-limiter hard-failed every dynamic request in production mode — exactly the
-200 (static assets, no limiter) / 500 (every route, limiter) split. Found by
-running the same build under plain Node with the same env, where Node
-printed the stack workerd hid. Fixed: the dummy is now
-`https://smoke-shipin.upstash.io`.
-
-What the hunt bought regardless: three real platform fixes (failBoot's
+What the hunt bought beyond the fix: three platform changes (failBoot's
 `process.exit`, the Sentry Node SDK gate, Firestore `preferRest`), a clean
-proxy ruling, and an `onRequestError` stack log so no SSR error is silent
-again on any runtime.
+proxy ruling, and `onRequestError` logging the raw stack before the Sentry
+hand-off so no SSR error is silent again on any runtime.
 
-Earlier eliminations (recorded because they were cheap and conclusive):
-
-| # | Hypothesis | Experiment | Result |
-|---|---|---|---|
-| 1 | The Node proxy under the experimental adapter | Removed from build (contaminated by the URL bug; re-run clean) | **Ruled out twice** |
-| 2 | The unbound incremental cache | `incrementalCache: "dummy"` | Not the cause; config kept |
-| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux |
+The gate is blocking: the smoke runs 5 boots per CI invocation and fails on
+any non-green boot.
 
 ## Requires change (verified gaps)
 
