@@ -266,7 +266,27 @@ export async function register() {
  * Next.js calls this for every unhandled request error (route handlers, RSC
  * render, middleware) with the request and span attached. Without it, Sentry
  * only sees boot-time and explicitly captured errors - a thrown route error
- * never reaches the tracker. Gated by Sentry itself: with no DSN configured
- * the capture is a no-op, so this export is safe in every deployment.
+ * never reaches the tracker.
+ *
+ * The raw stack is logged before the Sentry hand-off: on Cloudflare Workers
+ * the Sentry Node config is gated off (it hangs workerd - see the boot
+ * comment above), which made captureRequestError a silent no-op there -
+ * every SSR error rendered as Next's generic 500 page with nothing in the
+ * logs, which cost the migration spike several experiment cycles. The log
+ * line is cheap, and on Workers it is currently the only record.
  */
-export const onRequestError = Sentry.captureRequestError;
+export function onRequestError(
+  error: unknown,
+  request: unknown,
+  context: unknown
+): void {
+  console.error(
+    "[onRequestError]",
+    error instanceof Error ? error.stack : error
+  );
+  Sentry.captureRequestError(
+    error as Parameters<typeof Sentry.captureRequestError>[0],
+    request as Parameters<typeof Sentry.captureRequestError>[1],
+    context as Parameters<typeof Sentry.captureRequestError>[2]
+  );
+}

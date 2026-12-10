@@ -70,30 +70,51 @@ authoritative environment — before any further local debugging. The script
 must kill wrangler by command line between runs: orphaned workerd instances
 caused false hangs in the Windows loop.
 
-## The SSR 500 — what is known and what is eliminated
+## The flaky SSR 500 — current state (updated after premature "SOLVED")
 
-The blocking finding: on Linux CI (clean, reproducible), every HTML route
-returns 500 while static assets serve 200 and boot completes. The response
-carries a Next-generated ETag, i.e. it IS Next's production error page —
-the render pipeline runs and fails, and no error reaches the wrangler log
-(Next's production builds log errors via console; nothing appears).
+After the dummy-URL fix below, the smoke ran **green once and red twice on
+identical app code** — the failure is flaky, not deterministic. Red runs:
+`/login` and `/` 500 in tens of milliseconds, no error from
+`onRequestError`, nothing in the wrangler log. Silence plus flakiness means
+the failure never reaches Next's error pipeline — it happens in the
+OpenNext worker/proxy layer before (or outside) render error handling, and
+it races with something at boot or first-request time.
 
-Eliminated by controlled experiment (each a single-variable CI run):
+One confirmed sub-finding stands: with the corrected dummy Redis URL, a
+plain-Node `next start` with the same env renders `/login` and `/` at 200 —
+the app is sound, and the failure is specific to the workerd/OpenNext layer
+and intermittent there.
+
+Next diagnostics, in order: (a) run the smoke N=5 times per CI run to
+measure the flake rate instead of trusting single runs; (b) log at the
+adapter level (`wrangler dev --show-logs` / debug mode) to see whether the
+500 is produced by the proxy, the Next server, or the assets fallback;
+(c) pin/upgrade the adapter — flaky behaviour in an experimental Node-proxy
+path is exactly what patch releases fix.
+
+### Root cause of the first, deterministic 500 (solved)
+
+The smoke's own dummy Redis URL: the rate limiter's `isValidRedisUrl`
+requires the hostname to match `*.upstash.io`; the original dummy failed
+that shape check, `getRedis()` returned null, and the proxy's `auth-entry`
+limiter hard-failed every dynamic request in production mode — exactly the
+200 (static assets, no limiter) / 500 (every route, limiter) split. Found by
+running the same build under plain Node with the same env, where Node
+printed the stack workerd hid. Fixed: the dummy is now
+`https://smoke-shipin.upstash.io`.
+
+What the hunt bought regardless: three real platform fixes (failBoot's
+`process.exit`, the Sentry Node SDK gate, Firestore `preferRest`), a clean
+proxy ruling, and an `onRequestError` stack log so no SSR error is silent
+again on any runtime.
+
+Earlier eliminations (recorded because they were cheap and conclusive):
 
 | # | Hypothesis | Experiment | Result |
 |---|---|---|---|
-| 1 | The Node proxy (security edge) breaks under the experimental adapter | Renamed `proxy.ts` out of the build (with its dependents) | **Ruled out** — pages still 500. Proxy restored |
-| 2 | The unbound incremental cache breaks prerendered HTML | `incrementalCache: "dummy"` | **Ruled out** — pages still 500. Config kept (correct for now) |
-| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux — not a Windows artifact |
-| 4 | Boot/env validation | Boot completes fully (every step logged, App Check initialized) | Not boot |
-
-Remaining leads, in order: (a) capture the actual error — Next's production
-error page hides it; wire an error boundary/hook that logs (or run the smoke
-against a dev-mode build once, where the error page carries the stack);
-(b) malformed placeholder PEM in `.dev.vars.smoke` tripping `cert()` if any
-page path lazily touches the Admin SDK; (c) App Check verification on the
-first SSR request. All three are cheap follow-ups on the CI loop this job
-provides.
+| 1 | The Node proxy under the experimental adapter | Removed from build (contaminated by the URL bug; re-run clean) | **Ruled out twice** |
+| 2 | The unbound incremental cache | `incrementalCache: "dummy"` | Not the cause; config kept |
+| 3 | Windows-local instability | Same build on ubuntu CI | Reproduces cleanly on Linux |
 
 ## Requires change (verified gaps)
 
