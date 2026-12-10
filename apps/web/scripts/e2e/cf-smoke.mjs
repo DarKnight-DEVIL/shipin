@@ -80,6 +80,23 @@ const SMOKE_ENV = {
   UPSTASH_REDIS_REST_TOKEN: "smoke-upstash-token",
   BREACH_ALERT_WEBHOOK_URL: "https://hooks.example.test/smoke-alert",
   CRON_SECRET: "smoke-cron-secret",
+
+  /*
+   * Client env, required at RUNTIME by any page that imports clientEnv:
+   * validateClientEnv deliberately lets missing NEXT_PUBLIC_* values through
+   * the build (prerendering runs bare) and throws when the app actually
+   * serves a page. A CI runner has no .env.local, so without these every
+   * HTML route 500s in milliseconds while static assets serve — the exact
+   * signature that cost several experiment cycles. Placeholder values, same
+   * honesty as the server block above.
+   */
+  NEXT_PUBLIC_APP_URL: "https://shipin-smoke.example.test",
+  NEXT_PUBLIC_FIREBASE_API_KEY: "smoke-firebase-api-key",
+  NEXT_PUBLIC_FIREBASE_APP_ID: "smoke-firebase-app-id",
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "smoke-project.firebaseapp.com",
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: "smoke-project",
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "smoke-sender-id",
+  NEXT_PUBLIC_PAYPAL_CLIENT_ID: "smoke-paypal-client-id",
 };
 
 let wrangler = null;
@@ -100,6 +117,14 @@ function killLeftovers() {
         `powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'wrangler|workerd|miniflare' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"`,
         { stdio: "ignore", timeout: 30_000 }
       );
+    } else {
+      // wrangler.kill() does not take down the workerd child on Linux —
+      // observed in CI as "port free: 0/4": one surviving runtime held the
+      // port and every later run silently skipped booting.
+      execSync("pkill -f 'wrangler dev' || true; pkill -f workerd || true", {
+        stdio: "ignore",
+        timeout: 30_000,
+      });
     }
   } catch {
     /* best effort */
