@@ -50,7 +50,9 @@ export type AdminAuditAction =
   | "user.account.delete"
   // Irreversible deletion with no human actor: which pass, what it destroyed.
   | "compliance.retention_purge"
-  | "compliance.inspection_object_sweep";
+  | "compliance.inspection_object_sweep"
+  // Emergency kill-switch toggles: which flag, to what state, from where.
+  | "featureFlag.toggled";
 
 export interface AdminAuditEvent {
   actorUid: string;

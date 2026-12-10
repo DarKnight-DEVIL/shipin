@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   batchCommit: vi.fn(),
   listUsers: vi.fn(),
   recordAdminAudit: vi.fn(),
+  isFeatureEnabled: vi.fn(),
 }));
 
 vi.mock("@/lib/adminAuth", () => ({
@@ -54,6 +55,10 @@ vi.mock("@/lib/firebaseAdmin", () => ({
 
 vi.mock("@/lib/adminAudit", () => ({
   recordAdminAudit: mocks.recordAdminAudit,
+}));
+
+vi.mock("@/lib/featureFlags", () => ({
+  isFeatureEnabled: mocks.isFeatureEnabled,
 }));
 
 import { POST } from "./route";
@@ -100,6 +105,7 @@ describe("POST /api/admin/notifications/broadcast", () => {
       status: 403,
       error: "Access denied.",
     });
+    mocks.isFeatureEnabled.mockResolvedValue(true);
     audience([
       userDoc("u-1", { role: "customer" }),
       userDoc("u-2", {
@@ -131,6 +137,24 @@ describe("POST /api/admin/notifications/broadcast", () => {
     const res = await POST(POST_REQUEST({ title: "x", message: "y" }));
 
     expect(res.status).toBe(400);
+  });
+
+  it("stops at the kill switch with 503 before scanning any audience", async () => {
+    mocks.isFeatureEnabled.mockResolvedValue(false);
+
+    const res = await POST(
+      POST_REQUEST({
+        title: "Price update",
+        message: "Rates change Monday.",
+        audience: "all",
+      })
+    );
+
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.code).toBe("FEATURE_DISABLED");
+    expect(mocks.batchCommit).not.toHaveBeenCalled();
+    expect(mocks.recordAdminAudit).not.toHaveBeenCalled();
   });
 
   it("honours per-user opt-outs and writes to the shared collection", async () => {

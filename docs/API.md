@@ -77,7 +77,7 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 
 ## Routes
 
-98 route handlers:
+100 route handlers:
 
 | Route | Auth |
 | --- | --- |
@@ -89,6 +89,8 @@ GET `/api/compliance/dashboard` adds a `filingStatus` to each breach in
 | `/api/admin/compliance/retention/purge` | public |
 | `/api/admin/customers` | admin |
 | `/api/admin/errors/watch` | public |
+| `/api/admin/feature-flags` | admin |
+| `/api/admin/feature-flags/toggle` | admin |
 | `/api/admin/notifications/broadcast` | admin |
 | `/api/admin/notifications/dead-letters` | admin |
 | `/api/admin/notifications/dead-letters/[id]/resend` | admin |

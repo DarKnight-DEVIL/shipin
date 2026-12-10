@@ -51,6 +51,23 @@ until the budget recovers.
 - GitHub Actions run history + job summaries — cron outcomes.
 - Vercel Analytics / Speed Insights — audience and Core Web Vitals.
 
+## Log retention
+
+What is kept, where, and for how long — reviewed whenever a log sink changes:
+
+| Sink | What it holds | Retention | Controlled by |
+| --- | --- | --- | --- |
+| Vercel runtime logs | Request logs, `console.*` output | Provider default (recent logs only; not queryable long-term) | Vercel plan |
+| Sentry | Errors, traces, session replay off | 90 days (team default) — check the org settings when the plan changes | Sentry org |
+| Firestore `adminAuditLog` | Admin actions, immutable by rules | Indefinite — audit records are the accountability record, deletion is a compliance decision, not a storage one | This repo's rules |
+| Firestore `system/cronHeartbeats` | One doc per cron run | Indefinite (small); the watchdog reads freshness | This repo |
+| GitHub Actions logs | CI and cron job output | 90 days (repo default) | GitHub settings |
+
+PII never enters any of these: `lib/logger.ts` redacts before write and Sentry
+is configured with PII redaction (`SECURITY_AUDIT.md` §PII). A log sink that
+starts storing raw customer data is a data-model change and follows the
+migration + rules-update procedure, not a console toggle.
+
 ## Review cadence
 
 Re-read this page whenever a scheduled job, a money path, or an alert
