@@ -64,8 +64,7 @@ const GUARD = "__SHIPIN_PROTOBUF_GUARD__";
  */
 const REPLACEMENTS = [
   {
-    pattern:
-      /Function\.apply\(null,\s*[\w$]+\)\.apply\(null,\s*[\w$]+\)/g,
+    pattern: /Function\.apply\(null,\s*[\w$]+\)\.apply\(null,\s*[\w$]+\)/g,
     replacement:
       "(function(){try{return Function.apply(null,arguments[0]).apply(null,arguments[1])}catch(e){/* " +
       GUARD +
