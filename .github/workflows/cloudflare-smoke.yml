@@ -71,8 +71,12 @@ jobs:
 
       - name: Smoke the worker in local workerd
         working-directory: apps/web
-        # Non-blocking while flaky (see header comment).
+        # Measurement mode: 5 sequential boots with per-check tallies; the
+        # job only fails when zero runs pass. The flake rate decides when
+        # this becomes a blocking gate (docs/CLOUDFLARE-MIGRATION.md).
         continue-on-error: true
+        env:
+          SMOKE_RUNS: "5"
         run: node scripts/e2e/cf-smoke.mjs
 
       - name: Upload the wrangler smoke log
