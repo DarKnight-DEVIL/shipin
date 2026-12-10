@@ -39,6 +39,7 @@ export const DYNAMIC_APP_ROUTES: readonly string[] = [
  */
 export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/",
+  "/acceptable-use",
   "/accessibility",
   "/addresses",
   "/calculator",
@@ -46,6 +47,7 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/customs-duties",
   "/dashboard",
   "/dhl-vs-forwarder",
+  "/disclaimer",
   "/favicon.ico",
   "/fees",
   "/how-it-works",
