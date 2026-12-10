@@ -1,12 +1,16 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 
 /**
- * Minimal OpenNext configuration for the Cloudflare Workers spike.
+ * OpenNext configuration for the Cloudflare Workers spike.
  *
- * Deliberately no incremental cache binding yet: the default (no cache)
- * behaves like every request being cache-miss, which is correct for the
- * platform pages ShipIN serves and avoids a KV/R2 dependency before the
- * runtime smoke test passes. A duration-type cache backed by R2 (which
- * ShipIN already has) is the follow-up once the runtime is green.
+ * `incrementalCache: "dummy"` is the documented no-binding cache: prerendered
+ * HTML is served through the cache layer, and the first smoke runs (local
+ * Windows and Linux CI) returned 500 on every HTML page while static assets
+ * served fine - the unbound cache is the leading suspect. The dummy
+ * implementation treats every entry as a cache miss, which is correct for the
+ * smoke test. An R2-backed cache (ShipIN already runs R2) is the follow-up
+ * once the runtime is green.
  */
-export default defineCloudflareConfig();
+export default defineCloudflareConfig({
+  incrementalCache: "dummy",
+});
