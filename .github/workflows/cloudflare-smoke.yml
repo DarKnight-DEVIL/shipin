@@ -1,0 +1,75 @@
+name: Cloudflare Spike Smoke
+
+# The Cloudflare Workers migration spike's verification gate.
+#
+# Windows local `wrangler dev` proved unstable for OpenNext (documented in
+# docs/CLOUDFLARE-MIGRATION.md: alternating full-boot / no-boot runs), so the
+# authoritative smoke runs here, on Linux, where OpenNext is fully supported.
+# The job builds the worker with the OpenNext adapter and boots it in local
+# workerd (`wrangler dev --local`, no Cloudflare account or secrets needed —
+# the smoke's `.dev.vars` values are placeholders that satisfy production env
+# validation's shape checks), then asserts:
+#   - a static asset serves through the assets binding,
+#   - the prerendered /login page serves 200 (the OpenNext routing path),
+#   - /api/health answers within timeout at all.
+#
+# This is the spike's green light, not a deploy: nothing is published to
+# Cloudflare, and Vercel remains the production host.
+#
+# Failing here is signal: the wrangler log excerpt is printed in the step
+# output so the failure is diagnosable without a local reproduction.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "apps/web/open-next.config.ts"
+      - "apps/web/wrangler.jsonc"
+      - ".github/workflows/cloudflare-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: OpenNext build + workerd smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the OpenNext worker
+        working-directory: apps/web
+        run: npm run cf:build
+
+      - name: Smoke the worker in local workerd
+        working-directory: apps/web
+        run: node scripts/e2e/cf-smoke.mjs
+
+      - name: Upload the wrangler smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrangler-smoke-log
+          path: apps/web/.wrangler-smoke.log
+          if-no-files-found: ignore
+          retention-days: 7

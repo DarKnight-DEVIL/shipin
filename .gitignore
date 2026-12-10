@@ -105,3 +105,9 @@ break-glass-*.txt
 
 # Pre-commit hook scratch copies of staged blobs (removed on exit).
 apps/web/.pre-commit-tmp.*/
+
+# Cloudflare spike local artifacts
+.dev.vars
+.wrangler-smoke.log
+.wrangler/
+.open-next/
