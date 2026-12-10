@@ -32,6 +32,30 @@ clear conscience.
 | 13 | Chaos engineering | Provider outage paths are documented (fail-open limiter, fail-closed denylist) but not exercised end to end | A scheduled fault-injection run against staging: Redis outage, provider 5xx, clock skew | The documented degrade behaviour could rot unnoticed | Fold into the existing load-test cadence: one fault-injection scenario per load run | pending |
 | 14 | Pub/Sub, SSE, event bus | No fan-out beyond the outbox; no realtime UI | Real infrastructure work with no consumer | None today — nothing needs it | Keep as Gap until a feature needs it; the outbox covers the only async work | pending |
 
+## Platform decision: Cloudflare Workers migration (2026-12-10)
+
+The decided migration to Cloudflare Workers free was spiked to completion —
+live deployment (`shipin-web.contact-shipin.workers.dev`), pages rendering
+from the edge, CI smoke gate green — and stopped on one structural blocker:
+**Firestore cannot load on workerd.** google-gax eagerly requires
+`@grpc/proto-loader` at module top level; its protobufjs descriptor building
+uses `Function.apply` codegen, which workerd forbids at request time, and
+OpenNext evaluates externals per-request so the startup-eval window never
+applies. Full story: `docs/CLOUDFLARE-MIGRATION.md`.
+
+**Decision: stay on Vercel Pro for the production app; keep the Workers
+deployment as a standing proof-of-concept.** Options (b) — a Firestore REST
+data-layer rewrite — and (c) — $20/mo — were weighed against the fact that a
+working Firestore data layer is the product itself. The re-open condition is
+upstream: google-gax shipping lazy gRPC, or protobufjs replacing eval-based
+codegen. `cloudflare-upstream-watch.yml` checks weekly and alerts the moment
+either lands; the cutover then resumes from the documented plan in
+`docs/CLOUDFLARE-MIGRATION.md` (secrets → staging domain → Playwright →
+DNS move).
+
+Owner sign-off: ✅ 2026-12-10 (Vercel Pro production, Workers POC live,
+upstream watch active).
+
 ## Partials upgraded this wave (for the record)
 
 - **Feature flags** — implemented (`lib/featureFlags.ts`, admin routes, wired

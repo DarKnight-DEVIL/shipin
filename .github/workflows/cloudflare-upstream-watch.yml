@@ -1,0 +1,45 @@
+name: Cloudflare Upstream Watch
+
+# Weekly check for the dependency change that unblocks the Cloudflare
+# Workers migration (docs/CLOUDFLARE-MIGRATION.md, decision recorded in
+# docs/DECISIONS-OPEN.md): google-gax shipping lazy gRPC, protobufjs
+# dropping dynamic codegen, or @google-cloud/firestore moving past the 9.x
+# line. While blocked, the job is green — it is a watch, not a gate.
+#
+# If the check reports CHANGED, the job goes red AND alerts through
+# ALERT_WEBHOOK_URL: a red run here is good news — it means the cutover can
+# resume from the documented plan (secrets → staging domain → Playwright →
+# DNS move). Uses the production alert webhook because the weekly-audits
+# review reads Actions history, and an unwatched upstream fix is a missed
+# $20/mo decision, not an incident.
+#
+# Needs: secrets.ALERT_WEBHOOK_URL (same channel as the other cron alerts).
+# Run by hand: gh workflow run cloudflare-upstream-watch.yml
+
+on:
+  schedule:
+    # Monday 06:40 UTC — with the other weekly maintenance jobs.
+    - cron: "40 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Check google-gax / protobufjs for the Firestore fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Check upstream packages
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: node scripts/check-cloudflare-upstream.mjs
