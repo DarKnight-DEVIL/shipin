@@ -32,29 +32,44 @@ clear conscience.
 | 13 | Chaos engineering | Provider outage paths are documented (fail-open limiter, fail-closed denylist) but not exercised end to end | A scheduled fault-injection run against staging: Redis outage, provider 5xx, clock skew | The documented degrade behaviour could rot unnoticed | Fold into the existing load-test cadence: one fault-injection scenario per load run | pending |
 | 14 | Pub/Sub, SSE, event bus | No fan-out beyond the outbox; no realtime UI | Real infrastructure work with no consumer | None today — nothing needs it | Keep as Gap until a feature needs it; the outbox covers the only async work | pending |
 
-## Platform decision: Cloudflare Workers migration (2026-12-10)
+## Platform decision: Cloudflare Workers migration (2026-12-10 → 2026-12-11)
 
-The decided migration to Cloudflare Workers free was spiked to completion —
-live deployment (`shipin-web.contact-shipin.workers.dev`), pages rendering
-from the edge, CI smoke gate green — and stopped on one structural blocker:
-**Firestore cannot load on workerd.** google-gax eagerly requires
-`@grpc/proto-loader` at module top level; its protobufjs descriptor building
-uses `Function.apply` codegen, which workerd forbids at request time, and
+The original migration spike (2026-12-10) reached a live Workers deployment
+and a green CI smoke gate, but stopped on one structural blocker:
+**Firestore cannot load on workerd.** google-gax eagerly required
+`@grpc/proto-loader`; its protobufjs descriptor building used
+`Function.apply` codegen, which workerd forbids at request time, and
 OpenNext evaluates externals per-request so the startup-eval window never
-applies. Full story: `docs/CLOUDFLARE-MIGRATION.md`.
+applied. Full story: `docs/CLOUDFLARE-MIGRATION.md`.
 
-**Decision: stay on Vercel Pro for the production app; keep the Workers
-deployment as a standing proof-of-concept.** Options (b) — a Firestore REST
-data-layer rewrite — and (c) — $20/mo — were weighed against the fact that a
-working Firestore data layer is the product itself. The re-open condition is
-upstream: google-gax shipping lazy gRPC, or protobufjs replacing eval-based
-codegen. `cloudflare-upstream-watch.yml` checks weekly and alerts the moment
-either lands; the cutover then resumes from the documented plan in
-`docs/CLOUDFLARE-MIGRATION.md` (secrets → staging domain → Playwright →
-DNS move).
+**2026-12-10 Decision: stay on Vercel Pro for the production app; keep the
+Workers deployment as a standing proof-of-concept.** Options (b) — a
+Firestore REST data-layer rewrite — and (c) — $20/mo — were weighed against
+the fact that a working Firestore data layer is the product itself. The
+re-open condition was upstream: google-gax shipping lazy gRPC, or
+protobufjs replacing eval-based codegen. `cloudflare-upstream-watch.yml`
+checks weekly and alerts the moment either lands; the cutover then resumes
+from the documented plan in `docs/CLOUDFLARE-MIGRATION.md` (secrets →
+staging domain → Playwright → DNS move).
 
 Owner sign-off: ✅ 2026-12-10 (Vercel Pro production, Workers POC live,
 upstream watch active).
+
+**2026-12-11 Decision (re-opened and resolved): production moves to
+Cloudflare Workers free tier.** The structural blocker is fixed by an
+ahead-of-time compilation patch for `@protobufjs/codegen` (build-time
+capture of every generated function, emitted as REAL source, no eval) plus a
+response-body feeder that collects gzip-compressed Node-stream bodies from
+gax's REST transport, decompresses via magic bytes, and drives gax's
+`StreamArrayParser` directly (replacing the broken `stream.pipeline`).
+Verification: 4 regression tests (AOT shapes, behavioral identity, guard,
+script compiles) + live workerd probe against real Firestore returning a
+structured 404. The Admin SDK stays intact; no data-layer rewrite is needed.
+The re-open condition (upstream fix) was met *locally* by this patch.
+`cloudflare-upstream-watch.yml` remains as an informational watch.
+
+Owner sign-off: ✅ 2026-12-11 (Cloudflare Workers production target,
+Vercel Pro decommission pending cutover).
 
 ## Partials upgraded this wave (for the record)
 

@@ -1,7 +1,11 @@
 # Cloudflare Workers + Pages migration audit
 
-Status: **spike scaffolded, runtime verification pending**. This document is
-the evidence-based compatibility audit for moving ShipIN from Vercel to
+Status: **production migration unblocked (2026-12-11)**. The one structural
+wall — Firestore cannot load on workerd — is fixed by the AOT codegen patch
+(see "The wall is broken" below). The cutover plan at the bottom of this
+document is live again; what remains is owner-executed operations work
+(`wrangler login`, secrets, DNS), not code. This document is the
+evidence-based compatibility audit for moving ShipIN from Vercel to
 Cloudflare Workers (via `@opennextjs/cloudflare`), decided in the platform
 discussion of 2026-12. The repo evidence is concrete; where a behaviour is
 assumed it says so.
@@ -219,6 +223,62 @@ at $20/mo. **Recommendation: (c) for a live payments app.** The migration
 proved the runtime, the edge and the build work at $0; but a working
 Firestore data layer is the product itself, and the residual saving does
 not justify a data-layer rewrite.
+
+## The wall is broken (2026-12-11)
+
+The structural blocker is fixed by an **ahead-of-time compilation patch**
+for protobufjs's `@protobufjs/codegen`, combined with a **response-body
+feeder** for gax's REST call sites.
+
+**How it works:**
+
+1. **Build-time AOT capture** (`scripts/cloudflare/patch-protobufjs-codegen.mjs`):
+   runs the exact module-init sequence the worker will run (firebase-admin
+   Firestore with `preferRest: true` against a closed local port), captures
+   every `(scopeParams, source)` pair protobufjs asks codegen to compile,
+   walks every loaded protobuf root and forces `setup()` on every message
+   type, and emits the generated functions as REAL source in
+   `__shipin-aot.js` (`scripts/cloudflare/emit-protobuf-runtime.mjs`).
+   No eval ships in the worker.
+
+2. **Codegen call-site rewrite**: the two `@protobufjs/codegen` finish forms
+   (`Function.apply(null, ...)` and `Function(...)()`) are replaced with
+   `__shipinCodegen(source, scopeNames, scopeValues)`, which looks the
+   source up in the AOT map and falls back to a strict constructor reader
+   that throws loudly on unrecognised shapes. A missing AOT entry is a build
+   bug, never a silent wrong answer.
+
+3. **Response-body feeder** (`__shipinFeedParser`, `__shipinDecodeBuffer`,
+   `__shipinCollectBytes`, `__shipinGunzip` in the same runtime module):
+   gax's REST transport (gaxios, `responseType: 'stream'`) delivers gzip
+   bodies via Node `PassThrough` streams under workerd's `nodejs_compat`
+   layer. The `content-encoding` header is absent. The old approach
+   (checking the header, piping through `DecompressionStream`) failed
+   because the body is a Node stream, not a Web `ReadableStream`, and
+   `stream.pipeline` crashes under workerd when errors propagate
+   ("Cannot set property socket of #<IncomingMessage>"). The new feeder
+   collects the bytes (Node stream via 'data'/'end', or Web stream via
+   `getReader`), gunzips via magic bytes (0x1f 0x8b) using
+   `DecompressionStream`, then either writes to gax's `StreamArrayParser`
+   (replacing `stream.pipeline`) or returns an ArrayBuffer for the unary
+   `response.arrayBuffer()` call site.
+
+**Verification:**
+- 4 regression tests (`scripts/cloudflare/patch-protobufjs-codegen.test.ts`):
+  every generated method shape captured, AOT-built functions
+  behave identically to real codegen, the `__proto__` guard rejects
+  unknown shapes, and the shipped patch script compiles.
+- Local workerd (`wrangler dev --local`) with real `FIREBASE_ADMIN_*`
+  credentials: `/api/tracking/probe-nonexistent-id` returns **404
+  "Shipment not found."** — a structured, application-level response
+  from live Firestore via REST, proving the read path works end-to-end.
+- The Cloudflare build (`npm run cf:build`) patches 8 response-decode
+  sites (2 streaming + 2 unary × 2 gax copies) across server and
+  middleware bundles, plus 18 codegen call sites.
+
+**The upshot**: the Admin SDK stays intact (`preferRest` + AOT patch), no
+data-layer rewrite is needed, and the production deployment can proceed
+to Cloudflare Workers free tier.
 
 ## Cost model (the honest arithmetic)
 
