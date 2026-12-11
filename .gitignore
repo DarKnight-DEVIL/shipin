@@ -114,3 +114,4 @@ apps/web/.pre-commit-tmp.*/
 
 # Local workerd probe artifacts (incl. service account key — never commit)
 probe-*
+.dev.vars.smoke
