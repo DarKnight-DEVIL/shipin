@@ -115,3 +115,9 @@ apps/web/.pre-commit-tmp.*/
 # Local workerd probe artifacts (incl. service account key — never commit)
 probe-*
 .dev.vars.smoke
+
+# Local/staging-only secret files — NEVER commit
+.dev.vars
+.dev.vars.*
+*.dev.vars.smoke
+.dev.vars.smoke
