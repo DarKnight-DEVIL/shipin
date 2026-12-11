@@ -150,29 +150,29 @@ const oldEncoderThrow =
   "                    cancel() { },\n" +
   "                };\n" +
   "            }";
+// NOTE: the parser is constructed LATER in the upstream file (after this
+// catch), so this replacement must not declare one — a second `const
+// streamArrayParser` is a SyntaxError and the patch's own parse check would
+// reject it. Create it lazily inside the streaming branch instead.
 const newEncoderThrow =
-  "            // Construct the parser BEFORE the encoder runs: when requestEncoder\n" +
-  "            // throws synchronously, streaming callers need a real stream to\n" +
-  "            // receive the error. Returning the bare no-op canceller here made\n" +
-  "            // StreamProxy.setStream hand a non-stream to Duplexify.setReadable,\n" +
-  '            // so end-of-stream threw "streamX.on is not a function" and masked\n' +
-  "            // the actual encoder failure.\n" +
-  "            const streamArrayParser = new streamArrayParser_1.StreamArrayParser(rpc);\n" +
   "            let fetchParameters;\n" +
   "            try {\n" +
   "                fetchParameters = requestEncoder(rpc, protocol, servicePath, servicePort, request, numericEnums, minifyJson);\n" +
   "            }\n" +
   "            catch (err) {\n" +
   "                // we could not encode parameters; pass error to the callback,\n" +
-  "                // and for streaming callers also emit it on the parser so the\n" +
-  "                // real failure surfaces through the stream instead of a masked\n" +
-  "                // non-stream TypeError.\n" +
+  "                // and for streaming callers also surface it on a real parser\n" +
+  "                // stream. Returning only the bare no-op canceller made\n" +
+  "                // StreamProxy.setStream hand a non-stream to\n" +
+  "                // Duplexify.setReadable, so end-of-stream threw\n" +
+  '                // "streamX.on is not a function" and masked this failure.\n' +
   "                if (callback) {\n" +
   "                    callback(err);\n" +
   "                }\n" +
   "                if (rpc.responseStream) {\n" +
-  "                    streamArrayParser.emit('error', err);\n" +
-  "                    return streamArrayParser;\n" +
+  "                    const parser = new streamArrayParser_1.StreamArrayParser(rpc);\n" +
+  "                    parser.emit('error', err);\n" +
+  "                    return parser;\n" +
   "                }\n" +
   "                return {\n" +
   "                    cancel() { },\n" +
@@ -206,7 +206,13 @@ function patchFallbackOne(target) {
   const before = fs.readFileSync(target, "utf8");
   let data = before;
 
-  if (data.includes("streaming callers also emit it on the parser")) {
+  // Either wording means a previous run already fixed this file: the earlier
+  // patch moved the parser declaration up (and would now produce a duplicate),
+  // so treat that shape as applied too rather than re-patching it.
+  const fallbackApplied =
+    data.includes("surface it on a real parser") ||
+    data.includes("streaming callers also emit it on the parser");
+  if (fallbackApplied) {
     console.log(
       `patch-google-gax-streaming-retry-bound: ${target} fallback-stub fix already applied, skipping`
     );
