@@ -109,7 +109,9 @@ export function redactSentryEvent<T extends SentryEventLike>(
   if (event.exception?.values) {
     event.exception.values = event.exception.values.map((value) => ({
       ...value,
-      value: value.value ? redact(String(value.value).slice(0, 1000)) : value.value,
+      value: value.value
+        ? redact(String(value.value).slice(0, 1000))
+        : value.value,
     }));
   }
 

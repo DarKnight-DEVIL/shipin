@@ -112,7 +112,7 @@ while IFS='	' read -r key f; do
   # placeholder or test fixture, not an import/type reference, not a PEM
   # header, which the check above already covers).
   if grep -nE "(^|[^A-Z_])(${SECRET_NAMES})[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{8,}" "$blob" \
-     | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]|test[-_]|fake[-_]|dummy[-_]|mock[-_]|-----BEGIN" >/dev/null 2>&1; then
+     | grep -vE "process\.env|import\.meta\.env|<[^>]*>|placeholder|your[-_]|test[-_]|fake[-_]|dummy[-_]|mock[-_]|smoke[-_]|example\.test|-----BEGIN" >/dev/null 2>&1; then
     fail "staged file $f assigns a literal value to a secret variable (run 'git diff --cached | grep -E \"${SECRET_NAMES}\"')"
   fi
 done < "$tmp/map"

@@ -21,14 +21,12 @@ const SCRIPT = "scripts/check-production-env.ts";
  * Hard-coding it here would make the suite fail on a legitimate domain move and
  * pass on a copy-paste of a stale host, which is the bug these cases cover.
  */
-const CANONICAL = (
-  /SITE_URL_FALLBACK\s*=\s*["']([^"']+)["']/.exec(
-    readFileSync(
-      path.resolve(__dirname, "../../../../../packages/config/src/site.ts"),
-      "utf8"
-    )
-  ) ?? []
-)[1];
+const CANONICAL = (/SITE_URL_FALLBACK\s*=\s*["']([^"']+)["']/.exec(
+  readFileSync(
+    path.resolve(__dirname, "../../../../../packages/config/src/site.ts"),
+    "utf8"
+  )
+) ?? [])[1];
 
 /** Everything a production boot needs, except what a case removes. */
 const COMPLETE_ENV: Record<string, string> = {
@@ -180,7 +178,9 @@ describe("check:production-env", () => {
     });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("APP_URL points at https://shipin-psi.vercel.app");
+    expect(result.stderr).toContain(
+      "APP_URL points at https://shipin-psi.vercel.app"
+    );
     expect(result.stderr).toContain(CANONICAL);
   });
 

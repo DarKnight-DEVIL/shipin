@@ -153,7 +153,6 @@ export default function RootLayout({
 
         <CookieBanner />
         <ClientErrorReporter />
-
       </body>
     </html>
   );

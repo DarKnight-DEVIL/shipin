@@ -57,9 +57,7 @@ export function getClientIp(request: Request): string | null {
   const behindProxy = process.env.TRUST_PROXY === "1";
 
   if (isCloudflareWorkers()) {
-    const connectingIp = firstAddress(
-      request.headers.get("cf-connecting-ip")
-    );
+    const connectingIp = firstAddress(request.headers.get("cf-connecting-ip"));
     if (connectingIp) return connectingIp;
 
     // Cloudflare appends the caller to this chain at its edge, so the nearest

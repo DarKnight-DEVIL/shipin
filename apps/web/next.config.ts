@@ -82,9 +82,8 @@ const nextConfig: NextConfig = {
   // the build token ever reaching the Worker. `NEXT_PUBLIC_*` is replaced by
   // Next at build time; the server and client bundles both see the value.
   env: {
-    NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED: process.env.SENTRY_AUTH_TOKEN?.trim()
-      ? "1"
-      : "",
+    NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED:
+      process.env.SENTRY_AUTH_TOKEN?.trim() ? "1" : "",
   },
   // Vercel builds Next.js itself and runs one function per route, so it must
   // not get standalone output. Standalone is for the targets that run a single

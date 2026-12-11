@@ -635,7 +635,9 @@ async function reportToSentry(
     // A disabled or misconfigured SDK must not turn one broken request into two.
     logger.warn("Could not send an error to Sentry", {
       error:
-        captureError instanceof Error ? captureError.message : String(captureError),
+        captureError instanceof Error
+          ? captureError.message
+          : String(captureError),
     });
   }
 }

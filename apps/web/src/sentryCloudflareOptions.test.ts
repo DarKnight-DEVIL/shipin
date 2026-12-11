@@ -10,7 +10,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { cloudflareSentryOptions, dsnFingerprint } from "./sentryCloudflareOptions";
+import {
+  cloudflareSentryOptions,
+  dsnFingerprint,
+} from "./sentryCloudflareOptions";
 
 describe("cloudflareSentryOptions", () => {
   it("disables the client when no DSN is set", () => {
@@ -21,7 +24,9 @@ describe("cloudflareSentryOptions", () => {
   });
 
   it("enables the client when a DSN is set", () => {
-    const options = cloudflareSentryOptions({ SENTRY_DSN: "https://key@sentry.io/1" });
+    const options = cloudflareSentryOptions({
+      SENTRY_DSN: "https://key@sentry.io/1",
+    });
 
     expect(options.dsn).toBe("https://key@sentry.io/1");
     expect(options.enabled).toBe(true);
@@ -101,7 +106,10 @@ describe("cloudflareSentryOptions", () => {
       // type carries more, so go through `unknown` rather than faking them.
     } as unknown as Parameters<typeof beforeSend>[0];
 
-    const result = await beforeSend(event, {} as Parameters<typeof beforeSend>[1]);
+    const result = await beforeSend(
+      event,
+      {} as Parameters<typeof beforeSend>[1]
+    );
 
     expect(result).not.toBeNull();
     if (!result) throw new Error("beforeSend dropped the event");

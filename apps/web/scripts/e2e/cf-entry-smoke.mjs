@@ -244,7 +244,9 @@ async function main() {
       response.end('{"id":"smoke"}');
     });
   });
-  await new Promise((resolve) => sentryReceiver.listen(SENTRY_PORT, "127.0.0.1", resolve));
+  await new Promise((resolve) =>
+    sentryReceiver.listen(SENTRY_PORT, "127.0.0.1", resolve)
+  );
 
   rmSync(LOG, { force: true });
 

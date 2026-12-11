@@ -31,8 +31,6 @@ export interface SentryWorkerEnv {
   NODE_ENV?: string;
 }
 
-
-
 /** First 8 hex of a SHA-256, comparable without exposing the DSN itself. */
 export function dsnFingerprint(dsn: string | undefined): string {
   const trimmed = dsn?.trim();

@@ -41,17 +41,14 @@ import openNextWorker from "./.open-next/worker.js";
 function stampBoot(env: SentryWorkerEnv): void {
   const dsn = env.SENTRY_DSN?.trim();
 
-  (globalThis as { __SHIPIN_SENTRY_BOOT__?: unknown })
-    .__SHIPIN_SENTRY_BOOT__ = {
-    initialized: Boolean(dsn),
-    dsnFingerprint: dsnFingerprint(dsn),
-  };
+  (globalThis as { __SHIPIN_SENTRY_BOOT__?: unknown }).__SHIPIN_SENTRY_BOOT__ =
+    {
+      initialized: Boolean(dsn),
+      dsnFingerprint: dsnFingerprint(dsn),
+    };
 }
 
-export default Sentry.withSentry(
-  (env: SentryWorkerEnv) => {
-    stampBoot(env);
-    return cloudflareSentryOptions(env);
-  },
-  openNextWorker
-);
+export default Sentry.withSentry((env: SentryWorkerEnv) => {
+  stampBoot(env);
+  return cloudflareSentryOptions(env);
+}, openNextWorker);

@@ -1006,7 +1006,8 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               For privacy-related questions, data access requests, grievances,
               or to report a concern, use the support feature in your account
-              dashboard (https://shipin-web.contact-shipin.workers.dev/support) or email us at{" "}
+              dashboard (https://shipin-web.contact-shipin.workers.dev/support)
+              or email us at{" "}
               <a
                 href="mailto:contact.shipin@gmail.com"
                 className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"

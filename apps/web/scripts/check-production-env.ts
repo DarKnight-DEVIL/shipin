@@ -47,9 +47,7 @@ function readCanonicalOrigin(): string | null {
       path.join(ROOT, "../../packages/config/src/site.ts"),
       "utf8"
     );
-    return (
-      /SITE_URL_FALLBACK\s*=\s*["']([^"']+)["']/.exec(source)?.[1] ?? null
-    );
+    return /SITE_URL_FALLBACK\s*=\s*["']([^"']+)["']/.exec(source)?.[1] ?? null;
   } catch {
     return null;
   }
