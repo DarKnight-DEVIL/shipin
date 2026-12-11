@@ -77,6 +77,50 @@ describe("strictScriptSrc", () => {
   });
 });
 
+describe("public/_headers", () => {
+  const headersFile = readFileSync(
+    path.resolve(__dirname, "..", "..", "public", "_headers"),
+    "utf8"
+  );
+
+  function headerValue(name: string): string | undefined {
+    const match = headersFile.match(new RegExp(`^\\s{2}${name}: (.*)$`, "m"));
+    return match?.[1]?.trim();
+  }
+
+  it("carries the production CSP verbatim, so the asset policy cannot drift", () => {
+    // Prerendered pages are served from the assets directory on Cloudflare,
+    // where proxy.ts never runs — the injected meta CSP (script-src only)
+    // becomes the page's only policy and blob: workers fall back to
+    // script-src and break. public/_headers re-applies the full production
+    // CSP; if getProductionCSP() changes and this copy does not, the edge
+    // policy silently narrows. The browser intersects header and meta, so
+    // script-src stays strict while worker-src blob: survives.
+    expect(headerValue("Content-Security-Policy")).toBe(getProductionCSP());
+  });
+
+  it("mirrors the SECURITY_HEADERS proxy.ts sets on dynamic responses", () => {
+    expect(headerValue("Referrer-Policy")).toBe(
+      "strict-origin-when-cross-origin"
+    );
+    expect(headerValue("X-Frame-Options")).toBe("DENY");
+    expect(headerValue("X-Content-Type-Options")).toBe("nosniff");
+    expect(headerValue("X-XSS-Protection")).toBe("0");
+    expect(headerValue("Strict-Transport-Security")).toBe(
+      "max-age=31536000; includeSubDomains; preload"
+    );
+  });
+
+  it("restates the /_next/static cache contract next.config headers() sets", () => {
+    const staticBlock = headersFile
+      .slice(headersFile.indexOf("/_next/static/*"))
+      .trim();
+    expect(staticBlock).toContain(
+      "Cache-Control: public, max-age=31536000, immutable"
+    );
+  });
+});
+
 describe("PayPal script-src exemptions", () => {
   it("matches the injector's copy", () => {
     expect(injectorList("PAYPAL_ROUTES")).toEqual([...PAYPAL_SCRIPT_ROUTES]);

@@ -1,0 +1,27 @@
+# https://developers.cloudflare.com/workers/static-assets/headers
+#
+# Prerendered pages are served straight from the assets directory on
+# Cloudflare, so the security headers proxy.ts sets on dynamic responses
+# never reach them - the injected meta CSP (script-src only) becomes the
+# page only policy, and blob: workers (PayPal SDK, reCAPTCHA) fall back
+# to script-src and get blocked. This file re-applies the full production
+# CSP on every asset-served response; the browser intersects it with the
+# meta policy, which keeps script-src strict while worker-src blob:
+# survives. The CSP line MUST match getProductionCSP() in
+# src/lib/securityHeaders.ts - injectStaticCsp.test.ts fails on drift.
+#
+# Dynamic routes are served by the worker (proxy.ts sets its own CSP with
+# a nonce), and _headers only applies to asset responses, so this does not
+# fight the nonce policy.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://js.paypal.com https://www.paypal.com; img-src 'self' blob: data: https://*.r2.cloudflarestorage.com https://lh3.googleusercontent.com https://www.gstatic.com https://www.paypalobjects.com; font-src 'self'; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://graph.facebook.com https://www.google.com https://www.google.com/recaptcha/ https://www.googletagmanager.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com wss://*.firebaseio.com wss://*.firebasedatabase.app; worker-src 'self' blob:; media-src 'self'; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://apis.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint'; report-uri /api/csp-report; upgrade-insecure-requests
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  X-XSS-Protection: 0
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+
+# Matches next.config.ts headers() - assets bypass next.config headers(),
+# so the immutable cache contract is restated for the edge.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
