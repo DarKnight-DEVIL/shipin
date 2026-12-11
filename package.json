@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "preinstall": "node scripts/check-package-manager.mjs",
+    "postinstall": "node scripts/patches/patch-google-gax-streaming-retry-bound.cjs",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "start": "npm run start --workspace=@shipin/web",
