@@ -298,7 +298,17 @@ async function runOnce(runIndex) {
     const results = [];
     for (const [label, urlPath, expected] of checks) {
       try {
-        const result = await fetchWithTimeout(`${BASE}${urlPath}`, 30_000);
+        /*
+         * /api/health gets 120s, not 30s: in the smoke env the placeholder
+         * Firebase credentials are rejected by Google, and gax retries the
+         * rejected REST read with its own backoff (~34s end to end, measured
+         * 2026-12-11). The check's contract is "answers at all", so a slow
+         * but complete degraded answer is a PASS. The live worker with real
+         * credentials answers in ~2s; this only affects the credential-less
+         * smoke path.
+         */
+        const timeoutMs = urlPath === "/api/health" ? 120_000 : 30_000;
+        const result = await fetchWithTimeout(`${BASE}${urlPath}`, timeoutMs);
         const ok = expected === null ? true : result.status === expected;
         results.push({
           label,
