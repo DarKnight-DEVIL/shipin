@@ -67,6 +67,11 @@ const eslintConfig = defineConfig([
     ".claude/**",
     ".cloud-attachments/**",
     ".freebuff/**",
+    // OpenNext/Cloudflare build output (cf:build): a minified worker bundle
+    // plus the generated .wrangler runtime trees. Linting them OOMs ESLint;
+    // both are gitignored artifacts, never project source.
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 
