@@ -26,8 +26,16 @@ describe("standalone start contract", () => {
   it("serves the traced standalone build, as the Docker image does", () => {
     // The env files are excluded from the traced tree, so the start command has
     // to read them from the app directory instead.
+    //
+    // `cross-env NODE_ENV=production` pins BOTH processes: `.env` sets
+    // NODE_ENV=development and `.env.local` does not override it, so the
+    // standalone server used to boot thinking it was development while the
+    // build had inlined production assumptions — /api/health 500-ed at
+    // request time (the rate limiter refused to run "in production" with a
+    // shared store it could not see). Node's --env-file cannot override a
+    // variable the outer shell already carries, so the pin has to be explicit.
     expect(scripts.start).toBe(
-      `node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && node --env-file-if-exists=.env --env-file-if-exists=.env.local ${STANDALONE_SERVER_ENTRY}`
+      `cross-env NODE_ENV=production node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && cross-env NODE_ENV=production node --env-file-if-exists=.env --env-file-if-exists=.env.local ${STANDALONE_SERVER_ENTRY}`
     );
     // `next start` reads `.next/` and warns that it does not support standalone
     // output, so it exercises a different server than the one that ships.
