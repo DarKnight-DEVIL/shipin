@@ -9,9 +9,26 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SCRIPT = "scripts/check-production-env.ts";
+
+/**
+ * The canonical origin, read from the same constant the script reads.
+ *
+ * Hard-coding it here would make the suite fail on a legitimate domain move and
+ * pass on a copy-paste of a stale host, which is the bug these cases cover.
+ */
+const CANONICAL = (
+  /SITE_URL_FALLBACK\s*=\s*["']([^"']+)["']/.exec(
+    readFileSync(
+      path.resolve(__dirname, "../../../../../packages/config/src/site.ts"),
+      "utf8"
+    )
+  ) ?? []
+)[1];
 
 /** Everything a production boot needs, except what a case removes. */
 const COMPLETE_ENV: Record<string, string> = {
@@ -30,12 +47,14 @@ const COMPLETE_ENV: Record<string, string> = {
   R2_ACCESS_KEY_ID: "test-key-id",
   R2_SECRET_ACCESS_KEY: "test-secret",
   R2_BUCKET_NAME: "test-bucket",
-  APP_URL: "https://example.com",
+  // Both were "https://example.com" before the canonical check existed: a host
+  // the app does not serve, which is exactly what it now refuses.
+  APP_URL: CANONICAL,
   APP_CHECK_ALERT_WEBHOOK_URL: "https://discord.test/webhook",
   // The script imports the env module, which validates these at import time —
   // the same order a boot follows.
   NEXT_PUBLIC_PAYPAL_CLIENT_ID: "test",
-  NEXT_PUBLIC_APP_URL: "https://example.com",
+  NEXT_PUBLIC_APP_URL: CANONICAL,
   NEXT_PUBLIC_FIREBASE_API_KEY: "test",
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "test.firebaseapp.com",
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: "test",
@@ -148,6 +167,58 @@ describe("check:production-env", () => {
 
       expect(result.status, key).toBe(0);
     }
+  });
+
+  it("fails when APP_URL names a retired host", () => {
+    // A half-finished domain move: the server still builds reset links on the
+    // old host while the browser is told the new one. Every presence check
+    // passes, so only the comparison catches it.
+    const result = run({
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "token",
+      APP_URL: "https://shipin-psi.vercel.app",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("APP_URL points at https://shipin-psi.vercel.app");
+    expect(result.stderr).toContain(CANONICAL);
+  });
+
+  it("fails when both variables name the same retired host", () => {
+    // The gap the agreement check left open: two copies of the same wrong value
+    // agree with each other, so only the canonical URL can catch them.
+    const result = run({
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "token",
+      APP_URL: "https://shipin-psi.vercel.app",
+      NEXT_PUBLIC_APP_URL: "https://shipin-psi.vercel.app",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("canonical URL");
+  });
+
+  it("accepts the canonical origin written with a trailing slash", () => {
+    const result = run({
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "token",
+      APP_URL: `${CANONICAL}/`,
+      NEXT_PUBLIC_APP_URL: CANONICAL,
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it("does not compare the two when only APP_URL is set", () => {
+    // A runtime container gets no NEXT_PUBLIC_* values: Next inlines them at
+    // build. Comparing against an absent value would fail every boot.
+    const result = run({
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "token",
+      NEXT_PUBLIC_APP_URL: undefined,
+    });
+
+    expect(result.status).toBe(0);
   });
 
   it("refuses to run a check it would skip outside production", () => {

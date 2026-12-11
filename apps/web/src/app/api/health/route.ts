@@ -328,13 +328,17 @@ export async function GET() {
       sentry: {
         configured: Boolean(serverEnv.SENTRY_DSN),
         release:
-          process.env.SENTRY_RELEASE ??
-          process.env.NEXT_PUBLIC_SENTRY_RELEASE ??
-          process.env.VERCEL_GIT_COMMIT_SHA ??
+          process.env.SENTRY_RELEASE?.trim() ||
+          process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
+          process.env.VERCEL_GIT_COMMIT_SHA?.trim() ||
           "local",
-        // Source maps are only active when SENTRY_AUTH_TOKEN is present at build
-        // time; a DSN without one leaves traces minified but still ingestible.
-        sourceMapsEnabled: Boolean(process.env.SENTRY_AUTH_TOKEN),
+        // Build-time fingerprint only. The auth token is never a Worker
+        // secret or variable, so reading `process.env.SENTRY_AUTH_TOKEN` here
+        // would always report false on Workers. `next.config.ts` inlines this
+        // `NEXT_PUBLIC_*` flag at build when the token was present.
+        sourceMapsEnabled:
+          process.env.NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED === "1",
+
         // Boot diagnostics: `booted` distinguishes "the init module never ran"
         // from "ran with a wrong DSN", and `dsnFingerprint` lets the operator
         // compare the deployed DSN against the known-good value without this

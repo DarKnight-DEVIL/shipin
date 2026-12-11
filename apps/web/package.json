@@ -17,8 +17,9 @@
     "prestart": "node scripts/prepare-standalone.mjs",
     "start": "cross-env NODE_ENV=production node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && cross-env NODE_ENV=production node --env-file-if-exists=.env --env-file-if-exists=.env.local .next/standalone/apps/web/server.js",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit && npm run typecheck:preflight",
+    "typecheck": "tsc --noEmit && npm run typecheck:preflight && npm run typecheck:worker",
     "typecheck:preflight": "tsc --noEmit -p tsconfig.scripts.json",
+    "typecheck:worker": "tsc --noEmit -p tsconfig.worker.json",
     "gen:api-routes": "node scripts/generate-api-route-manifest.mjs",
     "gen:dynamic-routes": "node scripts/generate-dynamic-routes.mjs",
     "gen:api-docs": "node scripts/gen-api-docs.mjs",
@@ -69,8 +70,6 @@
     "@shipin/config": "*",
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
-    "@vercel/analytics": "2.0.1",
-    "@vercel/speed-insights": "2.1.1",
     "axe-core": "4.14.1",
     "firebase": "13.4.0",
     "firebase-admin": "14.5.1",
@@ -95,6 +94,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
     "@next/bundle-analyzer": "16.4.6",
     "@opennextjs/cloudflare": "^1.20.20",
     "@playwright/test": "1.65.1",

@@ -78,6 +78,14 @@ const FIREBASE_AUTH_HELPER_ORIGIN = `https://${
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Inline the source-map flag at build so /api/health can report it without
+  // the build token ever reaching the Worker. `NEXT_PUBLIC_*` is replaced by
+  // Next at build time; the server and client bundles both see the value.
+  env: {
+    NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED: process.env.SENTRY_AUTH_TOKEN?.trim()
+      ? "1"
+      : "",
+  },
   // Vercel builds Next.js itself and runs one function per route, so it must
   // not get standalone output. Standalone is for the targets that run a single
   // traced Node server — the Docker image and `npm start` — and emitting it for
@@ -103,6 +111,17 @@ const nextConfig: NextConfig = {
   // Each file that imports them must have `import 'server-only'` at the top.
   transpilePackages: ["@shipin/config"],
   images: {
+    // Cloudflare Workers has no `sharp`, and no `IMAGES` binding is configured,
+    // so `/_next/image` is a passthrough there: it adds a request and returns
+    // the original bytes. Declaring the images unoptimized makes that explicit
+    // and drops the extra hop. The only remote images are avatars from
+    // lh3.googleusercontent.com and R2 photos whose presigned URLs the optimizer
+    // could never cache anyway (the R2 call sites already set `unoptimized`).
+    //
+    // Decision (before the DNS move, 2026-12-11): keep it free. Revisit with a
+    // Cloudflare Images loader once a custom domain gives us a zone to measure
+    // transforms on - `docs/CLOUDFLARE-MIGRATION.md` records the options.
+    unoptimized: true,
     // AVIF first, WebP next: both are far smaller than the source JPEG/PNG for
     // the same visual quality, which is an LCP win on the photo-heavy request
     // pages. Next falls back to the original format for unsupported browsers.

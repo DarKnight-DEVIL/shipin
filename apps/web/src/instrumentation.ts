@@ -46,11 +46,14 @@ import {
  * continues, and the misconfiguration surfaces through `/api/health`'s
  * degraded status and the cron watchdog - visible, not fatal-per-request.
  */
-function failBoot(error: unknown): never {
+function failBoot(error: unknown): void {
   console.error(error instanceof Error ? error.message : error);
 
   if (isCloudflareWorkers()) {
-    throw error;
+    // Do not throw here. Throwing from register() makes every request fail
+    // (OpenNext turns it into a 500 with no detail). Log the fatal, let boot
+    // continue, and let /api/health report the deployment as degraded.
+    return;
   }
 
   // `process.exit` is Node-only, and this module is compiled for the edge
@@ -221,9 +224,10 @@ export async function register() {
   //
   // Cloudflare Workers exception: under OpenNext the worker reports
   // NEXT_RUNTIME=nodejs, but the Node SDK's OpenTelemetry instrumentation does
-  // not run under workerd — the first smoke test hung boot on it. Sentry on
-  // Workers needs @sentry/cloudflare (tracked in the migration doc); until
-  // then the worker logs errors locally and the browser SDK keeps working.
+  // not run under workerd — the first smoke test hung boot on it. On Workers
+  // the client comes from `worker.ts` instead, which wraps the generated
+  // OpenNext handler with `@sentry/nextjs/cloudflare`; this init stays off
+  // there so the two never both run.
   if (process.env.NEXT_RUNTIME === "nodejs" && !isCloudflareWorkers()) {
     try {
       await import("@/sentry.server.config");
@@ -289,12 +293,10 @@ export async function register() {
  * only sees boot-time and explicitly captured errors - a thrown route error
  * never reaches the tracker.
  *
- * The raw stack is logged before the Sentry hand-off: on Cloudflare Workers
- * the Sentry Node config is gated off (it hangs workerd - see the boot
- * comment above), which made captureRequestError a silent no-op there -
- * every SSR error rendered as Next's generic 500 page with nothing in the
- * logs, which cost the migration spike several experiment cycles. The log
- * line is cheap, and on Workers it is currently the only record.
+ * The raw stack is logged before the Sentry hand-off. On Cloudflare Workers
+ * the client is created by `worker.ts`, not by the Node config, so this hook
+ * is the path that turns a thrown route error into a Sentry event there. The
+ * log line stays cheap and is the fallback when the DSN is unset.
  */
 export function onRequestError(
   error: unknown,

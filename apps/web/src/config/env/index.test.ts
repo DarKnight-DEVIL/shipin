@@ -334,9 +334,54 @@ describe("APP_URL shape", () => {
     vi.stubEnv(STORE_URL, "https://redis.example");
     vi.stubEnv(STORE_TOKEN, "token");
     vi.stubEnv("APP_URL", "https://shipin.app");
+    // The two declarations are compared against each other, so a shape test has
+    // to move both or it would be testing the agreement rule instead.
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://shipin.app");
     const { validateProductionRequiredEnv } = await loadEnvModule();
 
     expect(() => validateProductionRequiredEnv()).not.toThrow();
+  });
+
+  it("rejects an APP_URL that does not match the app's own origin", async () => {
+    setEverythingButStore();
+    vi.stubEnv(STORE_URL, "https://redis.example");
+    vi.stubEnv(STORE_TOKEN, "token");
+    vi.stubEnv("APP_URL", "https://old-host.example");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://shipin.app");
+    const { validateProductionRequiredEnv } = await loadEnvModule();
+
+    expect(() => validateProductionRequiredEnv()).toThrow(/different origins/);
+  });
+
+  it("rejects an APP_URL that is not the canonical origin", async () => {
+    // Both copies set to the same retired host: they agree, so only the
+    // canonical URL catches the half-finished move.
+    setEverythingButStore();
+    vi.stubEnv(STORE_URL, "https://redis.example");
+    vi.stubEnv(STORE_TOKEN, "token");
+    vi.stubEnv("APP_URL", "https://old-host.example");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://old-host.example");
+    const { validateProductionRequiredEnv } = await loadEnvModule();
+
+    expect(() =>
+      validateProductionRequiredEnv({ canonicalOrigin: "https://shipin.app" })
+    ).toThrow(/canonical URL/);
+  });
+
+  it("accepts a loopback APP_URL for the E2E suite, whatever the canonical URL is", async () => {
+    setEverythingButStore();
+    vi.stubEnv(STORE_URL, "https://redis.example");
+    vi.stubEnv(STORE_TOKEN, "token");
+    vi.stubEnv("APP_URL", "http://localhost:3000");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
+    vi.stubEnv("APP_URL_E2E_OPTIONAL", "1");
+    const { validateProductionRequiredEnv } = await loadEnvModule();
+
+    // localhost is never a deployed origin; the CI E2E job runs a production
+    // build there and must not fail the canonical comparison.
+    expect(() =>
+      validateProductionRequiredEnv({ canonicalOrigin: "https://shipin.app" })
+    ).not.toThrow();
   });
 });
 

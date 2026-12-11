@@ -176,6 +176,106 @@ function assertAppUrlShape(): void {
   for (const key of TRUSTED_ORIGIN_ENV) assertTrustedOrigin(key);
 }
 
+/** Options for {@link validateProductionRequiredEnv}. */
+export interface ValidateProductionEnvOptions {
+  /**
+   * The origin the app declares as canonical (`SITE_URL_FALLBACK`).
+   *
+   * Passed in by `scripts/check-production-env.ts`, which can read the constant
+   * from the source tree. It cannot be imported here: this module has to stay
+   * loadable by plain Node without the app's aliases (see the file header), and
+   * a container at runtime has no source tree to read.
+   */
+  canonicalOrigin?: string;
+}
+
+/**
+ * Each declared origin must be the app's canonical one.
+ *
+ * Comparing the two variables only with each other lets a half-finished move
+ * pass: both set to the old host agrees with itself. The canonical URL is the
+ * single committed answer, so a deploy that still names a retired host fails
+ * here instead of emailing reset links to it for a week.
+ *
+ * Loopback is exempt: the E2E suite boots a production build on localhost with
+ * `APP_URL_E2E_OPTIONAL=1`, and localhost is never a deployed origin.
+ */
+function assertAppUrlsAreCanonical(canonicalOrigin?: string): void {
+  if (!canonicalOrigin) return;
+
+  let canonical: string;
+  try {
+    canonical = new URL(canonicalOrigin).origin;
+  } catch {
+    return;
+  }
+
+  for (const key of TRUSTED_ORIGIN_ENV) {
+    const raw = process.env[key]?.trim();
+    if (!raw) continue;
+
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      // Not a URL: the shape check above names that failure.
+      continue;
+    }
+
+    if (isLoopbackHostname(parsed.hostname)) continue;
+    if (parsed.origin === canonical) continue;
+
+    throw new Error(
+      `[ShipIN] FATAL: ${key} points at ${parsed.origin}, but the app's canonical URL is ${canonical}. ` +
+        `A deploy in this state builds emailed links and trusts an origin for a host the app does not serve. ` +
+        `Fix the variable, or update SITE_URL_FALLBACK in packages/config/src/site.ts if the app really has moved.`
+    );
+  }
+}
+
+/**
+ * The two declarations must name the same origin when both are set.
+ *
+ * `APP_URL` builds the password-reset and verification links that leave the
+ * server; `NEXT_PUBLIC_APP_URL` is the origin the browser is told about and the
+ * one the CORS allowlist is folded from. A release that carries an old value in
+ * one and the new host in the other boots cleanly, passes every presence check,
+ * and then emails links to a host the app does not trust — which is how a
+ * half-finished domain move reaches users as a broken reset link instead of a
+ * failed deploy. Each variable is checked correctly on its own, so only a
+ * comparison catches it.
+ *
+ * Absence is not this check's business: a runtime container has no
+ * `NEXT_PUBLIC_*` values (Next inlines them at build), so a missing one must
+ * skip the comparison rather than fail it. Paths and trailing slashes are
+ * dropped: `https://host/` and `https://host` are the same origin.
+ */
+function assertAppUrlsAgree(): void {
+  const server = originOf(process.env.APP_URL);
+  const client = originOf(process.env.NEXT_PUBLIC_APP_URL);
+
+  if (!server || !client || server === client) return;
+
+  throw new Error(
+    `[ShipIN] FATAL: APP_URL and NEXT_PUBLIC_APP_URL name different origins ("${server}" and "${client}"). ` +
+      `APP_URL builds password-reset and verification links; NEXT_PUBLIC_APP_URL is the origin the browser is ` +
+      `told about and the CORS allowlist trusts. Point both at the same host, or links sent to users go to a ` +
+      `host the app does not trust.`
+  );
+}
+
+/** The origin of a URL string, or null when it is absent or unparseable. */
+function originOf(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return null;
+  }
+}
+
 function assertTrustedOrigin(key: (typeof TRUSTED_ORIGIN_ENV)[number]): void {
   const raw = process.env[key]?.trim();
 
@@ -340,10 +440,14 @@ export function isAppAllowedOriginsE2eOptional(): boolean {
   return process.env[APP_ALLOWED_ORIGINS_E2E_OPTIONAL_ENV] === "1";
 }
 
-export function validateProductionRequiredEnv(): void {
+export function validateProductionRequiredEnv(
+  options: ValidateProductionEnvOptions = {}
+): void {
   if (process.env.NODE_ENV !== "production") return;
 
   assertAppUrlShape();
+  assertAppUrlsAreCanonical(options.canonicalOrigin);
+  assertAppUrlsAgree();
   assertAppAllowedOrigins();
   assertHttpsCredentialEndpoints();
   assertNoEmulators();

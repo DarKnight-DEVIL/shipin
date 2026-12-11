@@ -83,20 +83,22 @@ function appOrigins(): string[] {
 }
 
 /**
- * Origins belonging to the Vercel deployment this process is running on.
+ * Origins belonging to the deployment this process is running on.
  *
- * Preview deployments get a generated hostname (`shipin-psi-<hash>-<team>.vercel.app`)
- * that cannot be known ahead of time, so a preview build's own pages were
- * rejected by the origin check: the browser sends `Origin` even on same-origin
- * POSTs, and sign-in failed with CORS_ORIGIN_NOT_ALLOWED.
+ * Preview deployments get a generated hostname that cannot be known ahead of
+ * time, so a preview build's own pages were rejected by the origin check: the
+ * browser sends `Origin` even on same-origin POSTs, and sign-in failed with
+ * CORS_ORIGIN_NOT_ALLOWED.
  *
- * Vercel injects these hosts as system environment variables, so the exact
- * deployment origin is derived instead of guessed. Wildcarding `*.vercel.app`
- * would also accept every unrelated project hosted there, which is not needed
- * to fix preview sign-in.
+ * Vercel injects its hosts as system environment variables, so the exact
+ * deployment origin is derived instead of guessed. Cloudflare does not inject
+ * one, so a Workers deployment sets `DEPLOYMENT_URL` (see DEPLOYMENT.md).
+ * Wildcarding `*.vercel.app` or `*.workers.dev` would accept every unrelated
+ * project hosted there, which is not needed to fix preview sign-in.
  */
-function vercelDeploymentOrigins(): string[] {
+function deploymentOrigins(): string[] {
   const hosts = [
+    process.env.DEPLOYMENT_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
@@ -120,7 +122,7 @@ function allowedOrigins(): string[] {
       ...DEFAULT_ALLOWED_ORIGINS,
       ...firebaseHostingOrigins(),
       ...appOrigins(),
-      ...vercelDeploymentOrigins(),
+      ...deploymentOrigins(),
       ...parseOriginList(process.env.APP_ALLOWED_ORIGINS),
     ])
   );

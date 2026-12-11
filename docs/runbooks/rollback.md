@@ -5,13 +5,17 @@ Short version. Full detail: [OPERATIONS.md §3](../OPERATIONS.md#3-rollback).
 ## Application rollback (fastest, ~1 minute)
 
 ```bash
-vercel rollback                     # promote the previous production deployment
-vercel ls shipin                    # or pick a specific deployment
-vercel promote <deployment-url>     # promote an older one explicitly
+wrangler rollback --name shipin-web          # back to the previous version
+wrangler deployments list --name shipin-web  # see what shipped, newest first
+wrangler versions list --name shipin-web     # pick an older version
+wrangler rollback <version-id> --name shipin-web
 ```
 
-Verify: `curl -s https://shipin-psi.vercel.app/api/health` returns
-`status: "healthy"`, sign-in works, a sandbox payment completes.
+Verify: `curl -s https://shipin-web.contact-shipin.workers.dev/api/health`
+returns HTTP 200, sign-in works, a sandbox payment completes.
+
+During the cutover week Vercel is the second rollback step: point DNS back and
+promote the last good Vercel deployment. After that week it is gone.
 
 ## Code rollback (when the bad change is also in `main`)
 

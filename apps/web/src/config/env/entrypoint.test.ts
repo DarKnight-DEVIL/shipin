@@ -68,6 +68,11 @@ describe("the production-env entrypoints", () => {
       seen.add(file);
 
       for (const specifier of specifiersIn(file)) {
+        // Node built-ins resolve everywhere plain Node runs, so they do not
+        // need the app's aliases or a bundler. `check-production-env.ts` reads
+        // the canonical URL constant with `node:fs`, which is why this matters.
+        if (specifier.startsWith("node:")) continue;
+
         const target = resolveSpecifier(file, specifier);
         if (target) {
           queue.push(target);

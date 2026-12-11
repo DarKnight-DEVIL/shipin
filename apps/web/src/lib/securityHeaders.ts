@@ -97,7 +97,7 @@ const DEV_HMR_SOCKETS =
  */
 export function getDevCSP(): string {
   const base =
-    "'self' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/";
+    "'self' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/";
   const scriptSrc = `script-src ${base} 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; script-src-attr 'none'; `;
 
   return (
@@ -113,7 +113,6 @@ export function getDevCSP(): string {
     "https://www.paypal.com https://www.sandbox.paypal.com " +
     "https://graph.facebook.com https://www.google.com https://www.google.com/recaptcha/ https://www.googletagmanager.com " +
     "https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com " +
-    "https://cdn.vercel-insights.com https://analytics.vercel.com https://va.vercel-scripts.com " +
     // Firebase Realtime Database sockets, then the dev-only transports: HMR on
     // loopback and the local emulator origins.
     "wss://*.firebaseio.com wss://*.firebasedatabase.app " +
@@ -187,7 +186,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
    * permissive CSP from getDevCSP(). This is a fallback for requests that
    * bypass the proxy.
    */
-  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src ${IMAGE_SOURCES}; font-src 'self'; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com https://cdn.vercel-insights.com https://analytics.vercel.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint';`,
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src ${IMAGE_SOURCES}; font-src 'self'; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint';`,
 
   /**
    * Client Hints are deliberately not requested here.
@@ -287,7 +286,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
  * posts off-origin, and an explicit allowlist for the third-party SDKs we load.
  */
 export function getProductionCSP(): string {
-  const scriptSrc = `script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://va.vercel-scripts.com https://www.google.com/recaptcha/; script-src-attr 'none'; `;
+  const scriptSrc = `script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; `;
 
   return (
     "default-src 'self'; " +
@@ -301,7 +300,6 @@ export function getProductionCSP(): string {
     "https://www.paypal.com https://www.sandbox.paypal.com " +
     "https://graph.facebook.com https://www.google.com https://www.google.com/recaptcha/ https://www.googletagmanager.com " +
     "https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com " +
-    "https://cdn.vercel-insights.com https://analytics.vercel.com " +
     // Narrowed from a blanket `wss: https:`: every host the app actually
     // talks to is already listed above, so the wildcard only widened the
     // exfiltration surface. Firebase Realtime Database sockets stay allowed.

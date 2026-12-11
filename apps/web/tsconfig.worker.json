@@ -1,0 +1,26 @@
+{
+  // The Worker entry, checked on its own.
+  //
+  // `worker.ts` cannot join the main project: its import of the generated
+  // `.open-next/worker.js` would make `tsc` follow build output. Here `allowJs`
+  // is off, so that import resolves through the wildcard declaration in
+  // `src/types/opennext-worker.d.ts` and nothing generated is checked.
+  //
+  // `@cloudflare/workers-types` supplies `ExportedHandler` and the
+  // `cloudflare:workers` module that `@sentry/nextjs/cloudflare` imports. The
+  // base config's `types: ["node"]` deliberately excludes ambient packages, so
+  // the Worker runtime types have to be named here.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "types": ["node", "@cloudflare/workers-types"],
+    "noEmit": true
+  },
+  "include": [
+    "worker.ts",
+    "src/sentryCloudflareOptions.ts",
+    "src/lib/sentryEventRedaction.ts",
+    "src/lib/sentryUrlScrub.ts",
+    "src/types/opennext-worker.d.ts"
+  ]
+}

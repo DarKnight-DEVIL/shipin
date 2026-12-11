@@ -47,13 +47,13 @@ describe("applyNonceToCsp", () => {
 
   it("keeps the third-party hosts the app actually loads", () => {
     // strict-dynamic would discard the host list and take PayPal, reCAPTCHA and the
-    // analytics script with it, without making inline scripts any stricter.
+    // Google sign-in script with it, without making inline scripts any stricter.
     const hardened = applyNonceToCsp(csp, "abc123", []);
 
     for (const host of [
       "https://js.paypal.com",
       "https://www.gstatic.com",
-      "https://va.vercel-scripts.com",
+      "https://accounts.google.com",
     ]) {
       expect(hardened).toContain(host);
     }

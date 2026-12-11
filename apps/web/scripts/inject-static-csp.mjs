@@ -62,7 +62,6 @@ const SCRIPT_SOURCES = [
   "https://unpkg.com",
   "https://apis.google.com",
   "https://accounts.google.com",
-  "https://va.vercel-scripts.com",
   "https://www.google.com/recaptcha/",
 ];
 

@@ -6,11 +6,17 @@ Short version. Full detail: [OPERATIONS.md](../OPERATIONS.md).
 
 1. Push to `main`. GitHub Actions runs the gates
    (typecheck, lint, tests + coverage floors, build + bundle budgets,
-   contract checks, secret scan); Vercel deploys the commit.
+   contract checks, secret scan);
+   `.github/workflows/cloudflare-deploy.yml` builds and deploys the commit to
+   Cloudflare Workers.
 2. Watch the run, not the deploy: green CI is the gate.
-3. Verify production: `curl -s https://shipin-psi.vercel.app/api/health | jq`
-   — expect `status: "healthy"`, Sentry `booted: true`, `dsnFingerprint`
-   `d5533633`.
+3. Verify production:
+   `curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq` —
+   expect HTTP 200. `status: "degraded"` is expected while App Check runs in
+   log mode and Sentry is off on Workers; the body names each gap.
+4. Manual deploy (only when CI is blocked): `npm run cf:deploy` from
+   `apps/web`, after `wrangler login`. Say so in the deploy log — an
+   undeclared manual deploy is a commit nobody can trace.
 
 ## After a schema-touching deploy
 
@@ -20,7 +26,7 @@ Run the migration dry-run first, then for real — see
 ## If something is wrong
 
 Roll back now, diagnose later —
-[rollback.md](rollback.md). Vercel keeps every build; a rollback is a
+[rollback.md](rollback.md). Cloudflare keeps every version; a rollback is a
 promotion, not a rebuild.
 
 ## Deploy checklist (schema or money changes)

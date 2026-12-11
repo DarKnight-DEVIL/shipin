@@ -15,13 +15,13 @@ Three verdicts appear throughout, and the distinction is the useful part:
 
 ## 1. Compute, delivery and edge
 
-**Kubernetes — Not used.** Deployment is Vercel serverless. `next.config.ts`
+**Kubernetes — Not used.** Deployment is Cloudflare Workers (OpenNext). `next.config.ts`
 drops `output: "standalone"` when `VERCEL=1` so Vercel's own builder emits one
 function per route instead of running the traced tree as a single process. The
 standalone artefact exists for self-hosting and for `npm start`, and the E2E
 suite drives it (`scripts/e2e-local.mjs`). No cluster, no probes to misconfigure.
 
-**Serverless compute — Delegated (Vercel Functions).** Consequences we design
+**Serverless compute — Delegated (Cloudflare Workers).** Consequences we design
 around rather than fight: no in-memory state survives an invocation, which is
 why rate limits use the shared Redis store and why caches are explicitly
 per-instance and best-effort (`redisRateLimiter.ts`, `trackingSync.ts`).
@@ -39,7 +39,7 @@ that no request may depend on landing on the same instance: MFA sessions carry a
 signed cookie, idempotency claims live in Redis with `SET NX`, and per-instance
 caches are documented as caches, not state.
 
-**CDN — Delegated (Vercel edge), with policy written by hand.** Prerendered
+**CDN — Delegated (Cloudflare edge), with policy written by hand.** Prerendered
 pages ship `s-maxage=31536000` (`proxy.ts`), and every authenticated or
 personalised response is `Cache-Control: no-store` — the API routes set it, and
 `src/proxy.ts` does not add cacheability. The glossary's "user A sees user B's

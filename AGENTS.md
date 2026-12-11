@@ -1,6 +1,6 @@
 # AGENTS.md
 
-ShipIN is a production SaaS: international shopping and forwarding via a Next.js 16 web app, Firebase Auth/Firestore, PayPal, Cloudflare R2, Upstash Redis, and Vercel.
+ShipIN is a production SaaS: international shopping and forwarding via a Next.js 16 web app, Firebase Auth/Firestore, PayPal, Cloudflare R2, Upstash Redis, hosted on Cloudflare Workers.
 
 Before making changes, read:
 

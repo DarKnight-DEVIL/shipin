@@ -32,29 +32,23 @@ clear conscience.
 | 13 | Chaos engineering | Provider outage paths are documented (fail-open limiter, fail-closed denylist) but not exercised end to end | A scheduled fault-injection run against staging: Redis outage, provider 5xx, clock skew | The documented degrade behaviour could rot unnoticed | Fold into the existing load-test cadence: one fault-injection scenario per load run | pending |
 | 14 | Pub/Sub, SSE, event bus | No fan-out beyond the outbox; no realtime UI | Real infrastructure work with no consumer | None today — nothing needs it | Keep as Gap until a feature needs it; the outbox covers the only async work | pending |
 
-## Platform decision: Cloudflare Workers migration (2026-12-10)
+## Platform decision: Cloudflare Workers is the production host (2026-12-11)
 
-The decided migration to Cloudflare Workers free was spiked to completion —
-live deployment (`shipin-web.contact-shipin.workers.dev`), pages rendering
-from the edge, CI smoke gate green — and stopped on one structural blocker:
-**Firestore cannot load on workerd.** google-gax eagerly requires
-`@grpc/proto-loader` at module top level; its protobufjs descriptor building
-uses `Function.apply` codegen, which workerd forbids at request time, and
-OpenNext evaluates externals per-request so the startup-eval window never
-applies. Full story: `docs/CLOUDFLARE-MIGRATION.md`.
+The migration is decided and the blocker is gone. Firestore now runs on workerd
+through the AOT codegen patch and the response-body feeder (ADR 0013), the
+Worker serves production-shaped traffic, and the repository deploys to it from
+`main` (`.github/workflows/cloudflare-deploy.yml`). ADR 0014 records the
+decision; `docs/CLOUDFLARE-MIGRATION.md` holds the cutover checklist.
 
-**Decision: stay on Vercel Pro for the production app; keep the Workers
-deployment as a standing proof-of-concept.** Options (b) — a Firestore REST
-data-layer rewrite — and (c) — $20/mo — were weighed against the fact that a
-working Firestore data layer is the product itself. The re-open condition is
-upstream: google-gax shipping lazy gRPC, or protobufjs replacing eval-based
-codegen. `cloudflare-upstream-watch.yml` checks weekly and alerts the moment
-either lands; the cutover then resumes from the documented plan in
-`docs/CLOUDFLARE-MIGRATION.md` (secrets → staging domain → Playwright →
-DNS move).
+What is left is owner-side and is listed in ADR 0014: App Check enforcement
+(verified in log mode on the Worker, enforced on Vercel), Sentry for Workers,
+the image-optimizer decision, the Resend-only mail path, and repointing the
+cron `PRODUCTION_URL` secret plus the PayPal webhook.
 
-Owner sign-off: ✅ 2026-12-10 (Vercel Pro production, Workers POC live,
-upstream watch active).
+**The Vercel project stays until that list is done and the Worker has run a
+clean week.** Deleting it first removes the rollback path and the crons' target.
+
+Owner sign-off: ✅ 2026-12-11 (Cloudflare production, Vercel rollback-only).
 
 ## Partials upgraded this wave (for the record)
 

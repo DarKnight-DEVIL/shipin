@@ -27,6 +27,7 @@
 
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs/cloudflare";
 import { fetchTrustedWebhook } from "./http";
 import { childLogger } from "./logger";
 import { getSharedRedisClient } from "./redisRateLimiter";
@@ -589,8 +590,59 @@ async function claimAlertSlot(fingerprint: string): Promise<boolean> {
   }
 }
 
+/** Sentry's levels for the severities this module uses. */
+const SENTRY_LEVEL: Record<ErrorSeverity, "fatal" | "error" | "warning"> = {
+  critical: "fatal",
+  error: "error",
+  warning: "warning",
+};
+
 /**
- * Track one failure: log it structured, count it, and page once per window.
+ * Send one tracked event to Sentry as well as to the operator channel.
+ *
+ * The webhook is a page: one line with a code and a message, deduplicated per
+ * window. Sentry is the trace system: the stack, the release, and grouping that
+ * survives across deployments. Payment drift, a failed cron sweep and an MFA
+ * store outage are exactly the failures a human has to diagnose from a stack,
+ * so sending them only to chat meant the first question of every incident —
+ * where in the code — had no answer.
+ *
+ * The event fingerprint becomes the Sentry fingerprint, so one broken code path
+ * is one Sentry issue rather than one per occurrence, and the same identity the
+ * webhook dedupes on is the one grouping fixes itself around.
+ *
+ * Never throws: this runs on error paths (see the module rules).
+ */
+async function reportToSentry(
+  error: unknown,
+  event: TrackedErrorEvent
+): Promise<void> {
+  try {
+    // Use the same Cloudflare adapter as worker.ts uses via Sentry.withSentry.
+    // This ensures the release, dsnFingerprint, and source maps all resolve from
+    // the single Sentry client that the Worker entry point creates per request.
+    Sentry.captureException(error, {
+      level: SENTRY_LEVEL[event.severity],
+      fingerprint: [event.fingerprint],
+      tags: {
+        category: event.category,
+        code: event.code,
+        severity: event.severity,
+      },
+      extra: { ...event.context, occurredAt: event.occurredAt },
+    });
+  } catch (captureError) {
+    // A disabled or misconfigured SDK must not turn one broken request into two.
+    logger.warn("Could not send an error to Sentry", {
+      error:
+        captureError instanceof Error ? captureError.message : String(captureError),
+    });
+  }
+}
+
+/**
+ * Track one failure: log it structured, count it, report it to Sentry, and page
+ * once per window.
  *
  * Never throws. It is called from error paths — an MFA store outage, a failed
  * settlement, a cron job that could not run — and a reporter that throws would
@@ -611,6 +663,11 @@ export async function captureServerError(
     });
 
     await recordCount(event);
+
+    // Before the webhook check: a deployment with no alert channel still has a
+    // Sentry DSN, and losing the stack because chat is unconfigured would be the
+    // same silent gap in a different place.
+    await reportToSentry(error, event);
 
     const webhook = resolveErrorAlertWebhook();
     if (!webhook) return;

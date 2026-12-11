@@ -10,6 +10,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** The SDK is imported statically by the module under test (Cloudflare adapter). */
+const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+
+vi.mock("@sentry/nextjs/cloudflare", () => sentry);
+
 const state = vi.hoisted(() => ({
   redis: null as null | {
     hincrby: ReturnType<typeof vi.fn>;
@@ -48,6 +53,7 @@ import {
 
 beforeEach(() => {
   resetErrorTrackingForTests();
+  sentry.captureException.mockReset();
   state.redis = null;
   vi.stubEnv("ERROR_ALERT_WEBHOOK_URL", "https://hooks.test/errors");
 });
@@ -378,5 +384,91 @@ describe("counts for /api/health", () => {
     await expect(
       readErrorCounts(Date.now(), { sharedOnly: true })
     ).resolves.toBe(null);
+  });
+});
+
+describe("Sentry reporting", () => {
+  it("sends payment drift, cron and MFA failures with the event's identity", async () => {
+    // A webhook message is one line; a stack is what diagnoses the incident.
+    const cases = [
+      {
+        error: new Error("PayPal and Firestore disagree"),
+        options: {
+          category: "payment-drift" as const,
+          severity: "critical" as const,
+          code: "PAYMENT_DRIFT",
+          context: { requestId: "req-1" },
+        },
+      },
+      {
+        error: new Error("the quote sweep did not run"),
+        options: { category: "cron" as const, code: "QUOTE_SWEEP" },
+      },
+      {
+        error: new Error("revocation store unreachable"),
+        options: {
+          category: "mfa-store" as const,
+          severity: "critical" as const,
+          code: "MFA_STORE_DOWN",
+        },
+      },
+    ];
+
+    for (const { error, options } of cases) {
+      sentry.captureException.mockClear();
+      await captureServerError(error, options);
+
+      const event = buildErrorEvent(error, options);
+      const call = sentry.captureException.mock.calls[0];
+
+      expect(call, options.category).toBeDefined();
+      expect(call[0]).toBe(error);
+      expect(call[1]).toMatchObject({
+        fingerprint: [event.fingerprint],
+        tags: {
+          category: options.category,
+          code: event.code,
+          severity: event.severity,
+        },
+      });
+    }
+  });
+
+  it("maps severity onto Sentry's levels", async () => {
+    await captureServerError(new Error("payment drift"), {
+      category: "payment-drift",
+      severity: "critical",
+    });
+
+    expect(sentry.captureException.mock.calls[0][1]).toMatchObject({
+      level: "fatal",
+    });
+  });
+
+  it("still reports to Sentry when no alert webhook is configured", async () => {
+    // The gap this closes: the old code returned before the webhook resolve, so
+    // a deployment with a DSN but no chat channel lost the stack entirely.
+    for (const key of [
+      "ERROR_ALERT_WEBHOOK_URL",
+      "ALERT_WEBHOOK_URL",
+      "APP_CHECK_ALERT_WEBHOOK_URL",
+      "BREACH_ALERT_WEBHOOK_URL",
+    ]) {
+      vi.stubEnv(key, "");
+    }
+
+    await captureServerError(new Error("cron failed"), { category: "cron" });
+
+    expect(sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it("never throws when the Sentry SDK does", async () => {
+    sentry.captureException.mockImplementation(() => {
+      throw new Error("sentry down");
+    });
+
+    await expect(
+      captureServerError(new Error("boom"), { category: "unhandled" })
+    ).resolves.toBeUndefined();
   });
 });

@@ -31,7 +31,7 @@ jobs:
       - name: Verify the target exists
         run: |
           if [ -z "${TARGET_URL// /}" ]; then
-            echo "::error::PRODUCTION_URL is not set. Without it this job would measure nothing and report success. Set it to the deployed origin (e.g. https://shipin-psi.vercel.app)."
+            echo "::error::PRODUCTION_URL is not set. Without it this job would measure nothing and report success. Set it to the deployed origin (e.g. https://shipin-web.contact-shipin.workers.dev)."
             exit 1
           fi
 

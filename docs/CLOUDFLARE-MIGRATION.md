@@ -1,14 +1,57 @@
 # Cloudflare Workers + Pages migration audit
 
-Status: **production migration unblocked (2026-12-11)**. The one structural
-wall — Firestore cannot load on workerd — is fixed by the AOT codegen patch
-(see "The wall is broken" below). The cutover plan at the bottom of this
-document is live again; what remains is owner-executed operations work
-(`wrangler login`, secrets, DNS), not code. This document is the
+Status: **Cloudflare Workers is the production host (2026-12-11, ADR 0014)**.
+The one structural wall — Firestore cannot load on workerd — is fixed by the
+AOT codegen patch (see "The wall is broken" below). This document is the
 evidence-based compatibility audit for moving ShipIN from Vercel to
 Cloudflare Workers (via `@opennextjs/cloudflare`), decided in the platform
 discussion of 2026-12. The repo evidence is concrete; where a behaviour is
 assumed it says so.
+
+## Cutover checklist (2026-12-11)
+
+Done in the repository:
+
+- [x] Worker build and local workerd smoke gate green on Linux CI.
+- [x] Firestore read/write path on workerd (ADR 0013).
+- [x] `@vercel/analytics` and `@vercel/speed-insights` removed — they posted to
+  `/_vercel/*` endpoints that do not exist on Workers.
+- [x] `DEPLOYMENT_URL` accepted by `src/lib/cors.ts`; `SITE_URL_FALLBACK`
+  points at the Worker origin; `apps/web/vercel.json` deleted.
+- [x] `.github/workflows/cloudflare-deploy.yml` deploys `main` to Workers.
+- [x] Docs, runbooks and the ADR index name Cloudflare as production.
+
+Still open, and each one blocks deleting the Vercel project:
+
+- [ ] **App Check enforcement.** The live Worker reports
+  `appCheck.enforced: false`; Vercel reports `true`. Add the Worker host to the
+  Firebase authorized domains and the App Check reCAPTCHA allowlist, then set
+  `APP_CHECK_ENFORCEMENT=true` and redeploy.
+- [ ] **Sentry on Workers.** Done in code: `worker.ts` wraps the OpenNext
+  handler with `@sentry/nextjs/cloudflare` (no new package — the adapter ships in
+  the installed `@sentry/nextjs`), `wrangler.jsonc` `main` points at it, and the
+  redaction/data-collection rules are shared with the Node config in
+  `src/lib/sentryEventRedaction.ts`. Owner step: `wrangler secret put SENTRY_DSN`
+  (plus `SENTRY_ENVIRONMENT=production`, optional `SENTRY_RELEASE`), then check
+  `/api/health` reports `sentry.initialized: true` with a non-empty
+  `dsnFingerprint`. Not yet verified on a live Worker.
+- [ ] **Cron target.** Repoint the `PRODUCTION_URL` repository secret at the
+  Worker origin — 9 workflows call it. They fail loudly when it is unset.
+- [ ] **PayPal webhook.** Point the live webhook at the Worker origin.
+- [x] **Image optimization.** Decided 2026-12-11: `images.unoptimized: true`.
+  Workers has no `sharp` and no `IMAGES` binding, so `/_next/image` was already
+  a passthrough; the flag drops the extra request. Every remote image is an
+  lh3 avatar or a presigned R2 URL the optimizer could not cache. Revisit with a
+  Cloudflare Images custom loader when a custom domain gives us a zone and photo
+  traffic is worth paying for transforms.
+- [ ] **Mail.** `nodemailer` needs raw TCP, so the Worker must run on Resend
+  (`RESEND_API_KEY`).
+- [ ] **DNS move** (`docs/OPERATIONS.md` §4a), staging on a `-staging` Worker,
+  Playwright run against it, 48 h of green crons, then one week of Vercel kept
+  warm before deletion.
+
+`/api/health` on the Worker also reports `degraded` for the India Post tracking
+placeholder — that is a missing env value, not a platform issue.
 
 ## What is already in place on `spike/cloudflare-workers`
 
@@ -131,17 +174,17 @@ any non-green boot.
    a runtime `CONFIG_ERROR`-shaped failure, caught by the existing mailer
    error handling (verify with a test during the spike).
 
-3. **`next/image` optimization.** OpenNext's image optimization needs Cloudflare
-   Images (paid) or a custom loader (e.g. Cloudflare Image Resizing). ShipIN's
-   images are inspection photos in R2; the interim answer is the existing
-   `unoptimized`-style loader or R2+transform worker. Decide before cutover;
-   not a blocker for the smoke test.
+3. **`next/image` optimization.** Resolved before cutover:
+   `images.unoptimized: true`, because the Worker has no image binding and only
+   avatars and presigned R2 URLs use `next/image`. Paid transforms are a later
+   decision, not a blocker.
 
-4. **Sentry needs the Cloudflare SDK.** The Node SDK is gated off on Workers
-   (above). `@sentry/cloudflare` is the supported path for spans/errors on
-   workerd; until it is added, server errors on Workers reach logs but not
-   Sentry, so the error-watch cron's thresholds must not be relied on for a
-   Workers deployment.
+4. **Sentry on Workers.** Resolved in code: `worker.ts` wraps the generated
+   OpenNext handler with `@sentry/nextjs/cloudflare`, so server errors get the
+   Next.js spans and the same redaction contract as Node. The remaining step is
+   the `SENTRY_DSN` secret; without it the Worker reports
+   `sentry.initialized: false` and keeps logging, and the Discord alert path is
+   unchanged.
 5. **`maxDuration` route configs are Vercel-only.** The 14 routes carrying
    `maxDuration` need equivalent wall-clock budgets verified under Workers'
    CPU model. The 10 ms free-plan CPU cap is **per-request compute**, not
@@ -285,7 +328,7 @@ to Cloudflare Workers free tier.
 | Item | Vercel | Cloudflare free |
 | --- | --- | --- |
 | Hosting | Hobby: $0 but non-commercial ToS; Pro: $20/mo | $0, commercial allowed |
-| Image optimization | included | Cloudflare Images = paid; custom loader = $0 |
+| Image optimization | included | images unoptimized (free); Cloudflare Images = paid |
 | CPU cap | generous (Pro) | 10 ms/request on free |
 | egress | included | free, unlimited |
 

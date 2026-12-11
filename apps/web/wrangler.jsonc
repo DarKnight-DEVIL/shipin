@@ -7,7 +7,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shipin-web",
-  "main": ".open-next/worker.js",
+  // Our own entry, not `.open-next/worker.js`: it wraps the generated handler
+  // with Sentry. On Workers the SDK needs the per-request env to build its
+  // client, which only the entry can pass (`worker.ts`).
+  "main": "./worker.ts",
   "compatibility_date": "2026-01-20",
   // nodejs_compat backs the Node API surface firebase-admin and the AWS S3
   // client touch; populating it fully is what the spike smoke test verifies.
@@ -30,7 +33,9 @@
   "observability": {
     "enabled": true,
   },
-  // Secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2 keys)
-  // are set with `wrangler secret put`, mirroring the Vercel env contract in
-  // DEPLOYMENT.md - never in this file, which is committed.
+  // Secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2 keys,
+  // SENTRY_DSN) are set with `wrangler secret put`, mirroring the env contract
+  // in DEPLOYMENT.md - never in this file, which is committed. SENTRY_DSN is
+  // optional: without it the Worker reports `sentry.initialized: false` and
+  // keeps logging plus the Discord alert path.
 }

@@ -109,6 +109,7 @@ apps/web/.pre-commit-tmp.*/
 # Cloudflare spike local artifacts
 .dev.vars
 .wrangler-smoke.log
+.wrangler-entry-smoke.log
 .wrangler/
 .open-next/
 

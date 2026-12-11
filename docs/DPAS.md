@@ -13,11 +13,11 @@ policy's sharing table is a disclosure gap — the three move together.
 
 | Vendor | Relationship | DPA status | Action needed |
 |---|---|---|---|
-| Vercel | Processor (hosting) | DPA published, **plan-gated** | Confirm plan; accept if Pro+ |
+| Vercel | Processor (rollback host, being removed) | DPA published, **plan-gated** | Gone when the project is deleted (ADR 0014) |
 | Google (Firebase/GCP) | Processor (auth, DB, App Check, SMTP) | **Incorporated** into GCP terms | None — applies by use |
 | PayPal | **Independent controller** | N/A — own privacy policy governs | None |
 | Meta (WhatsApp) | Independent controller | Own solution terms | None |
-| Cloudflare | Processor (R2 storage) | DPA part of self-serve agreement | Verify in dashboard |
+| Cloudflare | Processor (hosting, edge, R2 storage) | DPA part of self-serve agreement | Verify in dashboard; it now covers the app host too |
 | Sentry | Processor (errors, replay) | DPA effective on **electronic acceptance** | **Done (2026-12-03)** |
 | Upstash | Processor (rate limiting) | **No published DPA found** | Optional: request one |
 
@@ -32,10 +32,10 @@ policy's sharing table is a disclosure gap — the three move together.
   entering it.
 - Subprocessor changes: list updated at security.vercel.com; change notices
   only reach subscribers who email privacy@vercel.com.
-- **Action:** none for now — the decision is to leave Vercel rather than
-  upgrade (see ADR 0011: Cloudflare ruled out by spike; Oracle free tier is
-  the exit path). Until the migration executes, the DPA gap is documented
-  and bounded. The subprocessor list changes when the host changes.
+- **Action:** leaving rather than upgrading. Production moved to Cloudflare
+  Workers (ADR 0014), whose self-serve DPA covers hosting. Vercel stays only
+  as the rollback host for the cutover week; when the project is deleted this
+  row and the Vercel entry on `/subprocessors` come out together.
 
 ### Google — Firebase Authentication, Firestore, App Check, Gmail SMTP relay
 

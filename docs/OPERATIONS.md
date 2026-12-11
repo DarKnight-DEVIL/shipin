@@ -353,7 +353,7 @@ vercel ls shipin                    # or pick a specific deployment
 vercel promote <deployment-url>     # promote an older one explicitly
 ```
 
-Verify afterwards: `curl -s https://shipin-psi.vercel.app/api/health` returns
+Verify afterwards: `curl -s https://shipin-web.contact-shipin.workers.dev/api/health` returns
 `status: "healthy"`, sign-in works, and a sandbox payment completes.
 
 ### Code rollback (when the bad change is also in `main`)
@@ -436,8 +436,8 @@ what is wired and what is still missing.
 | Signal | Where | Coverage |
 |---|---|---|
 | App Check rejection spikes | `src/lib/appCheckMetrics.ts` → Discord webhook | reCAPTCHA quota outages |
-| Page views / traffic | `@vercel/analytics` in `src/app/layout.tsx` | audience |
-| Core Web Vitals (real users) | `@vercel/speed-insights` in `src/app/layout.tsx` | front-end latency |
+| Page views / traffic | none in-app; Cloudflare Web Analytics is the option once it is enabled in the dashboard | audience |
+| Core Web Vitals (real users) | the perf-budget workflow; Cloudflare Web Analytics if enabled | front-end latency |
 | Rate-limiter health | `GET /api/health` | Redis reachability + error counts |
 
 ### `/api/health` semantics
@@ -584,7 +584,7 @@ One check, every minute (UptimeRobot free tier allows 5-minute intervals; 1
 minute needs a paid plan), alerting after two consecutive failures:
 
 ```
-GET https://shipin-psi.vercel.app/api/health
+GET https://shipin-web.contact-shipin.workers.dev/api/health
 expect: status 200            AND body.status == "healthy"
 ```
 
@@ -815,7 +815,7 @@ failure direction is no-waiver, so a broken call just means everyone waits.
 ## 6. On-call quick reference
 
 ```bash
-curl -s https://shipin-psi.vercel.app/api/health | jq
+curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq
 vercel logs shipin --since 30m
 vercel rollback                      # last resort, ~30s
 npm run backup:firestore -- --dry-run                 # snapshot path reachable
@@ -831,7 +831,7 @@ unknown, so the session is refused. During a full outage that means every admin 
 locked out, including one who signed in a minute ago. `/api/health` names it:
 
 ```bash
-curl -s https://shipin-psi.vercel.app/api/health | jq .mfaDenylist
+curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq .mfaDenylist
 # { "mode": "closed", "configured": true, "degraded": false, ... }
 ```
 

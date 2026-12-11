@@ -693,13 +693,13 @@ export default function PrivacyPolicyPage() {
               12.3, or India - you have rights over your personal information.{" "}
               <strong>
                 The easiest way to exercise them is self-service, at
-                https://shipin-psi.vercel.app/settings
+                https://shipin-web.contact-shipin.workers.dev/settings
               </strong>
               , where you can view and download your data, edit your profile and
               addresses, change your consent toggles and notification channels,
               and delete your account and data. You can also email us at
               contact.shipin@gmail.com or use the{" "}
-              <a href="https://shipin-psi.vercel.app/support">
+              <a href="https://shipin-web.contact-shipin.workers.dev/support">
                 support feature
               </a>{" "}
               in your account.
@@ -859,7 +859,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className={P}>
               <strong>Exercising US state rights</strong>: visit
-              https://shipin-psi.vercel.app/settings, email
+              https://shipin-web.contact-shipin.workers.dev/settings, email
               contact.shipin@gmail.com, or use the contact details in Section
               18. You may designate an authorised agent, who must provide proof
               of valid authority; we may deny a request we cannot verify. We
@@ -1006,7 +1006,7 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               For privacy-related questions, data access requests, grievances,
               or to report a concern, use the support feature in your account
-              dashboard (https://shipin-psi.vercel.app/support) or email us at{" "}
+              dashboard (https://shipin-web.contact-shipin.workers.dev/support) or email us at{" "}
               <a
                 href="mailto:contact.shipin@gmail.com"
                 className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"

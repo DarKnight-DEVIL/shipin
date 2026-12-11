@@ -29,7 +29,7 @@ Related: `docs/PLAYBOOK.md` (15-layer status), `docs/ARCHITECTURE.md`,
 | 3 | Load balancing | N/A | Vercel routes across function instances | Not self-managed |
 | 4 | Reverse proxies | Partial | `apps/web/src/proxy.ts` — auth-presence, rate limit, CORS, CSP handling | Not a general proxy tier |
 | 5 | API gateways | Partial | `proxy.ts` + `config/routeAuth.ts` + `config/routeClassification.ts` | No gateway product; per-route enforcement |
-| 6 | CI/CD | In place | `.github/workflows/ci.yml`: secret scan, lint/typecheck, build+budget, tests, rules, migrations dry-run | Deploy itself is Vercel's builder |
+| 6 | CI/CD | In place | `.github/workflows/ci.yml`: secret scan, lint/typecheck, build+budget, tests, rules, migrations dry-run | Deploy itself is `.github/workflows/cloudflare-deploy.yml` |
 | 7 | Docker | N/A | `output: "standalone"` + `scripts/prepare-standalone.mjs` for a non-Vercel host | No `Dockerfile` committed |
 | 8 | Kubernetes | N/A | — | Managed platform |
 | 9 | Service discovery | N/A | Provider endpoints from env (`config/env`) | No dynamic registry |

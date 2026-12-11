@@ -4,7 +4,7 @@ International shipping platform for creating shipping requests, receiving quotes
 wallet), and managing warehouse receiving, inspection, storage and delivery — all behind a
 Firebase-authenticated customer portal and an MFA-protected admin console.
 
-> Canonical deployment: <https://shipin-psi.vercel.app>
+> Canonical deployment: <https://shipin-web.contact-shipin.workers.dev>
 
 ## Stack
 

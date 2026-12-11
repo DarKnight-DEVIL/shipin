@@ -8,7 +8,13 @@ function requestWith(headers: Record<string, string>): Request {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
+
+/** Make `isCloudflareWorkers()` true, the way workerd reports itself. */
+function onWorkers() {
+  vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+}
 
 describe("getClientIp", () => {
   it("trusts nothing when neither proxy mode is configured", () => {
@@ -73,6 +79,30 @@ describe("getClientIp", () => {
     ).toBeNull();
   });
 
+  it("uses cf-connecting-ip on Cloudflare Workers", () => {
+    // Production runs on Workers. Without this branch every request shared a
+    // single rate-limit bucket, because no Vercel or proxy variable is set
+    // there.
+    onWorkers();
+
+    expect(
+      getClientIp(
+        requestWith({
+          "cf-connecting-ip": "9.9.9.9",
+          "x-forwarded-for": "1.2.3.4, 9.9.9.9",
+        })
+      )
+    ).toBe("9.9.9.9");
+  });
+
+  it("falls back to the nearest x-forwarded-for hop on Workers", () => {
+    onWorkers();
+
+    expect(
+      getClientIp(requestWith({ "x-forwarded-for": "1.2.3.4, 198.51.100.2" }))
+    ).toBe("198.51.100.2");
+  });
+
   it("ignores cf-connecting-ip, because the deployment does not vouch for it", () => {
     // A browser can send any header. Trusting this one let an attacker rotate
     // it per request and mint a fresh rate-limit bucket every time.
@@ -125,6 +155,12 @@ describe("client IP trust", () => {
     vi.stubEnv("VERCEL", "1");
 
     expect(getClientIpTrust()).toBe("vercel");
+  });
+
+  it("names Cloudflare Workers as the trust boundary", () => {
+    onWorkers();
+
+    expect(getClientIpTrust()).toBe("cloudflare");
   });
 
   it("names an opt-in reverse proxy", () => {

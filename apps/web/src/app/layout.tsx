@@ -9,8 +9,6 @@ import CookieBanner from "@/components/CookieBanner";
 import GlobalGuards from "@/components/GlobalGuards";
 import ClientErrorReporter from "@/components/ClientErrorReporter";
 import { Toaster } from "sonner";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { siteConfig } from "@/config/site";
 import { NOINDEX_ROBOTS } from "@/config/seo";
 
@@ -156,8 +154,6 @@ export default function RootLayout({
         <CookieBanner />
         <ClientErrorReporter />
 
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

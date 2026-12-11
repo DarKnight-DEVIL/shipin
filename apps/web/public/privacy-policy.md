@@ -274,11 +274,11 @@ writing before you order and we will confirm what is in place.
 Depending on where you live - the EEA, the United Kingdom, Switzerland,
 Canada, the United States states listed in Section 12.3, or India - you have
 rights over your personal information. **The easiest way to exercise them is
-self-service, at https://shipin-psi.vercel.app/settings**, where you can view
+self-service, at https://shipin-web.contact-shipin.workers.dev/settings**, where you can view
 and download your data, edit your profile and addresses, change your consent
 toggles and notification channels, and delete your account and data. You can
 also email us at contact.shipin@gmail.com or use the
-[support feature](https://shipin-psi.vercel.app/support) in your account.
+[support feature](https://shipin-web.contact-shipin.workers.dev/support) in your account.
 
 ### 12.1 Rights in the EEA, the United Kingdom and Switzerland
 
@@ -340,7 +340,7 @@ disclosed the categories marked **Yes** above to the service providers listed
 in Section 5, under written processing terms, for the business purposes of
 delivering the service you ordered.
 
-**Exercising US state rights**: visit https://shipin-psi.vercel.app/settings,
+**Exercising US state rights**: visit https://shipin-web.contact-shipin.workers.dev/settings,
 email contact.shipin@gmail.com, or use the contact details in Section 18. You
 may designate an authorised agent, who must provide proof of valid authority;
 we may deny a request we cannot verify. We verify requests against the
@@ -444,7 +444,7 @@ is required for a change, we will ask for it.
 
 For privacy-related questions, data access requests, grievances, or to report
 a concern, use the support feature in your account dashboard
-(https://shipin-psi.vercel.app/support) or email us at
+(https://shipin-web.contact-shipin.workers.dev/support) or email us at
 [contact.shipin@gmail.com](mailto:contact.shipin@gmail.com).
 
 ShipIN

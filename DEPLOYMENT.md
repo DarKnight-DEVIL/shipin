@@ -3,13 +3,30 @@
 > **Operations:** schema migrations, backups/disaster recovery, rollback and
 > monitoring are documented in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
-### Required Vercel Environment Variables
+### Cloudflare Workers (production host)
 
-Set these in your Vercel project settings → Environment Variables:
+Production runs on Cloudflare Workers (`apps/web/wrangler.jsonc`, built by
+`@opennextjs/cloudflare`). `.github/workflows/cloudflare-deploy.yml` builds and
+deploys every push to `main`. A manual deploy is `npm run cf:deploy` from
+`apps/web` after `wrangler login`.
+
+The deploy workflow needs these repository secrets: `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID`, `PRODUCTION_URL`, and the `NEXT_PUBLIC_*` values in the
+table below (the build inlines them).
+
+### Required environment variables
+
+Runtime values live in the Worker. Set each one with
+`wrangler secret put <NAME> --name shipin-web` from `apps/web`; the table below
+is the contract, and `wrangler.jsonc` never holds a secret.
+
+Caller identity for rate limits comes from `cf-connecting-ip`: `src/lib/clientIp.ts`
+detects workerd at runtime, so no `TRUST_PROXY` or `VERCEL` variable is needed
+on Workers, and setting them there is not required.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `NEXT_PUBLIC_APP_URL` | Yes | Production URL (e.g., `https://shipin-psi.vercel.app`) |
+| `NEXT_PUBLIC_APP_URL` | Yes | Production URL (e.g., `https://shipin-web.contact-shipin.workers.dev`) |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Firebase client config |
@@ -40,11 +57,11 @@ write a throwaway emulator instead of live Firestore. The local E2E suite opts
 out with `EMULATOR_GUARD_OPTIONAL=1`.
 
 `NEXT_PUBLIC_FIREBASE_PROJECT_ID` also sets the `/__/auth` rewrite target. A
-Vercel deployment must set it: `next build` fails with
+production deployment must set it: `next build` fails with
 `NEXT_PUBLIC_FIREBASE_PROJECT_ID is required for a production build` when the
-variable is missing. Only an env-less check build outside Vercel (a bare
-`turbo run build` in a sandbox) falls back to `projects.default` in
-`.firebaserc`, logs a warning, and continues; Vercel never takes that fallback.
+variable is missing. Only an env-less check build (a bare `turbo run build` in a
+sandbox) falls back to `projects.default` in `.firebaserc`, logs a warning, and
+continues; the Cloudflare deploy never takes that fallback.
 
 ### Cloudflare R2 bucket setup (required for inspection clip uploads)
 
@@ -121,22 +138,29 @@ does not hold. Run them before promoting a deploy.
    deploying, `/api/health` must report both as `true`. The production host also
    has to be registered on the reCAPTCHA v3 key in Google Cloud Console, or the
    client cannot mint a token and requests fail with `APP_CHECK_FAILED`.
-2. **Firebase authorized domains.** Google sign-in only works on hosts listed in
+2. **The declared URL is the canonical one.** Run `npm run check:production-env`
+   with the deploy's environment. It now compares `APP_URL` and
+   `NEXT_PUBLIC_APP_URL` with `SITE_URL_FALLBACK` in
+   `packages/config/src/site.ts`, so a deploy that still names a retired host
+   fails there instead of emailing reset links to it. Loopback is exempt for the
+   E2E suite. If the app has really moved, update that constant first; the
+   authorized-domains script reads the same line.
+3. **Firebase authorized domains.** Google sign-in only works on hosts listed in
    Firebase Auth. Run `npm run check:authorized-domains` with the production
    `FIREBASE_ADMIN_PROJECT_ID` / `FIREBASE_ADMIN_CLIENT_EMAIL` /
    `FIREBASE_ADMIN_PRIVATE_KEY` and confirm the canonical host appears. The
    script mints a Google access token from that service account, which is why it
    is a pre-deploy step rather than a workflow.
-3. **Turbo remote cache (optional, CI speed).** Create a Vercel token scoped
+4. **Turbo remote cache (optional, CI speed).** Create a Vercel token scoped
    to the team (Vercel dashboard -> Settings -> Tokens) and add it as the
    repository secrets `TURBO_TOKEN` and `TURBO_TEAM`. CI's turbo steps read
    them; unset secrets leave CI on local caching with no behaviour change.
-4. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
+5. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
    configured (Discord, 2026-12-03; delivery verified with a test post): a
    failed scheduled job posts there and writes a job summary. A run with the
    secret unset still emits an `::error::` annotation, so the gap is visible
    if the secret is ever removed.
-4. **Provider contract secrets.** `provider-contract-daily.yml` runs the suites
+6. **Provider contract secrets.** `provider-contract-daily.yml` runs the suites
    in `apps/web/tests/contract/` once a day against the real providers. Both
    jobs *fail* rather than skip when their secrets are missing, because a green
    daily run that verified nothing is the failure mode they exist to catch.
@@ -153,7 +177,7 @@ does not hold. Run them before promoting a deploy.
    rules. App Check verification is exercised by the signed-in staging E2E,
    which exchanges a real debug token with the Firebase project.
 
-5. **Synthetic checkout.** `synthetic-checkout-cron.yml` runs nightly against
+7. **Synthetic checkout.** `synthetic-checkout-cron.yml` runs nightly against
    staging and the PayPal sandbox: it creates a real order, a sandbox buyer
    approves it in a browser, and the app captures and settles it. It *skips*
    with a visible warning until its secrets exist (unlike the provider
@@ -171,7 +195,9 @@ does not hold. Run them before promoting a deploy.
 
 ### Staging environment
 
-A permanent staging deployment exists at **`https://shipin-staging.vercel.app`**
+A permanent staging deployment still lives on Vercel at
+**`https://shipin-staging.vercel.app`** (it moves to a `-staging` Worker after
+the production cutover)
 (repository secret `E2E_STAGING_URL`). It is the target the CI staging jobs run
 against — the signed-in smoke, the admin refund smoke, the security-posture
 assertions — and the one the nightly synthetic checkout captures real sandbox
@@ -220,7 +246,8 @@ explicit rather than wildcarded:
 
 | Host | Role |
 |------|------|
-| `https://shipin-psi.vercel.app` | **Canonical** — use for `NEXT_PUBLIC_APP_URL`, `APP_URL` and links. Also the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
+| `https://shipin-web.contact-shipin.workers.dev` | **Production** — the Worker origin. Use for `NEXT_PUBLIC_APP_URL`, `APP_URL`, `PRODUCTION_URL` and links. Also the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
+| `https://shipin-psi.vercel.app` | **Rollback only** — the old Vercel deployment, kept warm for one week after the DNS move, then deleted |
 | `https://shipin.co` | Intended long-term domain, but it answers **410 Gone** today. Do not make it canonical, and do not use it as a fallback, until hosting is live |
 | `https://shipin-9576a.web.app` | Firebase Hosting alias (secondary, API access only) |
 | `https://shipin-9576a.firebaseapp.com` | Firebase Hosting alias (secondary, API access only) |
@@ -229,13 +256,14 @@ explicit rather than wildcarded:
 - All of the hosts above are accepted by `src/lib/cors.ts`. Add or change hosts
   with `APP_ALLOWED_ORIGINS` (comma-separated) instead of editing code; the
   variable is optional and unset by default.
-- **Preview deployments need no CORS configuration.** Each preview gets a generated
-  hostname, so the allowlist is extended at runtime from the Vercel system
-  variables `VERCEL_URL`, `VERCEL_BRANCH_URL` and
-  `VERCEL_PROJECT_PRODUCTION_URL`. That is deliberately not a `*.vercel.app`
-  wildcard, which would trust every unrelated project hosted there. Note that
-  `NEXT_PUBLIC_APP_URL` stays the canonical domain on previews, so links in
-  emails sent from a preview still point at production.
+- **Deployment hosts need no code edit.** The allowlist is extended at runtime
+  with `DEPLOYMENT_URL` (set it to the host the build runs on) and, for the
+  rollback week, from the Vercel system variables `VERCEL_URL`,
+  `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`. That is deliberately
+  not a `*.workers.dev` or `*.vercel.app` wildcard, which would trust every
+  unrelated project hosted there. Note that `NEXT_PUBLIC_APP_URL` stays the
+  canonical domain on a preview, so links in emails sent from it still point at
+  production.
 - Set both `NEXT_PUBLIC_APP_URL` and `APP_URL` to the canonical domain users
   actually visit. They build verification links and password-reset links, so a
   mismatch sends users to the wrong site.

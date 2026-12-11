@@ -5,10 +5,12 @@ and [§9](../OPERATIONS.md#9-personal-data-breach-response) for data breaches.
 
 ## First 10 minutes
 
-1. **Triage**: `curl -s https://shipin-psi.vercel.app/api/health | jq` —
+1. **Triage**:
+   `curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq` —
    status, Sentry boot, MFA denylist mode, rate limiter health.
-2. **Errors**: Sentry issues for the current release
-   (`VERCEL_GIT_COMMIT_SHA` groups them per deploy).
+2. **Errors**: worker logs in the Cloudflare dashboard (Workers → shipin-web →
+   Logs), plus the error counters in `/api/health`. Until `@sentry/cloudflare`
+   is added, Sentry does not receive server errors from Workers.
 3. **Recent deploys**: if a deploy is the likely cause,
    [roll back](rollback.md) before diagnosing.
 

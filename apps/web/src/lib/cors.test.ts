@@ -222,6 +222,30 @@ describe("Vercel preview deployments", () => {
   });
 });
 
+describe("Cloudflare deployment host", () => {
+  beforeEach(() => {
+    delete process.env.DEPLOYMENT_URL;
+  });
+
+  it("allows the host named by DEPLOYMENT_URL", () => {
+    // Cloudflare injects no deployment host, so the worker is told its own
+    // origin explicitly; without it every same-origin POST fails the check.
+    process.env.DEPLOYMENT_URL = "https://shipin-web.example.workers.dev";
+
+    expect(isAllowedOrigin("https://shipin-web.example.workers.dev")).toBe(
+      true
+    );
+  });
+
+  it("accepts a bare hostname", () => {
+    process.env.DEPLOYMENT_URL = "shipin-web.example.workers.dev";
+
+    expect(isAllowedOrigin("https://shipin-web.example.workers.dev")).toBe(
+      true
+    );
+  });
+});
+
 describe("getCorsHeaders", () => {
   it("echoes an allowed origin and permits credentials", () => {
     const headers = getCorsHeaders("https://shipin-9576a.web.app");

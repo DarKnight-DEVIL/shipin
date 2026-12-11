@@ -30,6 +30,8 @@ describe("resolveSiteUrl", () => {
   it("falls back to a host that actually serves the app", () => {
     // https://shipin.co answers 410 Gone; a fallback there would put the
     // sitemap, canonicals and OG URLs on a dead domain again.
-    expect(SITE_URL_FALLBACK).toBe("https://shipin-psi.vercel.app");
+          expect(SITE_URL_FALLBACK).toBe(
+        "https://shipin-web.contact-shipin.workers.dev"
+      );
   });
 });

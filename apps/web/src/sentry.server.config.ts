@@ -16,7 +16,10 @@ import * as Sentry from "@sentry/nextjs";
 import { createHash } from "node:crypto";
 
 import { currentRequestId } from "@/lib/requestContext";
-import { scrubUrl } from "@/lib/sentryUrlScrub";
+import {
+  SENTRY_DATA_COLLECTION,
+  redactSentryEvent,
+} from "@/lib/sentryEventRedaction";
 
 const dsn = process.env.SENTRY_DSN;
 
@@ -78,20 +81,8 @@ if (!dsn) {
     // the privacy policy and the replay posture. This is the migration
     // guide's exact "preserve the v10 default" block; do not trim it without
     // re-reading the policy wording.
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: {
-        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-      },
-      httpBodies: [],
-      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-      genAI: { inputs: false, outputs: false },
-      databaseQueryData: false,
-      queues: false,
-      graphQL: { document: false, variables: false },
-    },
+    // Shared with the Worker entry; see `lib/sentryEventRedaction.ts`.
+    dataCollection: SENTRY_DATA_COLLECTION,
     integrations: [Sentry.httpIntegration()],
     // Profiling stays off. Sentry v11 removed `profilesSampleRate`; session
     // profiling now defaults to `profileSessionSampleRate: 0` and needs the
@@ -101,78 +92,15 @@ if (!dsn) {
     beforeSend(event) {
       if (!event) return null;
 
-      const redact = (text: string) =>
-        text
-          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
-          .replace(
-            /\bBearer\s+[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-            "Bearer [token]"
-          );
-
-      // The server error tracking module already captures the same events and
-      // pages Discord. Do not duplicate the alerting; use Sentry as the trace
-      // system instead. Drop breadcrumb payloads that would carry raw request
-      // bodies or session cookies.
-      if (event.breadcrumbs) {
-        event.breadcrumbs = event.breadcrumbs.map((b) => ({
-          ...b,
-          data: Object.fromEntries(
-            Object.entries(b.data ?? {}).filter(
-              ([key]) =>
-                !/secret|password|token|authorization|cookie|credit|card/i.test(
-                  key
-                )
-            )
-          ),
-        }));
-      }
-
-      if (event.request?.cookies) {
-        event.request.cookies = Object.fromEntries(
-          Object.entries(event.request.cookies).filter(
-            ([key]) =>
-              !/secret|password|token|authorization|cookie|credit|card|_key/i.test(
-                key
-              )
-          )
-        );
-      }
-      if (event.request?.headers) {
-        delete event.request.headers["Authorization"];
-        delete event.request.headers["Cookie"];
-      }
-
-      // API routes such as /api/notifications/unsubscribe carry signed tokens
-      // in the query string; a URL in an event is replayable by anyone who
-      // reads the issue.
-      if (event.request?.url) {
-        event.request.url = scrubUrl(event.request.url);
-      }
-
-      // Preserve the message shape used by /api/health / Discord so a human can
-      // read one incident across both sinks without opening a separate dashboard.
-      if (event.message) {
-        event.message = redact(String(event.message).slice(0, 500));
-      }
-      if (event.exception?.values) {
-        event.exception.values = event.exception.values.map((v) => ({
-          ...v,
-          value: v.value ? redact(String(v.value).slice(0, 1000)) : v.value,
-        }));
-      }
-
-      // Join a Sentry issue to the structured log line for the same request:
-      // both carry the request id, so a human can pivot from one to the other
-      // without opening the platform's raw logs. `currentRequestId` reads the
-      // open AsyncLocalStorage scope synchronously — inside beforeSend that
-      // scope is still live, which is why the correlation lives here on the
-      // server and not in the browser config.
-      event.tags = {
-        ...(event.tags ?? {}),
-        requestId: currentRequestId() ?? "none",
-      };
-
-      return event;
+      /*
+       * The redaction contract lives in `lib/sentryEventRedaction.ts`, shared
+       * with the Worker entry: the deployment's privacy promise must not depend
+       * on which runtime served the request. The request id joins a Sentry issue
+       * to the structured log line for the same request; `currentRequestId`
+       * reads the open AsyncLocalStorage scope synchronously, and inside
+       * beforeSend that scope is still live.
+       */
+      return redactSentryEvent(event, currentRequestId() ?? "none");
     },
   });
 }

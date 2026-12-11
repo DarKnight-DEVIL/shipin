@@ -120,14 +120,14 @@ and has been deleted. If cross-page caching is ever needed, prefer React
 
 ## Operational Layers — Load Balancing, Caching, Read Scaling, Queues, Rate Limiting
 
-Production runs on **Vercel serverless functions** (`apps/web/vercel.json` pins
-`regions: ["bom1"]`), so several classic infrastructure layers are provided by
-the platform rather than by code in this repository. This section records what
-each layer actually is here, where it lives, and the one real gap.
+Production runs on **Cloudflare Workers** (`apps/web/wrangler.jsonc`, built
+with `@opennextjs/cloudflare`), so several classic infrastructure layers are
+provided by the platform rather than by code in this repository. This section
+records what each layer actually is here, where it lives, and the one real gap.
 
 | Layer          | Here                                                                                                                            | Where                                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Load balancing | Vercel's edge network in front of regional, stateless functions                                                                 | `apps/web/vercel.json`, `apps/web/next.config.ts`                                              |
+| Load balancing | Cloudflare's anycast edge in front of stateless worker invocations                                                              | `apps/web/wrangler.jsonc`, `apps/web/open-next.config.ts`                                      |
 | Caching        | **No application read cache.** Redis holds rate limits, idempotency records, the MFA denylist and metrics — never query results | `src/lib/redisRateLimiter.ts`, `src/lib/idempotency.ts`, `src/lib/mfaDenylist.ts`              |
 | Read scaling   | Managed Firestore, cursor-paginated/bounded queries, declared indexes, analytics counters instead of scans                      | `src/lib/adminPagination.ts`, `firestore.indexes.json`, `src/lib/analytics/requestCounters.ts` |
 | Queues         | Transactional outbox + cron drain (not a broker)                                                                                | `notificationOutbox`, `/api/admin/notifications/outbox/drain`                                  |
@@ -135,7 +135,8 @@ each layer actually is here, where it lives, and the one real gap.
 
 ### 1. Load balancing and statelessness
 
-Every route is an independent function invocation behind Vercel's edge. Handlers
+Every route is an independent worker invocation behind Cloudflare's edge.
+Handlers
 hold no session or file state: identity comes from Firebase Auth, data from
 Firestore, R2 and Redis. `next.config.ts` sets `output: "standalone"` **only**
 when `VERCEL` is unset, so the `server.js` that `npm start` runs is the
@@ -145,10 +146,9 @@ Two consequences worth knowing:
 
 - **No process manager.** PM2 cluster mode has nothing to cluster here; there is
   no long-lived Node process to fork. Scaling is per-invocation concurrency.
-- **Single region (`bom1`).** A bad deploy is recovered with `vercel rollback`
-  (a promotion, not a rebuild — see `docs/OPERATIONS.md` §3), not by shifting
-  traffic between regions. Multi-region failover would be a deployment-
-  architecture change, not a configuration tweak.
+- **One worker, served from many locations.** A bad deploy is recovered with
+  `wrangler rollback --name shipin-web` (a version promotion, not a rebuild —
+  see `docs/runbooks/rollback.md`), not by shifting traffic between regions.
 
 ### 2. Caching — the one real gap
 

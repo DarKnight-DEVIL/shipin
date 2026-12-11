@@ -15,10 +15,15 @@ name: Cloudflare Spike Smoke
 #
 # This is a blocking gate as of 2026-12-10: five consecutive green boots on
 # CI after two root causes were fixed (see docs/CLOUDFLARE-MIGRATION.md
-# "Solved — the two 500s"). Nothing is deployed to Cloudflare by this job;
-# Vercel remains the production host.
-## This is the spike's green light, not a deploy: nothing is published to
-# Cloudflare, and Vercel remains the production host.
+# "Solved — the two 500s"). This job publishes nothing: it builds the worker
+# and boots it locally. Production deploys are
+# .github/workflows/cloudflare-deploy.yml.
+#
+# `entry-smoke` is the second half: `worker.ts` wraps the generated handler
+# with `@sentry/nextjs/cloudflare`, and without that wrapper the app still boots
+# and still answers 200 — it just reports `sentry.booted: false` forever. That
+# job builds and boots again on purpose rather than sharing the first job's
+# output, so a flaky multi-run measurement can never mask an entry regression.
 #
 # Failing here is signal: the wrangler log excerpt is printed in the step
 # output so the failure is diagnosable without a local reproduction.
@@ -77,5 +82,45 @@ jobs:
         with:
           name: wrangler-smoke-log
           path: apps/web/.wrangler-smoke.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  entry-smoke:
+    name: Wrapped entry (worker.ts) boots with Sentry
+    # Unproven: must be run by hand until it passes reliably on Linux.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Deliberately no NEXT_PUBLIC_APP_URL here: the build then falls back to
+      # SITE_URL_FALLBACK, which is the origin the entry smoke sets as APP_URL.
+      # A build made against another origin fails that comparison at boot — the
+      # same refusal a misconfigured deploy gets.
+      - name: Build the OpenNext worker
+        working-directory: apps/web
+        run: npm run cf:build
+
+      - name: Smoke the wrapped entry
+        working-directory: apps/web
+        run: node scripts/e2e/cf-entry-smoke.mjs
+
+      - name: Upload the entry smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrangler-entry-smoke-log
+          path: apps/web/.wrangler-entry-smoke.log
           if-no-files-found: ignore
           retention-days: 7

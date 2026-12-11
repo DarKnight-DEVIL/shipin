@@ -17,7 +17,7 @@ Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playb
 - **PDF Generation**: react-pdf/renderer and jspdf (client-side)
 - **3D/Animations**: three.js (dashboard globe, dynamically imported), Framer Motion (page transitions), Motion
 - **UI Components**: Lucide React (icons), Sonner (toasts), yet-another-react-lightbox (gallery)
-- **Analytics**: Vercel Analytics + Speed Insights
+- **Analytics**: none in-app (Vercel Analytics was removed with the host; Cloudflare Web Analytics is the option if page views are wanted)
 
 ## Development Commands
 

@@ -6,7 +6,8 @@
  * Keep this in step with DEPLOYMENT.md → Domains and origins;
  * `npm run check:authorized-domains` reads this constant.
  */
-export const SITE_URL_FALLBACK = "https://shipin-psi.vercel.app";
+export const SITE_URL_FALLBACK =
+  "https://shipin-web.contact-shipin.workers.dev";
 
 /**
  * Canonical origin for metadata, sitemap and OG URLs.

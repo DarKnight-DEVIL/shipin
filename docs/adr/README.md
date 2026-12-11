@@ -30,3 +30,5 @@ that was accepted.
 | [0010](0010-keep-firebase-auth-over-ciam.md) | Keep Firebase Auth; do not adopt a CIAM platform yet | Accepted |
 | [0011](0011-vercel-exit-cloudflare-ruled-out-oracle-path.md) | Vercel exit: Cloudflare ruled out by spike; Oracle free tier is the path | Accepted |
 | [0012](0012-client-admin-boundary-and-admin-write-routes.md) | Client/admin boundary: no cross-audience imports; admin writes behind /api/admin routes | Accepted |
+| [0013](0013-production-cloudflare-workers-aot-firestore.md) | Firestore on workerd via AOT codegen patch; Workers can host production | Accepted |
+| [0014](0014-cloudflare-workers-is-the-production-host.md) | Cloudflare Workers is the production host; Vercel is the rollback path | Accepted |

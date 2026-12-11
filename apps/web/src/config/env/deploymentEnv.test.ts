@@ -14,8 +14,13 @@ const deploymentSource = readFileSync(
   "utf8"
 ).replace(/\r\n/g, "\n");
 
-/* Extract the "Required Vercel Environment Variables" table rows.
-   Each row: | Variable | Required | Description | */
+/* Extract the "Required environment variables" table rows.
+   Each row: | Variable | Required | Description |
+
+   The heading used to name the host ("Required Vercel Environment Variables");
+   the Workers move renamed it, and a fixed host name here turned the whole
+   table into zero rows - every assertion below then passed while checking
+   nothing, which is what the guard test below caught. */
 function rowsIn(
   table: string
 ): Array<{ variable: string; required: string; description: string }> {
@@ -28,7 +33,7 @@ function rowsIn(
   let inTable = false;
 
   for (const line of lines) {
-    if (/^\s*###\s+Required\s+Vercel\s+Environment\s+Variables/.test(line)) {
+    if (/^\s*###\s+Required\b.*environment\s+variables/i.test(line)) {
       inTable = true;
       continue;
     }
@@ -58,7 +63,7 @@ function rowsIn(
     if (
       inTable &&
       /^###/.test(line) &&
-      !/^\s*###\s+Required\s+Vercel\s+Environment/.test(line)
+      !/^\s*###\s+Required\b.*environment\s+variables/i.test(line)
     ) {
       break;
     }

@@ -7,7 +7,7 @@ import { SITE_CONFIG } from "@shipin/config";
  * so the app and the shared workspace packages cannot drift apart.
  *
  * The canonical URL is `NEXT_PUBLIC_APP_URL` at build time, falling back to the
- * host that currently serves the app (`https://shipin-psi.vercel.app`). It used
+ * host that currently serves the app (`https://shipin-web.contact-shipin.workers.dev`). It used
  * to be hardcoded to `https://shipin.co`, which answers 410 Gone — so every
  * sitemap entry, canonical link and OG image URL pointed at a dead domain.
  * `@shipin/config` owns the value; this file only re-exports it so app code has

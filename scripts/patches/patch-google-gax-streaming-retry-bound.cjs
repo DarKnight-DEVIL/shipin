@@ -1,6 +1,6 @@
-// Idempotent patch for google-gax StreamProxy.newStreamingRetryRequest.
+// Idempotent patch for google-gax StreamProxy streaming-call handling.
 //
-// Fixes two failure modes in the fallback streaming-retry loop:
+// Fixes three failure modes, in every bundled google-gax copy:
 //  1. Unbounded retry loop: when the caller supplies neither totalTimeoutMillis
 //     nor maxRetries (e.g. descriptors built straight from proto), the timeout
 //     math collapses to zero, throwIfMaxRetriesOrTotalTimeoutExceeded never
@@ -10,36 +10,69 @@
 //  2. Crash on missing backoffSettings: reading any field off a missing
 //     settings object threw TypeError instead of retrying.
 //     Fix: default the whole object via createDefaultBackoffSettings().
+//  3. "streamX.on is not a function" at eos/Duplexify.setReadable: the
+//     fallback-REST apiCall can hand back a bare canceller object ({ cancel })
+//     instead of a stream (e.g. when requestEncoder throws synchronously).
+//     Handing that to setReadable makes end-of-stream throw, masking the real
+//     encoder error. Fix: in StreamProxy.setStream's REST branch, detect the
+//     non-stream, log a diagnostic (SETSTREAM_NON_STREAM ctor=... keys=...),
+//     swap in a real PassThrough and destroy it with an underlying error so
+//     the true failure surfaces via the stream and _callback.
+//
+// The deploy bundles TWO google-gax copies: the hoisted top-level one and a
+// nested 5.0.4 under @google-cloud/firestore-api (which @google-cloud/firestore
+// actually loads at runtime). Patch every copy that has the streaming module.
 //
 // Run idempotently, e.g. from a postinstall hook:
 //   node scripts/patches/patch-google-gax-streaming-retry-bound.cjs
 // Regression test: scripts/regression/nonretryable-stream-terminates.test.mjs
+// (covers fix 1; fixes 2 and 3 are exercised by the deploy smoke gate, which
+// hits a streaming BatchGetDocuments with newTransaction through workerd)
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
-const target = path.join(
-  __dirname,
-  "..",
-  "..",
-  "node_modules",
-  "google-gax",
-  "build",
-  "src",
-  "streamingCalls",
-  "streaming.js"
-);
-let data;
-try {
-  data = fs.readFileSync(target, "utf8");
-} catch (e) {
+const repoRoot = path.join(__dirname, "..", "..");
+const roots = [
+  path.join(repoRoot, "node_modules"),
+  path.join(
+    repoRoot,
+    "node_modules",
+    "@google-cloud",
+    "firestore-api",
+    "node_modules"
+  ),
+];
+const targets = [];
+for (const root of roots) {
+  const t = path.join(
+    root,
+    "google-gax",
+    "build",
+    "src",
+    "streamingCalls",
+    "streaming.js"
+  );
+  if (fs.existsSync(t)) targets.push(t);
+}
+const fallbackTargets = [];
+for (const root of roots) {
+  const t = path.join(
+    root,
+    "google-gax",
+    "build",
+    "src",
+    "fallbackServiceStub.js"
+  );
+  if (fs.existsSync(t)) fallbackTargets.push(t);
+}
+if (targets.length === 0) {
   console.error(
-    `patch-google-gax-streaming-retry-bound: cannot read ${target}: ${e.message}`
+    "patch-google-gax-streaming-retry-bound: no google-gax streaming.js under any known root; nothing patched"
   );
   process.exit(1);
 }
-
-const before = data;
 
 // Edit 1: default missing backoffSettings + bounded window when neither bound set.
 const oldTotalTimeout =
@@ -62,38 +95,186 @@ const newTotalTimeout =
   "            (retry.backoffSettings.maxRetries === undefined ? 30000 : undefined);\n" +
   "        const maxRetries = retry.backoffSettings.maxRetries ?? undefined;";
 
-const alreadyPatched = data.includes("Guard against an unbounded retry loop");
+// Edit 2: REST branch of setStream — a bare canceller object must not reach
+// setReadable (eos would throw "streamX.on is not a function" and mask the
+// real encoder error). Detect it, log a diagnostic, swap in a real PassThrough
+// and destroy it with an underlying error so the failure surfaces properly.
+const oldRestBranch =
+  "            if (this.rest) {\n" +
+  "                const stream = apiCall(argument, this._callback);\n" +
+  "                this.stream = stream;\n" +
+  "                this.setReadable(stream);\n" +
+  "            }";
+const newRestBranch =
+  "            if (this.rest) {\n" +
+  "                const stream = apiCall(argument, this._callback);\n" +
+  "                // A fallback-REST apiCall can hand back a bare canceller object\n" +
+  "                // ({ cancel }) instead of a stream — e.g. when requestEncoder\n" +
+  "                // throws synchronously and the stub returns early. Handing that\n" +
+  "                // to setReadable makes end-of-stream throw\n" +
+  '                // "streamX.on is not a function", which masks the real encoder\n' +
+  "                // error. Route the underlying error through the stream instead.\n" +
+  "                if (!stream || typeof stream.on !== 'function') {\n" +
+  "                    // Diagnostic probe: identify what the apiCall actually returned.\n" +
+  "                    console.error('SETSTREAM_NON_STREAM ctor=' +\n" +
+  "                        (stream && stream.constructor ? stream.constructor.name : 'null') +\n" +
+  "                        ' keys=' + (stream ? Object.keys(stream).slice(0, 8).join('|') : 'null'));\n" +
+  "                    const underlying = new Error('apiCall returned a non-stream object in the REST branch; the real failure should arrive via _callback or the request encoder');\n" +
+  "                    const readable = new stream_1.PassThrough({ objectMode: true });\n" +
+  "                    this.stream = readable;\n" +
+  "                    this.setReadable(readable);\n" +
+  "                    this.destroy(underlying);\n" +
+  "                    return;\n" +
+  "                }\n" +
+  "                this.stream = stream;\n" +
+  "                this.setReadable(stream);\n" +
+  "            }";
 
-if (alreadyPatched) {
-  console.log(
-    "patch-google-gax-streaming-retry-bound: already applied, skipping"
-  );
-} else if (data.includes(oldTotalTimeout)) {
-  data = data.replace(oldTotalTimeout, newTotalTimeout);
+// Edit 3: fallbackServiceStub — construct StreamArrayParser BEFORE the encoder
+// runs, and on a synchronous requestEncoder throw, emit the real error on the
+// parser and return it (instead of a bare { cancel } object) for streaming
+// RPCs. Otherwise StreamProxy.setStream hands the non-stream to setReadable
+// and end-of-stream throws the masked "streamX.on is not a function".
+const oldEncoderThrow =
+  "            let fetchParameters;\n" +
+  "            try {\n" +
+  "                fetchParameters = requestEncoder(rpc, protocol, servicePath, servicePort, request, numericEnums, minifyJson);\n" +
+  "            }\n" +
+  "            catch (err) {\n" +
+  "                // we could not encode parameters; pass error to the callback\n" +
+  "                // and return a no-op canceler object.\n" +
+  "                if (callback) {\n" +
+  "                    callback(err);\n" +
+  "                }\n" +
+  "                return {\n" +
+  "                    cancel() { },\n" +
+  "                };\n" +
+  "            }";
+const newEncoderThrow =
+  "            // Construct the parser BEFORE the encoder runs: when requestEncoder\n" +
+  "            // throws synchronously, streaming callers need a real stream to\n" +
+  "            // receive the error. Returning the bare no-op canceller here made\n" +
+  "            // StreamProxy.setStream hand a non-stream to Duplexify.setReadable,\n" +
+  '            // so end-of-stream threw "streamX.on is not a function" and masked\n' +
+  "            // the actual encoder failure.\n" +
+  "            const streamArrayParser = new streamArrayParser_1.StreamArrayParser(rpc);\n" +
+  "            let fetchParameters;\n" +
+  "            try {\n" +
+  "                fetchParameters = requestEncoder(rpc, protocol, servicePath, servicePort, request, numericEnums, minifyJson);\n" +
+  "            }\n" +
+  "            catch (err) {\n" +
+  "                // we could not encode parameters; pass error to the callback,\n" +
+  "                // and for streaming callers also emit it on the parser so the\n" +
+  "                // real failure surfaces through the stream instead of a masked\n" +
+  "                // non-stream TypeError.\n" +
+  "                if (callback) {\n" +
+  "                    callback(err);\n" +
+  "                }\n" +
+  "                if (rpc.responseStream) {\n" +
+  "                    streamArrayParser.emit('error', err);\n" +
+  "                    return streamArrayParser;\n" +
+  "                }\n" +
+  "                return {\n" +
+  "                    cancel() { },\n" +
+  "                };\n" +
+  "            }";
+
+let failures = 0;
+for (const target of targets) {
+  try {
+    patchOne(target);
+  } catch (e) {
+    failures++;
+    console.error(
+      `patch-google-gax-streaming-retry-bound: FAILED for ${target}: ${e.message}`
+    );
+  }
+}
+for (const target of fallbackTargets) {
+  try {
+    patchFallbackOne(target);
+  } catch (e) {
+    failures++;
+    console.error(
+      `patch-google-gax-streaming-retry-bound: FAILED for ${target}: ${e.message}`
+    );
+  }
+}
+process.exit(failures > 0 ? 1 : 0);
+
+function patchFallbackOne(target) {
+  const before = fs.readFileSync(target, "utf8");
+  let data = before;
+
+  if (data.includes("streaming callers also emit it on the parser")) {
+    console.log(
+      `patch-google-gax-streaming-retry-bound: ${target} fallback-stub fix already applied, skipping`
+    );
+    return;
+  }
+  if (!data.includes(oldEncoderThrow)) {
+    throw new Error(
+      "fallback encoder-throw target text not found — google-gax version may have changed; refusing to guess"
+    );
+  }
+  data = data.replace(oldEncoderThrow, newEncoderThrow);
   fs.writeFileSync(target, data, "utf8");
-  console.log(
-    "patch-google-gax-streaming-retry-bound: patched newStreamingRetryRequest (bounded retry window + backoffSettings default)"
-  );
-} else {
-  console.error(
-    "patch-google-gax-streaming-retry-bound: target text not found — google-gax version may have changed; refusing to guess. Files patched: 0"
-  );
-  process.exit(1);
+  try {
+    new vm.Script(fs.readFileSync(target, "utf8"), { filename: target });
+    console.log(
+      `patch-google-gax-streaming-retry-bound: patched + parses OK: ${target}`
+    );
+  } catch (e) {
+    fs.writeFileSync(target, before, "utf8");
+    throw new Error(`patched file failed to parse (${e.message}); reverted`);
+  }
 }
 
-// Verify: the patched file must still parse.
-try {
-  require("node:vm").Script = require("node:vm").Script; // noop keeps linters calm
-  new (require("node:vm").Script)(fs.readFileSync(target, "utf8"), {
-    filename: target,
-  });
-  console.log("patch-google-gax-streaming-retry-bound: patched file parses OK");
-} catch (e) {
-  // Restore on failure so a broken node_modules never ships.
-  if (!alreadyPatched && data !== before)
-    fs.writeFileSync(target, before, "utf8");
-  console.error(
-    `patch-google-gax-streaming-retry-bound: patched file failed to parse (${e.message}); reverted`
+function patchOne(target) {
+  const before = fs.readFileSync(target, "utf8");
+  let data = before;
+
+  const retryBoundApplied = data.includes(
+    "Guard against an unbounded retry loop"
   );
-  process.exit(1);
+  const restGuardApplied = data.includes("SETSTREAM_NON_STREAM");
+
+  if (retryBoundApplied && restGuardApplied) {
+    console.log(
+      `patch-google-gax-streaming-retry-bound: ${target} already applied, skipping`
+    );
+    return;
+  }
+
+  if (!retryBoundApplied) {
+    if (!data.includes(oldTotalTimeout)) {
+      throw new Error(
+        "retry-bound target text not found — google-gax version may have changed; refusing to guess"
+      );
+    }
+    data = data.replace(oldTotalTimeout, newTotalTimeout);
+  }
+
+  if (!restGuardApplied) {
+    if (!data.includes(oldRestBranch)) {
+      throw new Error(
+        "REST-branch target text not found — google-gax version may have changed; refusing to guess"
+      );
+    }
+    data = data.replace(oldRestBranch, newRestBranch);
+  }
+
+  fs.writeFileSync(target, data, "utf8");
+
+  // Verify: the patched file must still parse; restore on failure so a broken
+  // node_modules never ships.
+  try {
+    new vm.Script(fs.readFileSync(target, "utf8"), { filename: target });
+    console.log(
+      `patch-google-gax-streaming-retry-bound: patched + parses OK: ${target}`
+    );
+  } catch (e) {
+    fs.writeFileSync(target, before, "utf8");
+    throw new Error(`patched file failed to parse (${e.message}); reverted`);
+  }
 }

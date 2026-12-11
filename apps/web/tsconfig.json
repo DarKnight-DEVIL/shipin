@@ -27,5 +27,9 @@
     "../../packages/*/src/**/*.ts",
     "../../packages/*/src/**/*.tsx"
   ],
-  "exclude": ["node_modules", "scripts"]
+  // `worker.ts` imports `.open-next/worker.js`, which `cf:build` generates. This
+  // project has `allowJs`, so including it here would type-check the generated
+  // bundle. It is checked by `tsconfig.worker.json` instead, with `allowJs` off
+  // and the import declared in `src/types/opennext-worker.d.ts`.
+  "exclude": ["node_modules", "scripts", "worker.ts"]
 }

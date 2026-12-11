@@ -1,0 +1,164 @@
+name: Deploy to Cloudflare Workers
+
+# The production deploy for Cloudflare Workers (ADR 0014).
+#
+# Until this workflow existed, production was whatever someone typed into
+# `wrangler deploy` on their machine - no record of the commit that shipped.
+# Now `main` deploys the same way Vercel used to: after CI, from a commit.
+#
+# Needs repository secrets:
+#   CLOUDFLARE_API_TOKEN           Workers Scripts:Edit + R2 Edit for the account
+#   CLOUDFLARE_ACCOUNT_ID          the account the worker lives in
+#   NEXT_PUBLIC_*                  the client config (readable in the browser bundle)
+#   PRODUCTION_URL                 the deployed origin, for the post-deploy check
+#   SENTRY_AUTH_TOKEN              uploads source maps at build time; without it
+#                                  the build skips the upload (and the deploy
+#                                  warns, it does not go red for this)
+#   SENTRY_ORG / SENTRY_PROJECT    Sentry org and project slugs, required only
+#                                  with SENTRY_AUTH_TOKEN
+#
+# The commit SHA needs no secret: it is `github.sha`, passed to the build as
+# SENTRY_RELEASE. That makes build-time source maps, client/server runtime
+# release, and the health endpoint's `sentry.release` all name one release. A
+# worker secret is not used for it: vars cannot change per request, and
+# `wrangler.jsonc` never holds one.
+#
+# Runtime secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2)
+# are NOT read here. They live in the worker, set with `wrangler secret put`
+# (DEPLOYMENT.md). The build only needs the NEXT_PUBLIC_* values.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - ".github/workflows/cloudflare-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy the worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    env:
+      NEXT_PUBLIC_APP_URL: ${{ secrets.PRODUCTION_URL }}
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
+      NEXT_PUBLIC_PAYPAL_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_PAYPAL_CLIENT_ID }}
+      # Sentry release for every bundle built here, client and server alike.
+      # Value is derived in the job env below, not stored as a secret: it is
+      # the commit that triggers this run. `withSentryConfig` uploads source
+      # maps during `cf:build` when SENTRY_AUTH_TOKEN is present, and
+      # `productionBrowserSourceMaps` is gated on the same token in
+      # `next.config.ts`, so a token-less build emits no source maps at all.
+      SENTRY_RELEASE: ${{ github.sha }}
+      NEXT_PUBLIC_SENTRY_RELEASE: ${{ github.sha }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require the deploy credentials
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -z "$TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$ACCOUNT" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          if [ -z "$NEXT_PUBLIC_FIREBASE_PROJECT_ID" ]; then
+            echo "::error::NEXT_PUBLIC_FIREBASE_PROJECT_ID is required to build: the /__/auth rewrite targets <project>.firebaseapp.com."
+            exit 1
+          fi
+
+      - name: Build the worker
+        working-directory: apps/web
+        run: npm run cf:build
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/web
+          # `--var SENTRY_RELEASE` puts the commit SHA in the Worker env so
+          # `worker.ts` and `/api/health` report the same release name.
+          # `SENTRY_AUTH_TOKEN` is NOT passed: it is build-only and must never
+          # become a Worker variable or secret. `next.config.ts` inlines a
+          # boolean build fingerprint, so `/api/health` can report
+          # sourceMapsEnabled without the token ever reaching the Worker.
+          command: deploy --var SENTRY_RELEASE:${{ github.sha }}
+
+      # No second upload step: `withSentryConfig` already uploads during
+      # `cf:build` when `SENTRY_AUTH_TOKEN` is present (see `next.config.ts`).
+      # A `sentry-cli` step here would upload the same maps twice, under a
+      # hard-coded org/project and a wrong include path.
+
+
+      - name: Verify production health
+        env:
+          TARGET: ${{ secrets.PRODUCTION_URL }}
+          GITHUB_SHA: ${{ github.sha }}
+          HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        run: |
+          if [ -z "$TARGET" ]; then
+            echo "::warning::PRODUCTION_URL is not set; skipped the post-deploy health check."
+            exit 0
+          fi
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 20 "$TARGET/api/health" || true)
+            echo "attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then
+              cat /tmp/health.json
+              python3 - <<'PY'
+          import json, os, sys
+          with open('/tmp/health.json') as f:
+              data = json.load(f)
+          sentry = data.get('sentry') or {}
+          errors = []
+          if sentry.get('release') != os.environ['GITHUB_SHA']:
+              errors.append(f"sentry.release is {sentry.get('release')!r}, expected {os.environ['GITHUB_SHA']}")
+          if sentry.get('booted') is not True:
+              errors.append('sentry.booted is not true')
+          if os.environ.get('HAS_SENTRY_TOKEN') == 'true' and sentry.get('sourceMapsEnabled') is not True:
+              errors.append('sentry.sourceMapsEnabled is not true despite SENTRY_AUTH_TOKEN at build')
+          if errors:
+              for e in errors:
+                  print(f'::error::{e}')
+              sys.exit(1)
+          print('sentry release/booted/sourceMapsEnabled verified from parsed JSON; release=', sentry.get('release'))
+          PY
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::/api/health did not answer 200 after the deploy. Roll back: wrangler rollback --name shipin-web"
+          cat /tmp/health.json || true
+          exit 1
