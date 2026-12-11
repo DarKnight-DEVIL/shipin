@@ -24,7 +24,12 @@
 
 import { pathToFileURL } from "node:url";
 
-import { corsVerdict, preflightRequest, suggestedRule } from "./lib/r2Cors.mjs";
+import {
+  corsVerdict,
+  isPlaceholderR2AccountId,
+  preflightRequest,
+  suggestedRule,
+} from "./lib/r2Cors.mjs";
 
 function argValue(name) {
   const prefix = `--${name}=`;
@@ -48,6 +53,13 @@ async function main() {
   if (!accountId || !bucket) {
     console.error("❌ R2_ACCOUNT_ID and R2_BUCKET_NAME are required.");
     process.exit(1);
+  }
+
+  if (isPlaceholderR2AccountId(accountId)) {
+    console.log(
+      `⏭️  Skipped: R2_ACCOUNT_ID is a placeholder (not a 32-char hex Cloudflare account id), so there is no real bucket endpoint to preflight. Set the real R2 credentials to run this check.`
+    );
+    process.exit(0);
   }
 
   const origin = argValue("origin") ?? process.env.NEXT_PUBLIC_SITE_URL;

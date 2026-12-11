@@ -10,6 +10,21 @@
  */
 
 /** The preflight request for a probe key under the inspection prefix. */
+/**
+ * Whether an R2 account id is a smoke-fixture placeholder rather than a real
+ * Cloudflare account id.
+ *
+ * Real Cloudflare account ids are 32-character hex strings; the local smoke
+ * fixtures seed non-hex placeholders (e.g. `smoke-account-id`) so that
+ * credential-less runs have a value that passes the env shape checks. A
+ * placeholder can never reach a real bucket endpoint — Cloudflare's edge
+ * rejects the SNI with a TLS handshake failure — so the CORS check cannot
+ * mean anything against one and should say so instead of failing.
+ */
+export function isPlaceholderR2AccountId(accountId) {
+  return !/^[0-9a-f]{32}$/i.test(String(accountId));
+}
+
 export function preflightRequest({ accountId, bucket, origin }) {
   return {
     url: `https://${accountId}.r2.cloudflarestorage.com/${bucket}/inspection/probe/probe.mp4`,

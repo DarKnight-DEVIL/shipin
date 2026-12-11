@@ -15,7 +15,7 @@
     "backup:firestore": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/backup/firestore-backup.ts",
     "restore:firestore": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/backup/firestore-restore.ts",
     "prestart": "node scripts/prepare-standalone.mjs",
-    "start": "node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && node --env-file-if-exists=.env --env-file-if-exists=.env.local .next/standalone/apps/web/server.js",
+    "start": "cross-env NODE_ENV=production node --experimental-strip-types --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/start-preflight.ts && cross-env NODE_ENV=production node --env-file-if-exists=.env --env-file-if-exists=.env.local .next/standalone/apps/web/server.js",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && npm run typecheck:preflight",
     "typecheck:preflight": "tsc --noEmit -p tsconfig.scripts.json",

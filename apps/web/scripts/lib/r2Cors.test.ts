@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { corsVerdict, preflightRequest, suggestedRule } from "./r2Cors.mjs";
+import {
+  corsVerdict,
+  isPlaceholderR2AccountId,
+  preflightRequest,
+  suggestedRule,
+} from "./r2Cors.mjs";
 
 const ORIGIN = "https://shipin.example.com";
 
@@ -132,5 +137,29 @@ describe("suggestedRule", () => {
         MaxAgeSeconds: 3600,
       },
     ]);
+  });
+});
+
+describe("isPlaceholderR2AccountId", () => {
+  it("accepts a 32-char hex Cloudflare account id", () => {
+    expect(isPlaceholderR2AccountId("a".repeat(32))).toBe(false);
+    expect(isPlaceholderR2AccountId("0123456789ABCDEF0123456789abcdef")).toBe(
+      false
+    );
+  });
+
+  it("rejects the smoke-fixture placeholders", () => {
+    expect(isPlaceholderR2AccountId("smoke-account-id")).toBe(true);
+    expect(isPlaceholderR2AccountId("smoke-account")).toBe(true);
+  });
+
+  it("rejects non-hex and wrong-length values", () => {
+    expect(isPlaceholderR2AccountId("")).toBe(true);
+    expect(isPlaceholderR2AccountId("z".repeat(32))).toBe(true);
+    expect(isPlaceholderR2AccountId("a".repeat(31))).toBe(true);
+    expect(isPlaceholderR2AccountId("a".repeat(33))).toBe(true);
+    expect(
+      isPlaceholderR2AccountId("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    ).toBe(true);
   });
 });
