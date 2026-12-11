@@ -74,6 +74,25 @@ const IMAGE_SOURCES = [
 ].join(" ");
 
 /**
+ * Hosts the policy may load `<video>` / `<audio>` from.
+ *
+ * A `<video src=...>` is governed by `media-src`, NOT `img-src`; a `<video>`
+ * whose source is not listed here falls back to `default-src 'self'` and the
+ * browser refuses the request. The inspection video on the request detail page
+ * is streamed straight from the R2 presigned URL, so the R2 origin must be
+ * allowed explicitly or the player renders an empty black box.
+ *
+ * `blob:` covers recordings created in-browser (MediaRecorder) before upload;
+ * `'self'` covers any same-origin static demo clips.
+ */
+const MEDIA_SOURCES = [
+  "'self'",
+  "blob:",
+  "https://*.r2.cloudflarestorage.com",
+  "https://*.r2.dev",
+].join(" ");
+
+/**
  * Local sockets for the dev server's own HMR channel.
  *
  * Turbopack keeps its HMR channel on a WebSocket at the dev server origin, and
@@ -120,7 +139,7 @@ export function getDevCSP(): string {
     emulatorConnectSources() +
     "; " +
     "worker-src 'self' blob:; " +
-    "media-src 'self'; " +
+    `media-src ${MEDIA_SOURCES}; ` +
     "frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://apis.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; " +
     "object-src 'none'; " +
     "base-uri 'self'; " +
@@ -186,7 +205,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
    * permissive CSP from getDevCSP(). This is a fallback for requests that
    * bypass the proxy.
    */
-  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src ${IMAGE_SOURCES}; font-src 'self'; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint';`,
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src ${IMAGE_SOURCES}; font-src 'self'; media-src ${MEDIA_SOURCES}; connect-src 'self' https://api-m.sandbox.paypal.com https://api-m.paypal.com https://*.googleapis.com https://firestore.googleapis.com https://firebase.googleapis.com wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-to 'csp-endpoint'; `,
 
   /**
    * Client Hints are deliberately not requested here.
@@ -307,7 +326,7 @@ export function getProductionCSP(): string {
     emulatorConnectSources() +
     "; " +
     "worker-src 'self' blob:; " +
-    "media-src 'self'; " +
+    `media-src ${MEDIA_SOURCES}; ` +
     `frame-src 'self' https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://accounts.google.com https://apis.google.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com; ` +
     "object-src 'none'; " +
     "base-uri 'self'; " +

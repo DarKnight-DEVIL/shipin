@@ -395,6 +395,42 @@ describe("createSecureCookieHeader", () => {
   });
 });
 
+describe("media-src", () => {
+  // The inspection video on the request detail page streams straight from the
+  // R2 presigned URL. `media-src` governs <video>/<audio> and does NOT inherit
+  // from img-src, so leaving it at 'self' renders a black player on the real
+  // deployment while every photo above it still loads. That failure shipped
+  // once; this test is the guard against a second time.
+  it("allows the R2 origin the inspection video streams from", async () => {
+    const { getProductionCSP: prodCsp } = await importWithEnv({
+      isDevelopment: false,
+      isProduction: true,
+    });
+
+    expect(cspSources(prodCsp(), "media-src")).toContain(
+      "https://*.r2.cloudflarestorage.com"
+    );
+  });
+
+  it("keeps blob: so an in-browser recording can be previewed", async () => {
+    const { getProductionCSP: prodCsp } = await importWithEnv({
+      isDevelopment: false,
+      isProduction: true,
+    });
+
+    expect(cspSources(prodCsp(), "media-src")).toContain("blob:");
+  });
+
+  it("names media hosts instead of allowing every https origin", async () => {
+    const { getProductionCSP: prodCsp } = await importWithEnv({
+      isDevelopment: false,
+      isProduction: true,
+    });
+
+    expect(cspSources(prodCsp(), "media-src")).not.toContain("https:");
+  });
+});
+
 describe("CSP source lists", () => {
   it("never repeats a source inside one directive", () => {
     // getDevCSP listed https://www.gstatic.com twice in script-src. Nothing
