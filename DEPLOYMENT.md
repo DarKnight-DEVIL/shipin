@@ -14,6 +14,16 @@ The deploy workflow needs these repository secrets: `CLOUDFLARE_API_TOKEN`,
 `CLOUDFLARE_ACCOUNT_ID`, `PRODUCTION_URL`, and the `NEXT_PUBLIC_*` values in the
 table below (the build inlines them).
 
+> **`wrangler deploy` reads `apps/web/.dev.vars`.** In this repo it hands off to
+> `opennextjs-cloudflare deploy`, which logs `Using secrets defined in .dev.vars`
+> and applies those values to the deployed Worker. That file is local-dev
+> scaffolding full of `[TODO: paste real value]` placeholders, so a deploy made
+> from a workstation can change production behaviour that has nothing to do with
+> the code being shipped — this is how `APP_CHECK_ENFORCEMENT` was flipped to
+> `true` on staging and every synthetic checkout started failing App Check with
+> `audience-mismatch`. Keep `.dev.vars` in sync with the intended posture, and
+> prefer the CI deploy workflow, which has no `.dev.vars`.
+
 ### Required environment variables
 
 Runtime values live in the Worker. Set each one with
