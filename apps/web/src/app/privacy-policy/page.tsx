@@ -406,10 +406,10 @@ export default function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3">Vercel</td>
-                    <td className="px-4 py-3">Hosting and analytics</td>
+                    <td className="px-4 py-3">Staging environment</td>
                     <td className="px-4 py-3">
-                      Pages requested, request metadata (IP, user agent),
-                      aggregated analytics
+                      Staging and test data only. Production customer data is
+                      processed on Cloudflare, not Vercel.
                     </td>
                   </tr>
                   <tr>
@@ -519,13 +519,13 @@ export default function PrivacyPolicyPage() {
           <section id="analytics" className="mb-12">
             <h2 className={H2}>8. Analytics and Session Replay</h2>
             <p className={P}>
-              We use <strong>Vercel Analytics</strong> and{" "}
-              <strong>Vercel Speed Insights</strong> to understand how our
-              service is used. These services collect anonymous, aggregated data
-              such as page views, device type, country (derived from IP), and
-              performance metrics. No personally identifiable information is
-              shared with these services, and we do not export or independently
-              store what they collect.
+              We do not run a third-party analytics or advertising product, and
+              we do not build a profile of you across sites. Two things do
+              observe the service: our error-monitoring provider (Sentry),
+              described below, and the hosting platform, which keeps aggregate
+              request logs - pages requested, response status, and the request
+              metadata needed to serve them - for capacity and reliability. We
+              do not sell that data or use it for advertising.
             </p>
             <p className={P}>
               <strong>Session replay.</strong> To diagnose and fix errors, we
@@ -674,14 +674,14 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               ShipIN is established in India and processes data there, on Google
               Cloud (Firestore) infrastructure. PayPal, Google, Meta,
-              Cloudflare, Vercel, Sentry and Upstash process payment, email,
-              storage, hosting and monitoring data in their own regions under
-              their own terms (see the Subprocessors page for each
-              provider&apos;s data location and governing terms). If you are in
-              the EEA or the UK and need the transfer mechanism that applies to
-              your order, and the contact details of any representative
-              appointed for your jurisdiction, ask us in writing before you
-              order and we will confirm what is in place.
+              Cloudflare, Sentry and Upstash process payment, email, storage,
+              hosting and monitoring data in their own regions under their own
+              terms (see the Subprocessors page for each provider&apos;s data
+              location and governing terms). If you are in the EEA or the UK and
+              need the transfer mechanism that applies to your order, and the
+              contact details of any representative appointed for your
+              jurisdiction, ask us in writing before you order and we will
+              confirm what is in place.
             </p>
           </section>
 

@@ -357,7 +357,8 @@ export function buildAppCheckAlertPayload(
           {
             name: "Remediation",
             value:
-              "Set `APP_CHECK_ENFORCEMENT=false` in Vercel and redeploy to restore service now. " +
+              "Set the Worker secret `APP_CHECK_ENFORCEMENT=false` " +
+              "(`wrangler secret put APP_CHECK_ENFORCEMENT --name shipin-web`); it takes effect on the next request. " +
               "Then attach billing to the Google Cloud project (reCAPTCHA Enterprise) and set it back to `true`.",
           },
         ],

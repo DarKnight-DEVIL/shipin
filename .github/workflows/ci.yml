@@ -458,7 +458,7 @@ jobs:
       - name: Run local E2E specs (production build, Firestore + Auth emulators)
         run: npm run test:e2e:signed-in
 
-      # CI and the Vercel deployment both start from the same push, so a
+      # CI and the Cloudflare deployment both start from the same push, so a
       # staging spec can reach the deployment that is being replaced while the
       # new one is still building. Waiting here is what tells the two apart:
       # the previous deployment answered 500 on every route (the boot

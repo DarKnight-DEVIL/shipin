@@ -24,8 +24,8 @@ export const metadata: Metadata = {
 const SUBPROCESSORS = [
   {
     name: "Vercel Inc.",
-    role: "Hosting and deployment",
-    data: "Pages you request, request metadata (IP address, user agent), and the anonymous, aggregated usage metrics described in the Privacy Policy",
+    role: "Staging environment and build cache",
+    data: "Staging and test data only. Production hosting moved to Cloudflare, so Vercel no longer receives production customer data, and no Vercel analytics product is used",
     region: "United States (primary processing facilities)",
     terms: "vercel.com/legal/dpa",
     termsUrl: "https://vercel.com/legal/dpa",

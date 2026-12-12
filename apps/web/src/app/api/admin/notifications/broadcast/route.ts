@@ -74,7 +74,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   /*
    * The kill switch sits after auth but before any audience scan: a mistyped
    * broadcast during an incident is stopped with one toggle instead of a
-   * Vercel rollback, and the 503 tells the operator which door closed.
+   * Worker rollback, and the 503 tells the operator which door closed.
    */
   if (!(await isFeatureEnabled("adminBroadcast"))) {
     return NextResponse.json(

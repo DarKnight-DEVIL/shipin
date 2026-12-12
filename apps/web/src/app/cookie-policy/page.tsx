@@ -126,11 +126,11 @@ export default function CookiePolicyPage() {
         <section id="analytics" className="mb-12">
           <h2>5. Analytics and error reporting</h2>
           <p>
-            We use <strong>Vercel Analytics</strong> and{" "}
-            <strong>Vercel Speed Insights</strong> to count page views and
-            measure load performance. Both are cookieless: they do not set a
-            cookie, do not build a cross-site profile, and report aggregate
-            numbers.
+            We do not use a third-party analytics product, so there is no
+            page-view or performance tracker on this site and nothing here
+            builds a cross-site profile. What exists is our error-monitoring
+            provider (Sentry) and the hosting platform&apos;s aggregate request
+            logs, both described below.
           </p>
           <p>
             Because none of these use cookies or track you across other sites,
@@ -187,9 +187,9 @@ export default function CookiePolicyPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Vercel</td>
-                  <td className="px-4 py-3">Hosting and analytics</td>
+                  <td className="px-4 py-3">Staging environment</td>
                   <td className="px-4 py-3">
-                    Aggregate, cookieless usage data
+                    Test data only; no production usage data
                   </td>
                 </tr>
                 <tr>

@@ -349,7 +349,12 @@ describe("buildAppCheckAlertPayload", () => {
     );
 
     expect(remediation?.value).toContain("APP_CHECK_ENFORCEMENT=false");
-    expect(remediation?.value).toContain("redeploy");
+    // The escape hatch has to name the mechanism the deployment actually has:
+    // setting a Worker secret. It used to say "in Vercel and redeploy", which
+    // sent the on-call to a platform production no longer runs on, so the 503
+    // path was the one place the old host lingered in a runtime message.
+    expect(remediation?.value).toContain("wrangler secret put");
+    expect(remediation?.value).not.toContain("Vercel");
   });
 });
 
