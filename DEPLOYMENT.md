@@ -24,6 +24,32 @@ table below (the build inlines them).
 > `audience-mismatch`. Keep `.dev.vars` in sync with the intended posture, and
 > prefer the CI deploy workflow, which has no `.dev.vars`.
 
+### Scheduled jobs (Cloudflare Cron Triggers)
+
+Eight of the ten heartbeat jobs run from `triggers.crons` in
+`apps/web/wrangler.jsonc`, executed by Cloudflare against the Worker's
+`scheduled` handler. The handler does not contain job logic: it signs a request
+with the same `CRON_SECRET` HMAC the cron routes verify and calls the route
+(`apps/web/worker.ts` → `src/lib/cronTriggers.ts`), so the heartbeat write and
+the auth check stay in exactly one place.
+
+They moved off GitHub Actions schedules because GitHub starves `schedule` on a
+low-traffic repository: the "hourly" workflows were delivered every 17-18 hours
+and the 15-minute watchdog every 5-6 hours, which kept the heartbeat document in
+`/api/health` permanently stale. The workflows remain, with `workflow_dispatch`
+only, as the path `scripts/watchdog/cron-watchdog.mjs` uses to re-dispatch a job
+whose heartbeat has gone stale.
+
+Two jobs stay on GitHub because they are Node scripts that need credentials a
+Worker must not hold: `analyticsDrift` and `firestoreBackup`.
+
+**Changing a schedule means editing two files.** The expression lives in
+`CRON_TRIGGERS` (`apps/web/src/lib/cronTriggers.ts`) and in
+`wrangler.jsonc` `triggers.crons`; `src/lib/cronTriggers.test.ts` fails the build
+if the two disagree, or if a heartbeat key in `CRON_JOBS` has no trigger at all.
+Cloudflare evaluates these expressions in **UTC**, the same as GitHub's cron, so
+times carry over unchanged.
+
 ### Required environment variables
 
 Runtime values live in the Worker. Set each one with

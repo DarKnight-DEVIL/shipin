@@ -122,3 +122,7 @@ probe-*
 .dev.vars.*
 *.dev.vars.smoke
 .dev.vars.smoke
+
+# Transient helper that reads .env.local and pipes values into `gh secret set`.
+# Convenience only — never a tracked file.
+set-secrets.cjs

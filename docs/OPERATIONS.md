@@ -469,6 +469,15 @@ owner call recorded in `src/lib/cronJobs.ts` - and 30 hours for the daily
 jobs). This is the only signal for a run GitHub *skipped*: a failed run turns
 its workflow red, but a schedule that never fired produces no alert at all.
 
+Since the move to Workers, the eight HTTP jobs are scheduled by **Cloudflare
+Cron Triggers** (`apps/web/wrangler.jsonc` → `triggers.crons`), not by GitHub.
+Cloudflare runs the Worker's `scheduled` handler, which signs and calls the same
+route the workflow used to call (`apps/web/src/lib/cronTriggers.ts`), so the
+heartbeat and the HMAC check are unchanged. The interval windows above were
+sized around GitHub's starvation and are now generous rather than tight; a job
+that reads stale means the Cron Trigger did not fire, which is a real fault
+rather than CI scheduling noise.
+
 A job missing from a live heartbeat document counts as stale — it has not run
 since heartbeats began. Before any job has reported (a fresh deployment), the
 missing fields are reported as `neverRun` without degrading the probe, so a new
@@ -478,6 +487,13 @@ has landed in R2, so a skipped nightly run is reported like a skipped sweep
 while a run whose upload failed stays stale instead of claiming a backup.
 
 ### Scheduled jobs
+
+The "Schedule" column names the workflow that carries the job's failure
+alerting and its `workflow_dispatch` entry point. For the eight HTTP jobs the
+trigger is Cloudflare Cron Triggers; the workflow's `schedule:` was removed so a
+job does not run twice, and `cron-watchdog` still re-dispatches one whose
+heartbeat went stale. `analyticsDrift` and `firestoreBackup` remain scheduled on
+GitHub Actions because they are Node scripts, not routes.
 
 | Job | Schedule | Failure signal |
 |---|---|---|

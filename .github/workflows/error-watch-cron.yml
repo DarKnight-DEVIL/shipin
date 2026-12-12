@@ -12,11 +12,9 @@ name: Error Watch Cron
 # store answers 500 instead of "no breaches", because a count that cannot be
 # read must not look like a quiet window.
 on:
-  schedule:
-    # Every 15 minutes on uncontended minutes (the watchdog owns 0/15/30/45,
-    # the hourly crons own 7/23/43). Worst-case alert latency is about twenty
-    # minutes, inside the ten-minute counter window plus one tick.
-    - cron: "9,24,39,54 * * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
 
 permissions:

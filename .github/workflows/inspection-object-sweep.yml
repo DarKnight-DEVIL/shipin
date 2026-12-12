@@ -6,10 +6,9 @@ name: Inspection Object Sweep
 # data the Privacy Policy says is deleted.
 
 on:
-  schedule:
-    # 03:10 UTC daily — after the retention purge (02:40), so objects the purge
-    # has just unreferenced are picked up on the following run, not this one.
-    - cron: "10 3 * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
 
 permissions:

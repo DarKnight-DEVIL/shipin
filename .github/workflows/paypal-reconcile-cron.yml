@@ -1,10 +1,9 @@
 name: PayPal Reconciliation Daily Cron
 
 on:
-  schedule:
-    # 03:10 UTC daily — after the retention purge, before business hours in
-    # Mumbai, so drift found overnight is waiting for someone at 08:40 IST.
-    - cron: "10 3 * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
     inputs:
       test_alert:

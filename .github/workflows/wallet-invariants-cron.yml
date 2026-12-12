@@ -11,10 +11,9 @@ name: Wallet Invariant Daily Cron
 # ALERT_WEBHOOK_URL paging path fires; a human decides whether to replay a
 # missing entry, zero an unbacked balance, or correct a manual edit.
 on:
-  schedule:
-    # 03:50 UTC daily — after the PayPal reconciliation (03:10) and before
-    # business hours in Mumbai, so drift is waiting for someone at 09:20 IST.
-    - cron: "50 3 * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
 
 permissions:

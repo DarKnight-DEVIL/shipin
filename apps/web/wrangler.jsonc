@@ -33,6 +33,25 @@
   "observability": {
     "enabled": true,
   },
+  // Scheduled jobs. Cloudflare runs the Worker's `scheduled` handler, which signs
+  // and calls the same /api/admin/... route GitHub Actions used to call — see
+  // `src/lib/cronTriggers.ts` for the expression -> route table and why the two
+  // script-driven jobs (analyticsDrift, firestoreBackup) stay on Actions.
+  //
+  // THIS LIST MUST MATCH `CRON_TRIGGERS` EXACTLY. `cronTriggers.test.ts` fails the
+  // build otherwise, because a trigger with no route entry fails silently.
+  "triggers": {
+    "crons": [
+      "7 * * * *",
+      "23 * * * *",
+      "43 * * * *",
+      "9,24,39,54 * * * *",
+      "40 2 * * *",
+      "10 3 * * *",
+      "25 3 * * *",
+      "50 3 * * *",
+    ],
+  },
   // Secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2 keys,
   // SENTRY_DSN) are set with `wrangler secret put`, mirroring the env contract
   // in DEPLOYMENT.md - never in this file, which is committed. SENTRY_DSN is

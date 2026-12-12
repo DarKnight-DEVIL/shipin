@@ -1,10 +1,9 @@
 name: Retention Purge Daily Cron
 
 on:
-  schedule:
-    # 02:40 UTC daily — after the nightly test job, before business hours in
-    # Mumbai, so a failed purge is visible before anyone starts work.
-    - cron: "40 2 * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
 
 permissions:

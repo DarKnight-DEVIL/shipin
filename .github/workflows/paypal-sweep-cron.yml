@@ -16,12 +16,9 @@ name: PayPal Stuck Payment Sweep
 # the route only looks at orders older than 15 minutes, so a live checkout is
 # never raced.
 on:
-  schedule:
-    # Every hour at :43 — offset from the outbox drain and the daily jobs so a
-    # slow reconciler never delays this one. Minute 20 was contended enough
-    # that this workflow was starved for most of a day; the cron watchdog
-    # re-dispatches it if a tick is skipped.
-    - cron: "43 * * * *"
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job
+  # whose heartbeat in /api/health has gone stale.
   workflow_dispatch:
 
 permissions:

@@ -21,6 +21,11 @@
     "src/sentryCloudflareOptions.ts",
     "src/lib/sentryEventRedaction.ts",
     "src/lib/sentryUrlScrub.ts",
+    // The scheduled handler dispatches through the trigger table and signs with
+    // the same helper the cron routes verify.
+    "src/lib/cronTriggers.ts",
+    "src/lib/cronJobs.ts",
+    "src/lib/cronAuth.ts",
     "src/types/opennext-worker.d.ts"
   ]
 }
