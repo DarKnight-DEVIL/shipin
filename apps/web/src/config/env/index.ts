@@ -125,6 +125,18 @@ interface ClientEnv {
   /** `'true'` registers a local App Check debug token instead of calling reCAPTCHA. */
   NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG: string;
   /**
+   * Which reCAPTCHA provider mints the App Check token: `enterprise` (default)
+   * or `v3`.
+   *
+   * The two keys are not interchangeable — a v3 provider exchanging an
+   * Enterprise key gets a 400 from the App Check backend on every attempt — so
+   * the provider has to match the site key. Enterprise requires an active
+   * billing account on the Google Cloud project; classic v3 does not, which is
+   * why this is configuration rather than a code constant. See
+   * DEPLOYMENT.md → App Check.
+   */
+  NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER: string;
+  /**
    * `host:port` of a local Firebase Auth emulator. Empty everywhere except a
    * local E2E run; the client then signs in against the emulator instead of the
    * real project. Must be NEXT_PUBLIC_* because the browser SDK reads it.
@@ -366,6 +378,10 @@ export const clientEnv: ClientEnv = {
     process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY ?? "",
   NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG:
     process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG ?? "",
+  // Empty means enterprise: the behaviour this app shipped with, so an
+  // unconfigured deployment keeps using the key it already has.
+  NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER ?? "",
   // Optional: only a local E2E run sets these, and a deployment must not.
   NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST ?? "",

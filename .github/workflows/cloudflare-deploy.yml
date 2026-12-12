@@ -58,6 +58,11 @@ jobs:
       NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
       NEXT_PUBLIC_PAYPAL_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_PAYPAL_CLIENT_ID }}
       NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY }}
+      # Classic reCAPTCHA v3, not Enterprise: Enterprise refuses attestation
+      # unless the Google Cloud project has an active billing account, and this
+      # project deliberately has none. The provider must match whichever site
+      # key the secret above holds — see DEPLOYMENT.md -> App Check.
+      NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER: v3
       NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
       # Sentry release for every bundle built here, client and server alike.
       # Value is derived in the job env below, not stored as a secret: it is

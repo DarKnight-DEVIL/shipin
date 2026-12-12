@@ -28,7 +28,8 @@ let readAppCheckToken:
   | null = null;
 
 /**
- * Start Firebase App Check with reCAPTCHA v3.
+ * Start Firebase App Check with reCAPTCHA (Enterprise or classic v3, chosen by
+ * `NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER`).
  *
  * Loaded through a dynamic import on purpose: the SDK is only needed once a
  * browser session exists, and a static import would pull it into the landing
@@ -75,32 +76,46 @@ function startAppCheck(firebaseApp: FirebaseApp): void {
   }
 
   appCheckInit = import("firebase/app-check")
-    .then(({ initializeAppCheck, ReCaptchaEnterpriseProvider, getToken }) => {
-      readAppCheckToken = getToken;
+    .then(
+      ({
+        initializeAppCheck,
+        ReCaptchaEnterpriseProvider,
+        ReCaptchaV3Provider,
+        getToken,
+      }) => {
+        readAppCheckToken = getToken;
 
-      if (debugAuto && typeof injectedDebugToken !== "string") {
-        // Must be assigned before initializeAppCheck: the SDK then exchanges a
-        // locally generated debug token instead of calling reCAPTCHA. The token
-        // still has to be registered under App Check → Debug tokens.
-        (
-          self as unknown as Record<string, unknown>
-        ).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+        // Enterprise needs an active billing account on the Google Cloud project;
+        // classic v3 does not. The provider must match the site key — exchanging
+        // one kind through the other's provider gets a 400 from the App Check
+        // backend on every attempt — so this is configuration, not a constant.
+        const useV3 =
+          clientEnv.NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER.trim().toLowerCase() ===
+          "v3";
+
+        if (debugAuto && typeof injectedDebugToken !== "string") {
+          // Must be assigned before initializeAppCheck: the SDK then exchanges a
+          // locally generated debug token instead of calling reCAPTCHA. The token
+          // still has to be registered under App Check → Debug tokens.
+          (
+            self as unknown as Record<string, unknown>
+          ).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+        }
+
+        appCheck = initializeAppCheck(firebaseApp, {
+          // Provider follows the key, never the other way round: exchanging one
+          // kind through the other's provider gets a 400 from the App Check
+          // backend on every attempt, throttles, and blocks every enforced call.
+          // With a debug token the SDK never calls the provider, so a
+          // deployment without a site key only needs a placeholder here.
+          provider: useV3
+            ? new ReCaptchaV3Provider(siteKey || "debug-token-only")
+            : new ReCaptchaEnterpriseProvider(siteKey || "debug-token-only"),
+          // Refresh in the background so a long-lived tab never sends a stale token.
+          isTokenAutoRefreshEnabled: true,
+        });
       }
-
-      appCheck = initializeAppCheck(firebaseApp, {
-        // reCAPTCHA Enterprise, not classic v3: the project's key is an
-        // Enterprise key, and the two are not interchangeable - a classic
-        // provider exchanging an Enterprise key gets a 400 from the App Check
-        // backend on every attempt, throttles, and blocks every enforced call.
-        // With a debug token the SDK never calls the provider, so a
-        // deployment without a site key only needs a placeholder here.
-        provider: new ReCaptchaEnterpriseProvider(
-          siteKey || "debug-token-only"
-        ),
-        // Refresh in the background so a long-lived tab never sends a stale token.
-        isTokenAutoRefreshEnabled: true,
-      });
-    })
+    )
     .catch((error: unknown) => {
       // A failed init must not break sign-in: the request still goes out and
       // either succeeds (enforcement off) or fails with a clear App Check error.

@@ -181,8 +181,20 @@ does not hold. Run them before promoting a deploy.
    API gate is inert; locally `/api/health` reports
    `appCheck: { configured: false, enforced: false }`, which is expected. After
    deploying, `/api/health` must report both as `true`. The production host also
-   has to be registered on the reCAPTCHA v3 key in Google Cloud Console, or the
-   client cannot mint a token and requests fail with `APP_CHECK_FAILED`.
+   has to be registered on the reCAPTCHA key in the reCAPTCHA admin console, or
+   the client cannot mint a token and requests fail with `APP_CHECK_FAILED`.
+
+   **Which reCAPTCHA, and why it matters.** `NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER`
+   selects the provider and must match the site key — the two key types are not
+   interchangeable, and exchanging one through the other's provider gets a `400`
+   from the App Check backend on every attempt. `enterprise` (empty) requires an
+   **active billing account** on the Google Cloud project; `v3` (classic) does
+   not. This project has no billing account, so CI builds with `v3` and the
+   secret must hold a classic v3 site key. With Enterprise and no billing the
+   exchange fails server-side as `403 App attestation failed` even though
+   reCAPTCHA itself issues a token, and `APP_CHECK_ENFORCEMENT=true` in that
+   state rejects every authenticated API call — verify the exchange returns 200
+   in a browser before flipping enforcement on.
 2. **The declared URL is the canonical one.** Run `npm run check:production-env`
    with the deploy's environment. It now compares `APP_URL` and
    `NEXT_PUBLIC_APP_URL` with `SITE_URL_FALLBACK` in
