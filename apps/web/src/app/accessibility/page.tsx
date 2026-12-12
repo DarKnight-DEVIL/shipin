@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { siteConfig } from "@/config/site";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
@@ -156,10 +157,10 @@ export default function AccessibilityPage() {
             <p className="mb-4">
               Email{" "}
               <a
-                href="mailto:support@shipin.co"
+                href={`mailto:${siteConfig.contact.email}`}
                 className="text-orange-600 dark:text-orange-400 underline"
               >
-                support@shipin.co
+                {siteConfig.contact.email}
               </a>{" "}
               with the page, what you were trying to do, and the assistive
               technology you use. You do not need to know the name of the

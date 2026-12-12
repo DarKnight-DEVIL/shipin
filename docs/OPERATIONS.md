@@ -1119,7 +1119,7 @@ within 72 hours), and GDPR allows 72 hours to the supervisory authority.
 
 **The Rule 7 contact.** r.7(1)(e) requires the notice to name a person able to
 respond on ShipIN's behalf, not just a support address. The published route stays
-`support@shipin.co`, but the notice must also carry the name of the person on
+`contact.shipin@gmail.com`, but the notice must also carry the name of the person on
 call for that incident, and the same name goes in `filing.notes`. If no one is
 named, the notice is not ready to send.
 

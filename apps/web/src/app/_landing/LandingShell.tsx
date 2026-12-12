@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 
+import { siteConfig } from "@/config/site";
+
 import StickyMobileCTA from "@/components/StickyMobileCTA";
 import CookieSettingsButton from "@/components/CookieSettingsButton";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -692,7 +694,9 @@ export default function Home() {
                 <br />
                 <a href="tel:+912268234567">+91 22 6823 4567</a>
                 {" · "}
-                <a href="mailto:support@shipin.co">support@shipin.co</a>
+                <a href={`mailto:${siteConfig.contact.email}`}>
+                  {siteConfig.contact.email}
+                </a>
               </address>
             </div>
 
@@ -741,7 +745,9 @@ export default function Home() {
                   <Link href={startHref}>New request</Link>
                 </li>
                 <li>
-                  <a href="mailto:support@shipin.co">support@shipin.co</a>
+                  <a href={`mailto:${siteConfig.contact.email}`}>
+                    {siteConfig.contact.email}
+                  </a>
                 </li>
               </ul>
             </div>

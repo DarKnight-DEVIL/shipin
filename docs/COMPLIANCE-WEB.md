@@ -66,7 +66,7 @@ following, in the same PR, or the surface does not ship:
    a Firestore record) and cites it, with a link.
 2. The UI carries a visible line that it is automated and that the linked
    policy is authoritative.
-3. There is a one-click path to a human (support@shipin.co) shown with every
+3. There is a one-click path to a human (contact.shipin@gmail.com) shown with every
    answer.
 4. Risky intents — refunds, deadlines, legal outcomes, amounts — either refuse
    and escalate, or answer strictly from the stored record. Never from model
@@ -136,7 +136,7 @@ remediation deadlines and monitoring, not the judgement.
   third-party embeds, and the fact that automated scans catch roughly a third
   of real barriers), and the feedback channel. It is linked from the landing
   footer and the marketing nav.
-- `support@shipin.co` is the reporting channel, with a five-business-day reply
+- `contact.shipin@gmail.com` is the reporting channel, with a five-business-day reply
   commitment stated on the page.
 
 **Before you ship a new customer-facing surface.**

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { siteConfig } from "@/config/site";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUnsubscribeToken } from "@/lib/privacy/unsubscribeToken";
 
@@ -39,7 +40,7 @@ function confirmationPage(status: number, heading: string, body: string) {
 <main>
 <h1>${heading}</h1>
 <p>${body}</p>
-<p>You can still reach us at <a href="mailto:support@shipin.co">support@shipin.co</a>.</p>
+<p>You can still reach us at <a href="mailto:${siteConfig.contact.email}">${siteConfig.contact.email}</a>.</p>
 </main>
 </body>
 </html>`,

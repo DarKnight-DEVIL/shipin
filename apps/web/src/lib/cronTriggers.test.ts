@@ -5,12 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { signCronRequest, verifyCronRequest } from "./cronAuth";
 import { CRON_JOBS } from "./cronJobs";
-import {
-  CRON_EXPRESSIONS,
-  CRON_ROUTES,
-  CRON_TRIGGERS,
-  dispatchFor,
-} from "./cronTriggers";
+import { CRON_EXPRESSIONS, CRON_ROUTES, dispatchFor } from "./cronTriggers";
 
 const REPO_WEB = process.cwd();
 

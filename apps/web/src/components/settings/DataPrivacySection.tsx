@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
+import { siteConfig } from "@/config/site";
 import { auth } from "@/lib/firebase";
 import { CustomerApiError, customerApi } from "@/lib/customerApiClient";
 import { endPageSession } from "@/lib/pageSessionClient";
@@ -56,7 +57,7 @@ export default function DataPrivacySection() {
       setError(
         error instanceof CustomerApiError
           ? error.message
-          : "We could not reach the server. Try again, or email support@shipin.co."
+          : `We could not reach the server. Try again, or email ${siteConfig.contact.email}.`
       );
     } finally {
       setBusy(false);

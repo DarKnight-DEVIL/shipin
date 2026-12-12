@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteConfig } from "@/config/site";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import LegalDocument from "@/components/legal/LegalDocument";
@@ -141,10 +142,10 @@ export default function LicencesPage() {
             If you believe something on this site uses your work without
             permission, email{" "}
             <a
-              href="mailto:support@shipin.co"
+              href={`mailto:${siteConfig.contact.email}`}
               className="text-orange-700 underline underline-offset-2 decoration-orange-700/50 hover:decoration-orange-700 dark:text-orange-300 dark:decoration-orange-300/50 dark:hover:decoration-orange-300"
             >
-              support@shipin.co
+              {siteConfig.contact.email}
             </a>{" "}
             with the URL and the work in question. We remove or license the
             material first and discuss it afterwards.
