@@ -101,8 +101,8 @@ async function runScheduled(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<void> {
-  const route = dispatchFor(controller.cron);
-  if (!route) {
+  const routes = dispatchFor(controller.cron);
+  if (routes.length === 0) {
     console.warn(
       `[cron] no route registered for trigger "${controller.cron}" — check CRON_TRIGGERS and wrangler.jsonc`
     );
@@ -112,7 +112,7 @@ async function runScheduled(
   const secret = env.CRON_SECRET?.trim();
   if (!secret) {
     console.error(
-      `[cron] ${route.job}: CRON_SECRET is not configured, cannot sign the request`
+      `[cron] ${controller.cron}: CRON_SECRET is not configured, cannot sign the request`
     );
     return;
   }
@@ -120,47 +120,53 @@ async function runScheduled(
   const origin = env.APP_URL?.trim();
   if (!origin) {
     console.error(
-      `[cron] ${route.job}: APP_URL is not configured, cannot build the request URL`
+      `[cron] ${controller.cron}: APP_URL is not configured, cannot build the request URL`
     );
     return;
   }
 
-  const url = new URL(route.path, origin);
-  const method = "POST";
-  const body = "";
-  const timestamp = String(Date.now());
-  const signature = signCronRequest(
-    method,
-    url.pathname + url.search,
-    timestamp,
-    body,
-    secret
-  );
-
-  try {
-    const response = await fetchHandler(
-      new Request(url, {
-        method,
-        headers: {
-          "content-type": "application/json",
-          "x-cron-timestamp": timestamp,
-          "x-cron-signature": signature,
-        },
-        body,
-      }),
-      env,
-      ctx
+  // Sequential, not concurrent: one expression can carry several jobs (the free
+  // plan allows five triggers for eight jobs), and running them one at a time
+  // keeps a slow sweep from competing with the next job's Firestore writes.
+  for (const route of routes) {
+    const url = new URL(route.path, origin);
+    const method = "POST";
+    const body = "";
+    const timestamp = String(Date.now());
+    const signature = signCronRequest(
+      method,
+      url.pathname + url.search,
+      timestamp,
+      body,
+      secret
     );
 
-    if (!response.ok) {
+    try {
+      const response = await fetchHandler(
+        new Request(url, {
+          method,
+          headers: {
+            "content-type": "application/json",
+            "x-cron-timestamp": timestamp,
+            "x-cron-signature": signature,
+          },
+          body,
+        }),
+        env,
+        ctx
+      );
+
+      if (!response.ok) {
+        console.error(
+          `[cron] ${route.job} failed: HTTP ${response.status} ${url.pathname}`
+        );
+      }
+    } catch (error) {
+      // One failing job must not skip the rest of the tick.
       console.error(
-        `[cron] ${route.job} failed: HTTP ${response.status} ${url.pathname}`
+        `[cron] ${route.job} threw: ${error instanceof Error ? error.message : String(error)}`
       );
     }
-  } catch (error) {
-    console.error(
-      `[cron] ${route.job} threw: ${error instanceof Error ? error.message : String(error)}`
-    );
   }
 }
 

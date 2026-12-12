@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 
 import { signCronRequest, verifyCronRequest } from "./cronAuth";
 import { CRON_JOBS } from "./cronJobs";
-import { CRON_EXPRESSIONS, CRON_TRIGGERS, dispatchFor } from "./cronTriggers";
+import {
+  CRON_EXPRESSIONS,
+  CRON_ROUTES,
+  CRON_TRIGGERS,
+  dispatchFor,
+} from "./cronTriggers";
 
 const REPO_WEB = process.cwd();
 
@@ -15,6 +20,13 @@ const REPO_WEB = process.cwd();
  * schedule and never appear in `CRON_TRIGGERS`.
  */
 const SCRIPT_DRIVEN = ["analyticsDrift", "firestoreBackup"] as const;
+
+/**
+ * The Workers Free plan allows five cron triggers per account; a sixth fails the
+ * deploy with `code: 10072`. Asserted so the grouping is not quietly undone by
+ * giving one job its own expression.
+ */
+const FREE_PLAN_TRIGGER_LIMIT = 5;
 
 /** The `crons` array from `wrangler.jsonc`, read as configured text. */
 function wranglerCrons(): string[] {
@@ -36,8 +48,15 @@ describe("CRON_TRIGGERS", () => {
     expect([...wranglerCrons()].sort()).toEqual([...CRON_EXPRESSIONS].sort());
   });
 
+  it("stays inside the free-plan trigger limit", () => {
+    expect(CRON_EXPRESSIONS.length).toBeLessThanOrEqual(
+      FREE_PLAN_TRIGGER_LIMIT
+    );
+    expect(wranglerCrons().length).toBeLessThanOrEqual(FREE_PLAN_TRIGGER_LIMIT);
+  });
+
   it("covers every heartbeat job except the two script-driven ones", () => {
-    const covered = new Set(Object.values(CRON_TRIGGERS).map((t) => t.job));
+    const covered = new Set(CRON_ROUTES.map((t) => t.job));
     const expected = Object.keys(CRON_JOBS).filter(
       (job) => !SCRIPT_DRIVEN.includes(job as (typeof SCRIPT_DRIVEN)[number])
     );
@@ -47,19 +66,21 @@ describe("CRON_TRIGGERS", () => {
   it("declares the job keys that already exist in CRON_JOBS", () => {
     // Catches a typo'd heartbeat key, which would record nothing and read as
     // "never ran" forever.
-    for (const trigger of Object.values(CRON_TRIGGERS)) {
+    for (const trigger of CRON_ROUTES) {
       expect(Object.keys(CRON_JOBS)).toContain(trigger.job);
     }
   });
 
-  it("gives every job its own expression and path", () => {
-    const paths = Object.values(CRON_TRIGGERS).map((t) => t.path);
+  it("gives every job its own path", () => {
+    const paths = CRON_ROUTES.map((t) => t.path);
     expect(new Set(paths).size).toBe(paths.length);
-    expect(new Set(CRON_EXPRESSIONS).size).toBe(CRON_EXPRESSIONS.length);
+    // The same job must not be scheduled twice, or it runs twice per tick.
+    const jobs = CRON_ROUTES.map((t) => t.job);
+    expect(new Set(jobs).size).toBe(jobs.length);
   });
 
   it("routes every trigger at a route that exists on disk", () => {
-    for (const trigger of Object.values(CRON_TRIGGERS)) {
+    for (const trigger of CRON_ROUTES) {
       const route = trigger.path.split("?")[0];
       const file = path.join(REPO_WEB, "src/app", route, "route.ts");
       expect(existsSync(file), `${trigger.job}: no route.ts for ${route}`).toBe(
@@ -69,11 +90,11 @@ describe("CRON_TRIGGERS", () => {
   });
 
   it("only dispatches expressions it knows", () => {
-    expect(dispatchFor(CRON_EXPRESSIONS[0])).not.toBeNull();
+    expect(dispatchFor(CRON_EXPRESSIONS[0]).length).toBeGreaterThan(0);
     // An expression added in the dashboard, not in the table: the handler logs
     // and returns instead of throwing on every tick.
-    expect(dispatchFor("0 0 * * *")).toBeNull();
-    expect(dispatchFor("")).toBeNull();
+    expect(dispatchFor("0 0 * * *")).toEqual([]);
+    expect(dispatchFor("")).toEqual([]);
   });
 
   it("signs a request the cron routes accept", async () => {
@@ -81,7 +102,7 @@ describe("CRON_TRIGGERS", () => {
     // routes verify, so the round trip is what has to hold: sign exactly as
     // worker.ts does, then hand the request to the verifier the routes use.
     const secret = "test-cron-secret-value";
-    const trigger = CRON_TRIGGERS[CRON_EXPRESSIONS[0]];
+    const trigger = CRON_ROUTES[0];
     const url = new URL(trigger.path, "https://shipin-web.example.test");
     const timestamp = String(Date.now());
     const signature = signCronRequest(
@@ -103,8 +124,7 @@ describe("CRON_TRIGGERS", () => {
     });
 
     await expect(verifyCronRequest(request, secret)).resolves.toBe(true);
-    // Wrong secret, replayed path, or a signature made for another route all
-    // have to fail, which is the property the path binding exists for.
+    // Wrong secret fails, which is the property the HMAC exists for.
     await expect(verifyCronRequest(request, "other-secret")).resolves.toBe(
       false
     );
@@ -113,9 +133,8 @@ describe("CRON_TRIGGERS", () => {
   it("keeps the query string inside the signed payload", () => {
     // inspectionObjectSweep passes ?dryRun=false and the signature covers path
     // plus query, so a trigger that dropped the query would be rejected.
-    const sweep = Object.values(CRON_TRIGGERS).find(
-      (t) => t.job === "inspectionObjectSweep"
-    );
+    const sweep = CRON_ROUTES.find((t) => t.job === "inspectionObjectSweep");
     expect(sweep?.path).toContain("?");
+    expect(new URL(sweep!.path, "https://x.test").search).toBe("?dryRun=false");
   });
 });

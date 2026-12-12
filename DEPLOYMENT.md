@@ -43,6 +43,15 @@ whose heartbeat has gone stale.
 Two jobs stay on GitHub because they are Node scripts that need credentials a
 Worker must not hold: `analyticsDrift` and `firestoreBackup`.
 
+**Five expressions, eight jobs.** The Workers Free plan allows five cron
+triggers per account; a sixth fails the deploy with `code: 10072` and Wrangler
+leaves the earlier trigger changes in place, so the worker ends up half
+scheduled. Jobs of the same cadence therefore share an expression and run in
+sequence inside that tick — the three hourly sweeps share `7 * * * *`.
+`cronTriggers.test.ts` asserts the limit so the grouping is not quietly undone.
+On Workers Paid the limit is 1000 and each job could have its own expression
+again; nothing else would change.
+
 **Changing a schedule means editing two files.** The expression lives in
 `CRON_TRIGGERS` (`apps/web/src/lib/cronTriggers.ts`) and in
 `wrangler.jsonc` `triggers.crons`; `src/lib/cronTriggers.test.ts` fails the build

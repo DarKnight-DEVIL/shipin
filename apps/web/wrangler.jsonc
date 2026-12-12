@@ -35,20 +35,21 @@
   },
   // Scheduled jobs. Cloudflare runs the Worker's `scheduled` handler, which signs
   // and calls the same /api/admin/... route GitHub Actions used to call — see
-  // `src/lib/cronTriggers.ts` for the expression -> route table and why the two
+  // `src/lib/cronTriggers.ts` for the expression -> routes table and why the two
   // script-driven jobs (analyticsDrift, firestoreBackup) stay on Actions.
+  //
+  // EXACTLY FIVE EXPRESSIONS: the Workers Free plan allows five cron triggers per
+  // account (deploy fails with `code: 10072` above that), so jobs of the same
+  // cadence share one expression and run in sequence inside that tick.
   //
   // THIS LIST MUST MATCH `CRON_TRIGGERS` EXACTLY. `cronTriggers.test.ts` fails the
   // build otherwise, because a trigger with no route entry fails silently.
   "triggers": {
     "crons": [
       "7 * * * *",
-      "23 * * * *",
-      "43 * * * *",
       "9,24,39,54 * * * *",
       "40 2 * * *",
       "10 3 * * *",
-      "25 3 * * *",
       "50 3 * * *",
     ],
   },

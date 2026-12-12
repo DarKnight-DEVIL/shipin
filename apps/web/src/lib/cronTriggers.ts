@@ -15,15 +15,21 @@
  * verify (`@/lib/cronAuth`). No cron logic moves into this module: it is the
  * schedule table, nothing else.
  *
+ * WHY JOBS SHARE AN EXPRESSION: the Workers Free plan allows five cron triggers
+ * per *account* (`code: 10072`), and there are eight HTTP jobs. An expression
+ * therefore maps to a list of routes, run one after another inside that tick.
+ * Grouping is by cadence, so a job still runs exactly as often as before; only
+ * the minute-within-the-hour stagger between the three hourly sweeps is gone.
+ * On Workers Paid the limit is 1000 and each job could have its own expression
+ * again — nothing else would change.
+ *
  * Two jobs are deliberately absent — `analyticsDrift` and `firestoreBackup` run
  * as Node scripts (`scripts/analytics`, `scripts/backup/firestore-backup.ts`)
  * against credentials a Worker must not hold, so they keep their GitHub
  * schedules.
  *
  * Expressions are UTC, matching both GitHub's cron and Cloudflare's, so the
- * times of day carry over unchanged. Each job gets its own expression: the
- * dispatcher keys off `controller.cron`, and two jobs sharing one expression
- * would be indistinguishable.
+ * times of day carry over unchanged.
  */
 
 import { type CronJob } from "./cronJobs";
@@ -49,58 +55,63 @@ export interface CronTriggerRoute {
 }
 
 /**
- * Cron expression -> route. `wrangler.jsonc` `triggers.crons` must list exactly
- * these expressions; `cronTriggers.test.ts` fails if the two drift apart, because
- * a trigger with no entry here fails silently at 3am.
+ * Cron expression -> the routes that run on it, in order.
+ *
+ * `wrangler.jsonc` `triggers.crons` must list exactly these expressions;
+ * `cronTriggers.test.ts` fails the build if the two drift apart, if a heartbeat
+ * job has no route, or if the count exceeds the free-plan limit — a trigger with
+ * no route entry fails silently at 3am.
  */
-export const CRON_TRIGGERS: Readonly<Record<string, CronTriggerRoute>> = {
-  // Hourly, staggered by a few minutes so the jobs do not contend.
-  "7 * * * *": {
-    job: "quoteExpiry",
-    path: "/api/admin/requests/quotes/expire",
-  },
-  "23 * * * *": {
-    job: "notificationOutbox",
-    path: "/api/admin/notifications/outbox/drain",
-  },
-  "43 * * * *": {
-    job: "paypalSweep",
-    path: "/api/admin/payments/sweep",
-  },
-  // Four times an hour (GitHub had this at 9,24,39,54; the offset is kept).
-  "9,24,39,54 * * * *": {
-    job: "errorWatch",
-    path: "/api/admin/errors/watch",
-  },
-  // Nightly, in the order the sweeps depend on each other.
-  "40 2 * * *": {
-    job: "retentionPurge",
-    path: "/api/admin/compliance/retention/purge",
-  },
-  "10 3 * * *": {
-    job: "paymentReconcile",
-    path: "/api/admin/payments/reconcile",
-  },
-  // Moved off 10 3 * * * when this became a Cron Trigger: two jobs cannot share
-  // an expression, because the dispatcher only sees the expression.
-  "25 3 * * *": {
-    job: "inspectionObjectSweep",
-    path: "/api/admin/compliance/inspection-objects/sweep?dryRun=false",
-  },
-  "50 3 * * *": {
-    job: "walletInvariants",
-    path: "/api/admin/wallet/invariants",
-  },
+export const CRON_TRIGGERS: Readonly<
+  Record<string, readonly CronTriggerRoute[]>
+> = {
+  // Every hour. The three sweeps ran at :07, :23 and :43 on GitHub to avoid
+  // GitHub's contended minute 0; one Cloudflare tick covers all three.
+  "7 * * * *": [
+    { job: "quoteExpiry", path: "/api/admin/requests/quotes/expire" },
+    {
+      job: "notificationOutbox",
+      path: "/api/admin/notifications/outbox/drain",
+    },
+    { job: "paypalSweep", path: "/api/admin/payments/sweep" },
+  ],
+  // Four times an hour, keeping GitHub's 9/24/39/54 offset.
+  "9,24,39,54 * * * *": [
+    { job: "errorWatch", path: "/api/admin/errors/watch" },
+  ],
+  // Nightly, earliest first: the purge frees objects the sweeps then verify.
+  "40 2 * * *": [
+    {
+      job: "retentionPurge",
+      path: "/api/admin/compliance/retention/purge",
+    },
+  ],
+  "10 3 * * *": [
+    { job: "paymentReconcile", path: "/api/admin/payments/reconcile" },
+    {
+      job: "inspectionObjectSweep",
+      path: "/api/admin/compliance/inspection-objects/sweep?dryRun=false",
+    },
+  ],
+  "50 3 * * *": [
+    { job: "walletInvariants", path: "/api/admin/wallet/invariants" },
+  ],
 };
 
 /** Every expression listed in `wrangler.jsonc`, in a stable order. */
 export const CRON_EXPRESSIONS: readonly string[] = Object.keys(CRON_TRIGGERS);
 
+/** Every route across every expression, for tests and docs. */
+export const CRON_ROUTES: readonly CronTriggerRoute[] =
+  Object.values(CRON_TRIGGERS).flat();
+
 /**
- * The route a `scheduled` event should run, or `null` for an expression nobody
- * registered. Returning null rather than throwing keeps an added-in-the-dashboard
- * trigger from turning into a Worker exception loop.
+ * The routes a `scheduled` event should run.
+ *
+ * Returns an empty array for an expression nobody registered: a trigger added in
+ * the dashboard, or a config that drifted, must log and do nothing rather than
+ * throw on every tick.
  */
-export function dispatchFor(cron: string): CronTriggerRoute | null {
-  return CRON_TRIGGERS[cron] ?? null;
+export function dispatchFor(cron: string): readonly CronTriggerRoute[] {
+  return CRON_TRIGGERS[cron] ?? [];
 }
