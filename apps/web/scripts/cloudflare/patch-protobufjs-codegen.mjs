@@ -182,6 +182,9 @@ async function generateAotUnits(requireFromWeb) {
     }
   };
   const roots = new Set();
+  // Declared out here so the completeness gate below (which runs after the
+  // capture region closes) can see which types walk() actually set up.
+  const walkedTypes = [];
   let typeCount = 0;
   const origResolveAll = protobuf.Root.prototype.resolveAll;
   protobuf.Root.prototype.resolveAll = function (...args) {
@@ -215,35 +218,112 @@ async function generateAotUnits(requireFromWeb) {
     );
     const db = firestore.initializeFirestore(app, { preferRest: true });
 
-    try {
-      await db.collection("system").doc("aot").get();
-    } catch (e) {
-      /* closed port: expected; the encoder and stream setup ran first */
-    }
-    try {
-      await db.collection("aot").where("f", ">=", 1).limit(1).get();
-    } catch (e) {
-      /* closed port: expected */
-    }
+    // Each probe fails at the closed port, but protobufjs compiles the
+    // request encoders before the fetch, and loading a service's proto file
+    // is what puts its message types in a root. Driving only get()/where()
+    // left the Write and Listen roots unloaded, so `ReadWrite$encode` and
+    // `CompositeFilter$encode` were missing from the shipped AOT map and threw
+    // at runtime (expire-quotes 500). One probe per RPC family fixes that.
+    const probes = [
+      () => db.collection("system").doc("aot").get(),
+      () => db.collection("aot").where("f", ">=", 1).limit(1).get(),
+      // composite filters (_and / _or) live in their own message shape
+      () =>
+        db
+          .collection("aot")
+          .where("a", "==", 1)
+          .where("b", "==", 2)
+          .limit(1)
+          .get(),
+      () =>
+        db
+          .collection("aot")
+          .where(
+            firestore.Filter.or(
+              firestore.Filter.where("a", "==", 1),
+              firestore.Filter.where("b", "==", 2)
+            )
+          )
+          .limit(1)
+          .get(),
+      // aggregation (count / sum / avg)
+      () => db.collection("aot").count().get(),
+      // unary Commit with Write[]
+      () => db.collection("aot").doc("x").set({ f: 1 }),
+      () =>
+        db
+          .collection("aot")
+          .doc("x")
+          .set(
+            {
+              f: 1,
+              at: firestore.FieldValue.serverTimestamp(),
+              tag: firestore.FieldValue.arrayUnion("a"),
+            },
+            { merge: true }
+          ),
+      () => db.collection("aot").doc("x").update({ f: 2 }),
+      () => db.batch().set(db.collection("aot").doc("x"), { f: 3 }).commit(),
+      // streaming Write -> WriteRequest / ReadWrite
+      () =>
+        db.runTransaction(async (tx) => {
+          await tx.get(db.collection("aot").doc("x"));
+          tx.set(db.collection("aot").doc("x"), { f: 4 });
+        }),
+      // Listen -> ListenRequest / Target
+      () => {
+        const unsub = db.collection("aot").onSnapshot(
+          () => {},
+          () => {}
+        );
+        unsub();
+      },
+    ];
+    // A probe only has to reach the point where protobufjs compiles its
+    // encoder/decoder, which happens before the fetch. gax then retries the
+    // closed port with backoff, which would hang the build, so each probe is
+    // raced against a short timer and abandoned once the codegen has run.
+    const abandon = (ms) =>
+      new Promise((resolve) => {
+        const t = setTimeout(resolve, ms);
+        if (typeof t.unref === "function") t.unref();
+      });
+    await Promise.all(
+      probes.map((probe) =>
+        Promise.race([probe(), abandon(2500)]).catch(() => {
+          /* closed port: expected; the encoder and stream setup ran first */
+        })
+      )
+    );
     // Force setup on every type of every loaded root so the AOT covers every
     // message type the runtime could codegen, not just the probe's requests.
     // Runs inside the hooked region: the setup wrapper attributes each
     // captured unit to its Type for the differential check.
+    const isType = (o) =>
+      o instanceof protobuf.Type ||
+      // a second protobufjs copy (nested under a dependency) would fail
+      // instanceof while still being a Type; duck-type so nothing is skipped
+      (typeof o.setup === "function" && typeof o.fullName === "string");
     const walk = (ns) => {
       for (const nested of ns.nestedArray || []) {
-        if (nested instanceof protobuf.Type) {
+        if (isType(nested)) {
           try {
             void nested.ctor;
             nested.setup();
+            walkedTypes.push(nested);
             typeCount++;
           } catch (e) {
             throw new Error(
               `[protobuf-aot] setup failed for ${nested.fullName}: ${e.message}`
             );
           }
-        } else if (nested.nestedArray) {
-          walk(nested);
         }
+        // Recurse into Types as well: protobuf message types nest (e.g.
+        // google.firestore.v1.StructuredQuery.Order), and those nested types
+        // are only reachable through their parent's nestedArray. Skipping
+        // them left `Order$encode` eval-dependent and 500'd every paginated
+        // query in production.
+        if (nested.nestedArray) walk(nested);
       }
     };
     for (const root of roots) walk(root);
@@ -268,6 +348,32 @@ async function generateAotUnits(requireFromWeb) {
       "[protobuf-aot] warmup captured no codegen units — the stack changed shape"
     );
   }
+
+  // Completeness gate. `setup()` compiles an encoder for every Type it is
+  // called on, so every walked type must appear in the AOT map. Without this,
+  // a type whose proto root was never loaded (or a second protobufjs copy
+  // whose codegen module was not hooked) silently ships an eval-dependent
+  // encoder and throws on the first real request at runtime — that is how
+  // ReadWrite$encode and CompositeFilter$encode reached production.
+  const unitNames = new Set(
+    units
+      .map(
+        (u) => (String(u.source).match(/^return function ([\w$]+)\(/) || [])[1]
+      )
+      .filter(Boolean)
+  );
+  const missing = walkedTypes
+    .map((t) => `${String(t.fullName).split(".").pop()}$encode`)
+    .filter((name) => !unitNames.has(name));
+  if (missing.length > 0) {
+    throw new Error(
+      `[protobuf-aot] ${missing.length} walked type(s) produced no $encode unit ` +
+        `(the encoder for these would be eval-dependent at runtime): ` +
+        missing.slice(0, 8).join(", ") +
+        (missing.length > 8 ? ", …" : "")
+    );
+  }
+
   return { units, typeCount, rootCount: roots.size };
 }
 
@@ -316,10 +422,26 @@ function validateAot(aotText, units) {
           throw new Error("constructor own keys differ");
         }
       } else if (shape === "encode") {
-        const a = Buffer.from(real.call(unit.type, {}).finish());
-        const b = Buffer.from(bound.call(unit.type, {}).finish());
-        if (!a.equals(b)) {
-          throw new Error(`encoded bytes differ (${a.length} vs ${b.length})`);
+        // proto2 `required` fields (e.g. UninterpretedOption.NamePart) make the
+        // empty fixture throw on both sides — that is still a valid equality
+        // signal, so compare "same bytes OR same error" rather than assuming
+        // every encoder accepts {}.
+        const run = (fn) => {
+          try {
+            return Buffer.from(fn.call(unit.type, {}).finish());
+          } catch (e) {
+            return `throw:${e && e.message}`;
+          }
+        };
+        const a = run(real);
+        const b = run(bound);
+        const same = Buffer.isBuffer(a)
+          ? Buffer.isBuffer(b) && a.equals(b)
+          : String(a) === String(b);
+        if (!same) {
+          throw new Error(
+            `encoded output differs (${Buffer.isBuffer(a) ? `${a.length} bytes` : a} vs ${Buffer.isBuffer(b) ? `${b.length} bytes` : b})`
+          );
         }
       } else if (
         shape === "verify" ||
