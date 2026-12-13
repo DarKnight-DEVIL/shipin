@@ -187,14 +187,24 @@ does not hold. Run them before promoting a deploy.
    **Which reCAPTCHA, and why it matters.** `NEXT_PUBLIC_FIREBASE_APP_CHECK_PROVIDER`
    selects the provider and must match the site key — the two key types are not
    interchangeable, and exchanging one through the other's provider gets a `400`
-   from the App Check backend on every attempt. `enterprise` (empty) requires an
-   **active billing account** on the Google Cloud project; `v3` (classic) does
-   not. This project has no billing account, so CI builds with `v3` and the
-   secret must hold a classic v3 site key. With Enterprise and no billing the
-   exchange fails server-side as `403 App attestation failed` even though
-   reCAPTCHA itself issues a token, and `APP_CHECK_ENFORCEMENT=true` in that
-   state rejects every authenticated API call — verify the exchange returns 200
-   in a browser before flipping enforcement on.
+   from the App Check backend on every attempt. This deployment uses
+   `enterprise` to match its key.
+
+   **Enterprise is free without a billing account.** Google's Essentials tier is
+   applied automatically to keys in a project with no billing account: 10,000
+   assessments per calendar month per organization, after which
+   `CreateAssessment` returns `429 Resource Exhausted` until the month resets. It
+   does not charge. Only the Premium tier (billing attached) is paid, and only
+   above that same 10,000 free allowance.
+
+   The failure this project actually hit was `403 App attestation failed` on
+   every exchange while reCAPTCHA itself still issued a token — that is the
+   **reCAPTCHA Enterprise API not enabled** in the Google Cloud project, not a
+   billing problem. Enable "reCAPTCHA Enterprise API" under APIs & Services →
+   Library, and if the exchange still 403s, check that the browser API key's
+   *API restrictions* include it (or are unset). Verify the exchange returns 200
+   in a browser before flipping `APP_CHECK_ENFORCEMENT` on; with attestation
+   broken, `true` rejects every authenticated API call.
 2. **The declared URL is the canonical one.** Run `npm run check:production-env`
    with the deploy's environment. It now compares `APP_URL` and
    `NEXT_PUBLIC_APP_URL` with `SITE_URL_FALLBACK` in
