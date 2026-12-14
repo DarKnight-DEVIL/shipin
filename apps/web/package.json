@@ -62,8 +62,8 @@
     "cf:deploy": "npm run cf:build && wrangler deploy"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1186.0",
-    "@aws-sdk/s3-request-presigner": "3.1184.0",
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@aws-sdk/s3-request-presigner": "3.1189.0",
     "@paypal/react-paypal-js": "10.6.1",
     "@react-pdf/renderer": "4.9.2",
     "@sentry/nextjs": "^11.23.0",
@@ -86,7 +86,7 @@
     "react-phone-number-input": "3.4.18",
     "react-select": "5.10.2",
     "recharts": "3.11.3",
-    "resend": "6.41.0",
+    "resend": "6.44.0",
     "server-only": "0.0.1",
     "sonner": "2.0.8",
     "three": "0.187.0",
