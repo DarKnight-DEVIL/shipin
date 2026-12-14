@@ -347,7 +347,9 @@ jobs:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
       # Optional: point E2E at a live staging environment by setting the
-      # E2E_STAGING_URL repository secret (e.g. https://shipin-staging.vercel.app).
+      # E2E_STAGING_URL repository secret. There is no staging environment today
+      # (the Vercel one was retired); see DEPLOYMENT.md → Staging environment for
+      # what setting one back up takes. Unset, the staging steps below skip.
       E2E_STAGING_URL: ${{ secrets.E2E_STAGING_URL }}
       # Credentials for the destructive staging refund smoke test. Left unset,
       # that step skips itself so forks and PRs stay green.
