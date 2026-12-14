@@ -197,14 +197,48 @@ does not hold. Run them before promoting a deploy.
    does not charge. Only the Premium tier (billing attached) is paid, and only
    above that same 10,000 free allowance.
 
-   The failure this project actually hit was `403 App attestation failed` on
-   every exchange while reCAPTCHA itself still issued a token — that is the
-   **reCAPTCHA Enterprise API not enabled** in the Google Cloud project, not a
-   billing problem. Enable "reCAPTCHA Enterprise API" under APIs & Services →
-   Library, and if the exchange still 403s, check that the browser API key's
-   *API restrictions* include it (or are unset). Verify the exchange returns 200
-   in a browser before flipping `APP_CHECK_ENFORCEMENT` on; with attestation
-   broken, `true` rejects every authenticated API call.
+   If the exchange still 403s after that, check that the browser API key's *API
+   restrictions* include reCAPTCHA Enterprise (or are unset). Verify the
+   exchange returns 200 in a **real** browser before flipping
+   `APP_CHECK_ENFORCEMENT` on; with attestation broken, `true` rejects every
+   authenticated API call.
+
+   **`403 App attestation failed` is usually the score threshold, not a config
+   error.** `riskAnalysis.minValidScore` on the App Check app config defaults to
+   `0.5`, and App Check rejects any token whose reCAPTCHA risk score falls below
+   it. A human in a normal browser clears that easily; **every headless or
+   automated client scores like a bot and fails**, so a passing client-side mint
+   plus a 403 on the exchange looks exactly like a broken key or a missing API
+   enablement. Check this before recreating keys:
+
+   ```bash
+   # Project NUMBER goes in the path; the quota-project header is required or
+   # Application Default Credentials answer 403 SERVICE_DISABLED.
+   curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+     -H "x-goog-user-project: shipin-9576a" \
+     "https://firebaseappcheck.googleapis.com/v1/projects/1088532314053/apps/<APP_ID>/recaptchaEnterpriseConfig"
+   ```
+
+   A healthy answer carries the site key and the threshold:
+
+   ```json
+   { "siteKey": "6Lcd…", "tokenTtl": "3600s", "riskAnalysis": { "minValidScore": 0.5 } }
+   ```
+
+   To prove the pipeline independently, PATCH `minValidScore` down to `0.1`, run
+   the same client, then restore `0.5` (`?updateMask=riskAnalysis.minValidScore`,
+   body `{"siteKey":"…","riskAnalysis":{"minValidScore":0.1}}`). A 200 there
+   with a 403 at `0.5` means attestation works and only the score was failing —
+   do not go hunting through keys, APIs or billing.
+
+   The same app can also carry a stale `recaptchaV3Config` (this one has no
+   `siteKey`). It is inert while Enterprise is configured, but if anyone flips
+   the console back to v3 the exchange fails silently for every client.
+
+   Enforcement is one Worker secret, and reverting it needs no rebuild:
+   `printf 'false' | npx wrangler secret put APP_CHECK_ENFORCEMENT --name shipin-web`.
+   Watch `appCheck.rejectionsInvalidToken` on `/api/health` after enabling; real
+   users who trip the score threshold surface there as `APP_CHECK_FAILED`.
 2. **The declared URL is the canonical one.** Run `npm run check:production-env`
    with the deploy's environment. It now compares `APP_URL` and
    `NEXT_PUBLIC_APP_URL` with `SITE_URL_FALLBACK` in
