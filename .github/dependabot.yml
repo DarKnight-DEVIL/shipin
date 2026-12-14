@@ -23,6 +23,11 @@ updates:
       # Major upgrades are deliberate migrations, not automatic bumps.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Released in lockstep with `next`, which Dependabot never bumps here. On
+      # their own these land the lint rules and the bundle analyzer on a version
+      # of Next the app does not run, so they move with Next or not at all.
+      - dependency-name: "eslint-config-next"
+      - dependency-name: "@next/bundle-analyzer"
 
   - package-ecosystem: "github-actions"
     directory: "/"
