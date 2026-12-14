@@ -23,15 +23,6 @@ export const metadata: Metadata = {
  */
 const SUBPROCESSORS = [
   {
-    name: "Vercel Inc.",
-    role: "Staging environment and build cache",
-    data: "Staging and test data only. Production hosting moved to Cloudflare, so Vercel no longer receives production customer data, and no Vercel analytics product is used",
-    region: "United States (primary processing facilities)",
-    terms: "vercel.com/legal/dpa",
-    termsUrl: "https://vercel.com/legal/dpa",
-    note: "Vercel's Data Processing Addendum applies to Pro and Enterprise plans and forms part of the service agreement.",
-  },
-  {
     name: "Google (Firebase and Google Cloud)",
     role: "Accounts, database, bot protection, email relay",
     data: "Credentials and profile data (Firebase Authentication), your requests and their state (Firestore), App Check attestation signals, and transactional email sent through the operator's Gmail SMTP relay",

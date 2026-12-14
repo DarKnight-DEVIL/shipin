@@ -405,14 +405,6 @@ export default function PrivacyPolicyPage() {
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3">Vercel</td>
-                    <td className="px-4 py-3">Staging environment</td>
-                    <td className="px-4 py-3">
-                      Staging and test data only. Production customer data is
-                      processed on Cloudflare, not Vercel.
-                    </td>
-                  </tr>
-                  <tr>
                     <td className="px-4 py-3">Sentry</td>
                     <td className="px-4 py-3">
                       Error monitoring and privacy-masked session replay

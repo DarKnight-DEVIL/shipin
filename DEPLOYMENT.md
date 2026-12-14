@@ -296,49 +296,35 @@ does not hold. Run them before promoting a deploy.
 
 ### Staging environment
 
-A permanent staging deployment still lives on Vercel at
-**`https://shipin-staging.vercel.app`** (it moves to a `-staging` Worker after
-the production cutover)
-(repository secret `E2E_STAGING_URL`). It is the target the CI staging jobs run
-against — the signed-in smoke, the admin refund smoke, the security-posture
-assertions — and the one the nightly synthetic checkout captures real sandbox
-money through.
+**There is none, deliberately.** Staging used to be a Vercel deployment
+(`shipin-staging.vercel.app`) rebuilt by `staging-bootstrap.yml`; both were
+retired once production finished moving to Cloudflare. The product has no
+customers yet, so a second copy of the stack was protecting no data — and it had
+quietly gone stale, still serving a build from before the AOT codegen fix, the
+CSP fix and the Cron Triggers move. The environment the end-to-end checks
+trusted was not the code being shipped.
 
-**How it exists.** `.github/workflows/staging-bootstrap.yml` (manual dispatch)
-created it and keeps it current: it is idempotent, so re-running it reuses the
-project, upserts the environment from repository secrets, and deploys the same
-commit production deploys. There is no branch environment to drift; when
-staging needs a redeploy, run that workflow. It is not in the deploy-on-merge
-path, so a push to `main` does **not** update staging automatically — a stale
-staging is a real state and the synthetic checkout will say so by failing at
-`create-order`.
+What changed with it:
 
-**Where its state comes from — and never from.** The staging project is wired
-to the staging Firebase project (the one the `E2E_FIREBASE_ADMIN_*` secrets
-name), the **sandbox** PayPal application (`PAYPAL_CONTRACT_*`), and the
-sandbox contract R2 bucket (`R2_CONTRACT_*`). It never touches production
-Firebase, PayPal or storage, and `PAYPAL_ENV` is forced to `sandbox`.
+- `staging-bootstrap.yml` is deleted, along with the `VERCEL_*` repository
+  secrets.
+- `synthetic-checkout-cron.yml` is **manual dispatch only**. Its nightly schedule
+  is parked: the check writes real PayPal-sandbox orders and real Firestore
+  fixtures, and the only environment left to point it at is production. The spec
+  is unchanged and still passes against any environment whose PayPal app is in
+  sandbox mode.
+- The CI staging smoke jobs in `ci.yml` stay, gated on `E2E_STAGING_URL`. With
+  the secret unset they skip; they are the wiring for a staging environment if
+  one returns.
 
-**Its posture is deliberately lighter, and that is documented, not accidental:**
-
-| Control | Staging | Why |
-| --- | --- | --- |
-| Rate-limit store | absent (`RATE_LIMIT_STORE_OPTIONAL=1`) | No Upstash for staging; limits fall back to in-memory |
-| MFA denylist store | optional (`MFA_DENYLIST_OPTIONAL=1`) | Same; it still fails closed |
-| App Check | debug path (`NEXT_PUBLIC_FIREBASE_APP_CHECK_DEBUG=true`), no reCAPTCHA site key | A runner cannot pass attestation; the debug token is registered once in the staging Firebase project |
-| Mail | unconfigured (build placeholders) | The mailer treats the placeholders as "not configured" and queues receipts instead of half-sending them |
-
-`/api/health` reports `degraded` on staging for exactly these reasons. The
-posture spec (`staging-posture.spec.ts`) encodes the split: production must
-have App Check and the shared store on; staging only asserts the one posture
-no target may run — a denylist that degraded into accepting elevation sessions
-without a revocation check.
-
-**Admin account.** The signed-in smoke logs in as `E2E_ADMIN_EMAIL`. In
-staging that account is repaired by `scripts/e2e/seed-staging-admin.mjs`
-(wired as a CI step, `Ensure the staging admin exists`): it sets the password
-the secret carries and writes the admin profile. It refuses to create a
-brand-new admin address — that is an owner decision.
+**Bringing it back.** Deploy a second Worker (`shipin-web-staging`) from the same
+commit with its own `wrangler.staging.jsonc`, its own cache bucket, and secrets
+pointed at the staging Firebase project and the **sandbox** PayPal app
+(`PAYPAL_ENV=sandbox`); then set `E2E_STAGING_URL` and restore both the
+`schedule:` block and the `CI_ONLY_SCHEDULES` entry in `src/lib/cronJobs.ts` —
+the watchdog reads that table and would otherwise re-dispatch on a schedule a
+workflow no longer has. It must never hold production credentials; that
+separation, not the hostname, is what made staging safe.
 
 ### Domains and origins
 

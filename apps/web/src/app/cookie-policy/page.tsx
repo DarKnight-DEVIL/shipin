@@ -186,13 +186,6 @@ export default function CookiePolicyPage() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3">Vercel</td>
-                  <td className="px-4 py-3">Staging environment</td>
-                  <td className="px-4 py-3">
-                    Test data only; no production usage data
-                  </td>
-                </tr>
-                <tr>
                   <td className="px-4 py-3">Upstash</td>
                   <td className="px-4 py-3">
                     Rate limiting and security counters

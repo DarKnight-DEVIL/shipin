@@ -130,9 +130,9 @@ export default function LicencesPage() {
         <section id="trademarks" className="mb-12">
           <h2>4. Third-party trademarks</h2>
           <p>
-            PayPal, Google, Firebase, Cloudflare and Vercel are trademarks of
-            their respective owners. They are named on this site to describe
-            services we integrate with; no endorsement is implied.
+            PayPal, Google, Firebase and Cloudflare are trademarks of their
+            respective owners. They are named on this site to describe services
+            we integrate with; no endorsement is implied.
           </p>
         </section>
 

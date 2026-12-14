@@ -682,28 +682,24 @@ These are the gaps that the Discord alert alone will not catch. Add in this orde
    it.
 4. **Latency budget** — alert when p95 on `/api/paypal/*` exceeds 3 s in the
    platform request metrics.
-5. **Synthetic checkout — live (first full pass 2026-12-07).**
-   `synthetic-checkout-cron.yml` runs nightly against staging
-   (`https://shipin-staging.vercel.app`): it creates a real PayPal order
-   through the sandbox API, a sandbox buyer approves it in a browser, and the
-   app's own `capture-order` route settles the request — then a
+5. **Synthetic checkout — parked (was live, first full pass 2026-12-07).**
+   `synthetic-checkout-cron.yml` proves the money path end to end: it creates a
+   real PayPal order through the sandbox API, a sandbox buyer approves it in a
+   browser, and the app's own `capture-order` route settles the request — then a
    service-account script verifies the request is actually `paid` with a
    `captureId` on its payment order, because "the API answered 200" and "the
    money settled" are different claims. It cannot spend real money by
    construction: the approval only ever happens on the sandbox domain, which a
    live order cannot be approved on.
 
-   Staging itself is assembled by `staging-bootstrap.yml` from secrets the
-   repository already holds (staging Firebase project, sandbox PayPal, sandbox
-   R2) — see DEPLOYMENT.md → Staging environment for the environment's
-   documented posture and its redeploy flow. Two operational notes learned
-   from the first live runs: staging must be redeployed via the bootstrap
-   workflow after a merge (it is not in the deploy-on-merge path, and a stale
-   staging fails the checkout at `create-order`); and a capture refusal now
-   echoes PayPal's issue code (`INSTRUMENT_DECLINED`,
-   `ORDER_NOT_APPROVED`) in the response, so a declined sandbox capture is
-   diagnosable from the CI log without server access.
-
+   It is **manual dispatch only** now. It used to run nightly against the Vercel
+   staging deployment, which was retired with the move to Cloudflare: the product
+   has no customers, so a second full stack protected no data while writing real
+   sandbox orders and Firestore fixtures — and it silently went stale, so the
+   check was validating a build older than production. Run it by hand against a
+   staging environment whose PayPal app is in sandbox mode (see DEPLOYMENT.md →
+   Staging environment for how to stand one up again); do not point it at
+   production, where the fixtures it leaves behind are real documents.
 ---
 
 ## 4a. Moving to another domain

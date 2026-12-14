@@ -114,15 +114,10 @@ export const CI_ONLY_SCHEDULES = {
     everyMs: 24 * 60 * MINUTE,
     staleAfterMs: 48 * 60 * MINUTE,
   },
-  "synthetic-checkout-cron.yml": {
-    // The one scheduled check that proves payments end to end, against
-    // staging and the PayPal sandbox. No heartbeat: it writes no production
-    // data, so a green run must not read as production health (the rule the
-    // nightly-shuffle entry documents). The watchdog judges it from run
-    // history instead.
-    everyMs: 24 * 60 * MINUTE,
-    staleAfterMs: 48 * 60 * MINUTE,
-  },
+  // "synthetic-checkout-cron.yml" is deliberately absent: the workflow is
+  // manual-only since the Vercel staging deployment was retired. It would be
+  // stale forever here, and the watchdog would re-dispatch it every run against
+  // an environment that no longer exists. Add the entry back with its schedule.
   "perf-budget.yml": {
     // Monday and Thursday: the longest gap between two ticks is four days.
     everyMs: 84 * 60 * MINUTE,

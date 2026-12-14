@@ -13,10 +13,12 @@ name: Synthetic Checkout Cron
 # is never attempted against one. Staging must still run PAYPAL_ENV=sandbox
 # (DEPLOYMENT.md), or this fails at the approval step instead.
 on:
-  schedule:
-    # Nightly, off the contended minutes (the watchdog owns 0/15/30/45; the
-    # error watch owns 9/24/39/54; the hourly crons own 7/23/43).
-    - cron: "17 2 * * *"
+  # PARKED: manual only. This used to run nightly against the Vercel staging
+  # deployment, which has been retired — the product has no customers yet, so
+  # there is no separate environment to point it at and no production data worth
+  # writing test orders into. Restore the schedule when a staging environment
+  # (and the E2E_STAGING_URL secret) exists again; the spec itself is unchanged
+  # and still passes against any environment whose PayPal app is in sandbox mode.
   workflow_dispatch:
 
 permissions:
