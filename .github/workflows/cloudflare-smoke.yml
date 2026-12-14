@@ -78,7 +78,7 @@ jobs:
 
       - name: Upload the wrangler smoke log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wrangler-smoke-log
           path: apps/web/.wrangler-smoke.log
@@ -118,7 +118,7 @@ jobs:
 
       - name: Upload the entry smoke log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wrangler-entry-smoke-log
           path: apps/web/.wrangler-entry-smoke.log
