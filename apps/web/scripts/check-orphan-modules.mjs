@@ -12,6 +12,9 @@
  *   - `*.test.*`, `src/test/**`: tests are entry points for Vitest.
  *   - `*.d.ts`, `src/types/**`: type-only declarations.
  *   - root instrumentation / proxy configs: framework entry points.
+ *   - `worker.ts`: the Cloudflare Workers entry point (`main` in
+ *     `wrangler.jsonc`). Modules only the Worker imports are production code,
+ *     not dead code.
  *
  * Importers are found by the module's basename in a static import, dynamic
  * import, `require`, or `vi.mock` specifier anywhere under `src/`, plus root
@@ -104,15 +107,22 @@ function main() {
     files.map((file) => [file, readFileSync(file, "utf8")])
   );
 
-  const extraImporters = [path.join(ROOT, "instrumentation.ts")].filter(
-    (file) => {
-      try {
-        return readFileSync(file, "utf8");
-      } catch {
-        return false;
-      }
+  // `worker.ts` sits outside `src/` and is named by wrangler rather than
+  // imported, so it has to be scanned by hand: it is the only production caller
+  // of the cron-trigger table, and without it here that module looks orphaned.
+  const extraImporters = [
+    path.join(ROOT, "instrumentation.ts"),
+    path.join(ROOT, "worker.ts"),
+  ].flatMap((file) => {
+    // flatMap, not filter: filter keeps the path, and the check below tests the
+    // content. With filter the mechanism silently never matched anything, which
+    // went unnoticed while no module was named by a root file.
+    try {
+      return [readFileSync(file, "utf8")];
+    } catch {
+      return [];
     }
-  );
+  });
 
   const allowed = new Set();
   try {
