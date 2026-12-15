@@ -80,12 +80,15 @@ const productionSource = readFileSync(
 /* Quoted variable names from one declaration, up to its closing bracket. */
 function namesIn(marker: string): string[] {
   const declaration = productionSource.match(
-    new RegExp(`${marker}\[\s\S]*?\]\s*(?:as const\s*)?;`)
+    new RegExp(`${marker}\\[\\s\\S]*?\\]\\s*(?:as const\\s*)?;`)
   )?.[0];
 
   if (!declaration) return [];
 
-  return [...declaration.matchAll(/\"([A-Z][A-Z0-9_]+\")/g)].map((match) =>
+  // A quote needs no escape inside a regex literal (`\"` is the same pattern and
+  // CodeQL correctly flags the noise). The `.replace` then strips the quotes it
+  // deliberately matched.
+  return [...declaration.matchAll(/"([A-Z][A-Z0-9_]+)"/g)].map((match) =>
     match[1].replace(/"/g, "")
   );
 }

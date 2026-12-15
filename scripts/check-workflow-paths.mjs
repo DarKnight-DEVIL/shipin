@@ -28,8 +28,12 @@ import path from "node:path";
 const WORKFLOW_DIR = path.resolve(".github/workflows");
 
 /** `node x.mjs`, `bash x.sh`, and the same behind `npx` or a shell operator. */
+// `--?(?!-)` keeps the dash count from overlapping `[\w-]+`, which could absorb a
+// leading dash and gave this pattern two ways to match the same flag list — the
+// backtracking shape CodeQL reports as js/redos. The workflows are our own files,
+// but a checker that can be made slow is a checker that can be made to pass.
 const INVOCATIONS =
-  /(?:^|[\s;&|(])(?:node|npx|bash|sh)(?:\s+--?[\w-]+)*\s+["']?([\w@./$-]+\.(?:mjs|cjs|js|ts|sh))["']?/g;
+  /(?:^|[\s;&|(])(?:node|npx|bash|sh)(?:\s+--?(?!-)[\w-]+)*\s+["']?([\w@./$-]+\.(?:mjs|cjs|js|ts|sh))["']?/g;
 
 /** A path this script can be sure about. */
 function isCheckable(target) {

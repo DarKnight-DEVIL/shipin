@@ -210,3 +210,22 @@ Fixes applied after the original report, with the tests that now lock them in:
 
 - Every refusal in `/api/paypal/capture-order` now returns the same generic 403 body (`{"success": false, "error": "This payment could not be verified."}`), so an unknown `orderID` cannot be distinguished from a real one — the caller cannot act on the distinction anyway, and all six refusal reasons resolve to "do not capture this". This closes the enumeration oracle leak that previously told callers which `orderID`s existed in `paypalPaymentOrders`.
 
+
+### 5. Static analysis (CodeQL)
+
+Code scanning is on since `.github/workflows/codeql.yml` (`security-extended`, on push, on PR, and weekly). Free here because the repository is public, so it needs no vendor account and no secret, and it reports into the Security tab next to the code.
+
+The first scan raised 26 alerts. Seven were real enough to fix:
+
+| Alert | Where | What it was |
+| --- | --- | --- |
+| `js/redos` | `scripts/check-workflow-paths.mjs` | `--?[\w-]+` let a flag absorb its own leading dash, so the pattern had two ways to match the same list and could be made to backtrack. The workflows are our own files, but a checker that can be made slow is a checker that can be made to pass |
+| `js/useless-regexp-character-escape` (×6) | `apps/web/src/config/env/deploymentEnv.test.ts` | `\"` inside a regex literal is the same pattern as `"`. Behaviour unchanged; the noise is gone |
+
+The other nineteen were dismissed individually with a written reason, because a list of 26 unexplained alerts is the same as no alert list. The two that were worth a second look, and why they are not defects:
+
+- `js/insufficient-password-hash` in `mfaSession.ts` — HMAC-SHA256 over a short-lived session token with a dedicated 32+ character secret. There is no stored password and no low-entropy user input, which is the case the rule is written for.
+- `js/clear-text-storage-of-sensitive-data` in `BreachRegister.tsx` — the local draft holds four filing dates an admin typed for a DPDP filing, no data-subject personal data, and exists so a long compliance form is not lost.
+- The six `js/clear-text-logging` findings are the env checker printing variable *names* (`validateProductionRequiredEnv` never interpolates a value) and `seed-auth-user.mjs`, which prints emulator fixture credentials and refuses to start without `FIREBASE_AUTH_EMULATOR_HOST`.
+
+What this does not cover is stated in `docs/ENGINEERING-CHECKLIST.md` gap #5: nothing sends hostile traffic at the deployed Worker (no DAST), no third party has tried the money paths, and CodeQL cannot judge whether our own invariants hold — `tests/rules/` and `check:money-globs` do that.
