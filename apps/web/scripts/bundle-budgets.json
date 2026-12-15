@@ -13,6 +13,7 @@
   "/admin/requests": 274,
   "/admin/requests/[requestId]": 274,
   "/admin/security": 274,
+  "/admin/status": 274,
   "/admin/support": 274,
   "/admin/users": 274,
   "/admin/wallet": 274,
