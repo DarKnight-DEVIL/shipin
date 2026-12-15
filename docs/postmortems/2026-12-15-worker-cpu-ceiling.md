@@ -67,6 +67,15 @@ This is structural, not a regression from the i18n change: rolling back to the
 version deployed at 16:40 failed identically, and the framework floor (Next.js
 request handling plus proxy) is ~10–11 ms before any page renders.
 
+### Measuring it again
+
+`scripts/measure-worker-cpu.mjs` tails `shipin-web`, probes each route twice
+(once for the cold isolate, once for the warm cost) and prints `outcome` and
+`cpuTime` per route. Run it before and after a limit-increase decision, and after
+any change that touches the request path — a run where every invocation is
+`ok` proves nothing on its own while the rollover bank is fresh, which is why
+the numbers matter more than the outcomes.
+
 ### What was ruled out
 
 - Deploy: version `dc82d157` (16:40, before i18n) fails identically.
@@ -80,7 +89,7 @@ request handling plus proxy) is ~10–11 ms before any page renders.
 
 | # | Priority | Action | Owner | Due |
 |---|---|---|---|---|
-| 1 | P1 | Request a limit increase from the dashboard: **Manage account → Settings → Limits** (self-serve since 2026-12-08). Free, no plan change; if granted it raises the CPU ceiling without touching the app | account owner | now |
+| 1 | P1 | Request a limit increase from the dashboard: **Manage account → Settings → Limits** (self-serve since 2026-12-08). Free, no plan change. Copy for the form: limit *Workers CPU time per invocation* (and per Cron Trigger), current **10 ms**, request **1000 ms**. Justification: Next.js 16 app on OpenNext with Firestore; measured with `wrangler tail` — cheapest page 15 ms, `/api/health` 62 ms, `/pricing` 274 ms, `/status` 451 ms, `/` 286 ms, cold isolate 600–800 ms; low volume (<1k req/day) | account owner | now |
 | 2 | P1 | Decide the fallback if no increase is granted: (a) move the Next app to a free Node-SSR host (Netlify Free — `@opennextjs/netlify`, commercial use permitted, functions have a seconds-level CPU budget), or (b) accept that Workers Free can only serve a static site | account owner | this week |
 | 3 | P2 | If staying on Workers Free: split the public marketing pages into a static-only deployment (served by the assets binding, zero Worker CPU) and keep the dynamic app where it can run | engineering | after 2 |
 | 4 | P2 | Reduce warm request CPU where it is cheap: Sentry server instrumentation, proxy work per request, and the AOT warmup measured on cold isolates | engineering | backburner |
