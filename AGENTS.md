@@ -8,6 +8,7 @@ Before making changes, read:
 - `docs/PLAYBOOK.md` — the 15-layer operating baseline and current gaps.
 - `docs/COMPLIANCE-WEB.md` — the four web liabilities this product is exposed to (Google Fonts, automated answers, reviews/testimonials, accessibility) and the rules for touching those surfaces. Read it before adding a font, a third-party script, any customer-facing statement, social proof, or a new public page.
 - `PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/OPERATIONS.md`, and `SECURITY_AUDIT.md` when the task touches product scope, architecture, data changes, or security.
+- `docs/ENGINEERING-CHECKLIST.md` before claiming the stack does or does not handle something (TLS, rate limiting, soft deletes, i18n, ...). It says which items are covered, which are partial, and which cannot apply to this stack, with a file pointer behind every claim.
 
 ## Rules
 
