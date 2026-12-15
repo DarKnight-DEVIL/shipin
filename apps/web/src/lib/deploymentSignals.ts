@@ -20,6 +20,7 @@ import { getAppCheckStatus } from "@/lib/appCheck";
 import { readAppCheckRejections } from "@/lib/appCheckMetrics";
 import { readCronFreshness } from "@/lib/cronHeartbeat";
 import { readErrorCounts } from "@/lib/errorTracking";
+import { logger } from "@/lib/logger";
 import { getRateLimitStoreStatus } from "@/lib/redisRateLimiter";
 
 import type { HealthPayload } from "./adminStatus";
@@ -142,10 +143,16 @@ export async function readDeploymentSignals(): Promise<HealthPayload> {
       sentryConfigured: Boolean(serverEnv.SENTRY_DSN),
       release,
     });
-  } catch {
-    // A status page that throws is worse than one that says it could not tell.
-    // The unknown shape is deliberately pessimistic: it reports the state as
-    // unavailable rather than inventing an all-clear.
+  } catch (error) {
+    // A status page that throws is worse than one that says it could not tell,
+    // and the unknown shape is deliberately pessimistic rather than inventing an
+    // all-clear. It must not be silent, though: the first version of this swallowed
+    // the failure and the pages rendered the fallback looking plausible.
+    logger.error("deployment-signals: read failed", {
+      code: "DEPLOYMENT_SIGNALS_FAILED",
+      message: error instanceof Error ? error.message : String(error),
+      name: error instanceof Error ? error.name : "unknown",
+    });
     return composeSignals(UNKNOWN_INPUTS);
   }
 }

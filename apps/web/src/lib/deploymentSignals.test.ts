@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   errors: vi.fn(),
   crons: vi.fn(),
   carriers: vi.fn(),
+  loggedError: vi.fn(),
 }));
 
 vi.mock("@/lib/redisRateLimiter", () => ({
@@ -17,6 +18,14 @@ vi.mock("@/lib/appCheckMetrics", () => ({
   readAppCheckRejections: mocks.rejections,
 }));
 vi.mock("@/lib/errorTracking", () => ({ readErrorCounts: mocks.errors }));
+vi.mock("@/lib/logger", () => ({
+  logger: {
+    error: mocks.loggedError,
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
 vi.mock("@/lib/cronHeartbeat", () => ({ readCronFreshness: mocks.crons }));
 vi.mock("@/features/shipments/carriers", () => ({
   getIndiaPostStatus: mocks.carriers,
@@ -163,5 +172,11 @@ describe("readDeploymentSignals", () => {
     expect(payload.crons?.degraded).toBe(true);
     expect(payload.redis?.status).toContain("fallback");
     expect(payload.sentry?.booted).toBe(false);
+    // Silence is how the first version shipped broken: the fallback looked
+    // plausible and nothing was written down.
+    expect(mocks.loggedError).toHaveBeenCalledWith(
+      "deployment-signals: read failed",
+      expect.objectContaining({ code: "DEPLOYMENT_SIGNALS_FAILED" })
+    );
   });
 });
