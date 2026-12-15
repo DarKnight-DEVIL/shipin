@@ -23,6 +23,11 @@ const ROUTE_SUMMARY: Record<
     summary:
       "What ShipIN does: buy from Indian stores, inspect and consolidate in Mumbai, forward worldwide, with an upfront quote.",
   },
+  "/status": {
+    title: "Service status",
+    summary:
+      "Current operating state of the website, checkout, request updates and shipment tracking, read from the same automated check the deployment is verified against. No uptime figure is claimed.",
+  },
   "/track": {
     title: "Track a shipment",
     summary:

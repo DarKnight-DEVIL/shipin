@@ -23,6 +23,7 @@ const FOOTER_LINKS = [
   { href: "/acceptable-use", label: "Acceptable Use" },
   { href: "/refund-policy", label: "Refund Policy" },
   { href: "/accessibility", label: "Accessibility" },
+  { href: "/status", label: "Service status" },
 ];
 
 export default function MarketingShell({

@@ -269,7 +269,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Metrics | Yes | `outboundMetrics`, `appCheckMetrics`, `adminReadMetrics`, analytics counters |
 | Dashboards | Partial | `/admin/status` renders the live health payload as labelled rows, with `pending` (unconfigured) kept separate from `warn` (broken). No history or charts; Sentry covers the time dimension |
 | Alerting | Yes | `error-watch-cron.yml`, `cron-watchdog.yml`, and `ALERT_WEBHOOK_URL` |
-| Status Pages | No | Gap. No public status page; a customer-facing outage has no dedicated surface |
+| Status Pages | Partial | Public `/status` renders the live check in customer language (website/checkout, request updates, tracking), with unbuilt features shown as "not available yet" rather than degraded, and no uptime claim. It shows the present only — no incident history, no SLO chart |
 | SLOs | Yes | Defined in `docs/monitoring.md` §SLOs, with the honest note about which are automated |
 | SLAs | No | No contractual SLA offered to customers |
 | Incident Response | Yes | `docs/runbooks/incident.md` |
@@ -457,7 +457,7 @@ This product ships no LLM feature. The rows below are therefore about **how AI i
 
 Ordered by what would actually hurt. Everything else in this document is either covered or does not apply to this stack.
 
-1. **No customer-facing status page, no historical dashboards.** `/admin/status` gives an operator one labelled view of the present, which is half of this. Still missing: a surface customers can read during an outage, and anything charting the SLOs in `docs/monitoring.md` over time.
+1. **No history, on either surface.** `/status` (customer) and `/admin/status` (operator) both render the present from one live check; neither has incident history or charts the SLOs in `docs/monitoring.md` over time. That is now the whole gap — the surfaces exist.
 2. **No staging environment.** Retired deliberately this week: it was stale and there are no customers yet. The cost is that every change lands in front of users directly.
 3. **Code review is not enforced.** Nothing requires an approval before `main`. The pre-commit gates and CI are the only controls.
 4. **One flaky test, mitigated but not explained.** `dead-letters/route.test.ts` failed twice inside full runs and passed in every isolated run. `testTimeout` was raised to 20 s on the load-contention hypothesis; if it recurs, read the actual message before assuming that was right.

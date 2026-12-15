@@ -64,6 +64,11 @@ const ROUTE_META: Record<
     priority: 0.6,
     lastModified: "2026-12-03",
   },
+  "/status": {
+    changeFrequency: "daily",
+    priority: 0.4,
+    lastModified: "2026-12-15",
+  },
   "/accessibility": {
     changeFrequency: "monthly",
     priority: 0.5,

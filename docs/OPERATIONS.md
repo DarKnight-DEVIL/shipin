@@ -440,6 +440,7 @@ what is wired and what is still missing.
 | Core Web Vitals (real users) | the perf-budget workflow; Cloudflare Web Analytics if enabled | front-end latency |
 | Rate-limiter health | `GET /api/health` | Redis reachability + error counts |
 | Present-state overview | `/admin/status` (admin only) | the labelled view of the same payload, with `pending` separated from `warn` |
+| Customer-facing status | `/status` (public) | the same check, in customer language, with no uptime claim |
 
 ### `/admin/status` (operator view)
 
