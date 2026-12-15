@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-15
 **Severity:** S1 — every request returns 503 or 500; the site is down
-**Duration:** detected ~17:55 UTC → **unresolved**
+**Duration:** detected ~17:55 UTC → root cause confirmed 18:15 UTC; the site returns 200 while traffic is sparse and 503 under any burst. **Not fixed** — see Root cause and Action items
 **Author:** on-call (agent session)
 
 ## Summary
@@ -34,27 +34,58 @@ deployed before the i18n change) failed identically, and traffic was restored to
 
 ## Root cause
 
-**Not yet confirmed.** Two candidates, both outside the repository:
+**Confirmed: the account is on the Workers Free plan, which allows 10 ms of CPU per
+invocation, and this app needs 11–809 ms.** The account's subscription list shows
+only R2 Paid; the user confirmed there is no paid plan and none is wanted.
 
-1. **The account is on Workers Free (10 ms CPU).** The subscriptions API lists
-   only R2 Paid. This app cannot run under 10 ms: a cold isolate costs ~800 ms
-   CPU for the protobuf AOT warmup, and even a warm `/api/health` needs 9–10 ms.
-2. **A Cloudflare Workers degradation is mis-enforcing the CPU limit.** The
-   Workers component is marked `degraded_performance`, and the *same* code ran at
-   809 ms CPU six minutes before being killed at 10 ms.
+Why it broke at 17:55 rather than at deploy time: Cloudflare gives each isolate a
+*rollover bank* of CPU time. Unused time from a cheap request is banked; an
+expensive request spends it; a fresh isolate starts with a large initial bank "to
+make up for the first few requests being slower". So the app has been running on
+borrowed time — a sparse site creates fresh isolates whose initial bank absorbs
+the cost. Once requests arrive close enough together to reuse an isolate, the bank
+drains and every request dies with `exceededCpu`.
 
-The second is more consistent with the timeline unless the plan lapsed at ~17:55;
-the account owner needs to check the dashboard.
+Measured with `wrangler tail` after an idle period (each value is the first
+request on a fresh isolate, so it includes startup; the warm figures are from
+repeated requests):
+
+| Route | CPU (first request) | Notes |
+|---|---|---|
+| `/login` | 11 ms | cheapest page in the app — already over the 10 ms limit |
+| `/pricing` | 16 ms | |
+| `/api/health` | 55 ms | 9–10 ms warm, then killed at the cap |
+| `/status` | 238 ms | live check + history + SSR |
+| `/` | 278 ms | React SSR of the landing page |
+| `/robots.txt` | 18 ms | |
+
+Cron Trigger invocations have the same 10 ms limit on Free, so the eight scheduled
+jobs (quote expiry, outbox, PayPal sweep, reconcile, wallet invariants, retention,
+inspection sweep, health snapshot) are on the same borrowed time.
+
+This is structural, not a regression from the i18n change: rolling back to the
+version deployed at 16:40 failed identically, and the framework floor (Next.js
+request handling plus proxy) is ~10–11 ms before any page renders.
+
+### What was ruled out
+
+- Deploy: version `dc82d157` (16:40, before i18n) fails identically.
+- Open redirect in `/api/locale`: the `//evil.example` probe produced
+  `https://<host>/evil.example` — same origin, not a redirect off-site. The
+  differing responses in that probe were the CPU failure, not the route.
+- Static assets: `/favicon.ico` still returns 200 while the Worker is failing,
+  because the assets binding answers without invoking the Worker.
 
 ## Action items
 
 | # | Priority | Action | Owner | Due |
 |---|---|---|---|---|
-| 1 | P1 | Confirm in Cloudflare dashboard whether Workers Paid is still active for account `6af545db32a17ff5250be122ed5405a4`; re-subscribe if lapsed ($5/mo, 30 s CPU limit) | account owner | now |
-| 2 | P1 | If Paid is active, open a Cloudflare support ticket citing `outcome: exceededCpu at cpuTime 10 ms` at 17:57 UTC vs `cpuTime 809 outcome ok` at 17:54:48 UTC, Worker `shipin-web` | account owner | now |
-| 3 | P2 | Add a health-check probe that distinguishes `1102 / exceededCpu` from an application error so this is not read as an app outage | engineering | next deploy |
-| 4 | P2 | Reduce cold-start CPU: the AOT protobuf warmup is the bulk of ~800 ms; a warm-isolate-only path is not viable on the free tier | engineering | after 1–2 |
-| 5 | P2 | `OPERATIONS.md`: record the incident entry once resolved | engineering | on resolution |
+| 1 | P1 | Request a limit increase from the dashboard: **Manage account → Settings → Limits** (self-serve since 2026-12-08). Free, no plan change; if granted it raises the CPU ceiling without touching the app | account owner | now |
+| 2 | P1 | Decide the fallback if no increase is granted: (a) move the Next app to a free Node-SSR host (Netlify Free — `@opennextjs/netlify`, commercial use permitted, functions have a seconds-level CPU budget), or (b) accept that Workers Free can only serve a static site | account owner | this week |
+| 3 | P2 | If staying on Workers Free: split the public marketing pages into a static-only deployment (served by the assets binding, zero Worker CPU) and keep the dynamic app where it can run | engineering | after 2 |
+| 4 | P2 | Reduce warm request CPU where it is cheap: Sentry server instrumentation, proxy work per request, and the AOT warmup measured on cold isolates | engineering | backburner |
+| 5 | P2 | Health probe: distinguish `1102 / exceededCpu` from an application error so a plan limit is not read as an app outage | engineering | after 1–2 |
+| 6 | P2 | `OPERATIONS.md`: record the incident summary pointing at this postmortem | engineering | on resolution |
 
 ## What went well
 
