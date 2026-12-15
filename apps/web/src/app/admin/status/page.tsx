@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { siteConfig } from "@/config/site";
-import { buildStatusRows, fetchHealthReport } from "@/lib/adminStatus";
+import { buildStatusRows } from "@/lib/adminStatus";
+import { readDeploymentSignals } from "@/lib/deploymentSignals";
 
 export const metadata: Metadata = {
   title: "Status - ShipIN Admin",
@@ -22,8 +22,9 @@ export const metadata: Metadata = {
  * runs before this component exists.
  */
 export default async function AdminStatusPage() {
-  const result = await fetchHealthReport(siteConfig.url);
-  const rows = result.ok ? buildStatusRows(result.health) : [];
+  // In-process: a Worker cannot fetch its own hostname, which is how the first
+  // version of this page silently rendered nothing.
+  const rows = buildStatusRows(await readDeploymentSignals());
 
   const tone: Record<string, string> = {
     ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
@@ -37,49 +38,39 @@ export default async function AdminStatusPage() {
       <header className="mb-8">
         <h1 className="text-2xl font-semibold text-white">Deployment status</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Read live from this deployment&apos;s{" "}
+          Read on every load from the same sources{" "}
           <code className="rounded bg-slate-800 px-1.5 py-0.5">
             /api/health
           </code>{" "}
-          on every load — the same payload the deploy gate and the cron watchdog
-          act on. This is an operator view, not a customer status page, and it
-          makes no uptime promise.
+          derives its verdict from — the ones the deploy gate and the cron
+          watchdog act on. It is read in-process: a Worker cannot fetch its own
+          hostname, and an earlier version of this page silently proved it. An
+          operator view, not a customer status page, and no uptime promise.
         </p>
       </header>
 
-      {!result.ok ? (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-amber-200">
-          <p className="font-medium">Could not read the health endpoint.</p>
-          <p className="mt-1 text-amber-200/80">{result.error}</p>
-          <p className="mt-3 text-amber-200/70">
-            An unreachable health endpoint is itself the signal: check the
-            Worker&apos;s deploy log before trusting anything else.
-          </p>
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <li
-              key={row.label}
-              className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-sm font-medium text-slate-200">
-                  {row.label}
-                </span>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs ${tone[row.state] ?? tone.info}`}
-                >
-                  {row.value}
-                </span>
-              </div>
-              {row.detail ? (
-                <p className="mt-2 text-xs text-slate-400">{row.detail}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="space-y-3">
+        {rows.map((row) => (
+          <li
+            key={row.label}
+            className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-sm font-medium text-slate-200">
+                {row.label}
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${tone[row.state] ?? tone.info}`}
+              >
+                {row.value}
+              </span>
+            </div>
+            {row.detail ? (
+              <p className="mt-2 text-xs text-slate-400">{row.detail}</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
 
       <p className="mt-8 text-xs text-slate-500">
         Reload to refresh. For history and alerting, Sentry and{" "}

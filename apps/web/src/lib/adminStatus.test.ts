@@ -1,10 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import {
-  buildStatusRows,
-  fetchHealthReport,
-  type HealthPayload,
-} from "./adminStatus";
+import { buildStatusRows, type HealthPayload } from "./adminStatus";
 
 const healthy: HealthPayload = {
   status: "healthy",
@@ -124,48 +120,5 @@ describe("buildStatusRows", () => {
     expect(row(rows, "Release").value).toBe("unknown");
     expect(row(rows, "Release").state).toBe("warn");
     expect(row(rows, "Health verdict").value).toBe("unknown");
-  });
-});
-
-describe("fetchHealthReport", () => {
-  it("returns the parsed payload on a 200", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => healthy,
-    });
-
-    const result = await fetchHealthReport("https://example.test", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-    });
-
-    expect(result).toEqual({ ok: true, health: healthy });
-    expect(fetchImpl).toHaveBeenCalledWith(
-      "https://example.test/api/health",
-      expect.objectContaining({ cache: "no-store" })
-    );
-  });
-
-  it("reports the status when the endpoint is not ready", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 503 });
-
-    const result = await fetchHealthReport("https://example.test", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Health endpoint answered 503.",
-    });
-  });
-
-  it("returns a readable error instead of throwing when the fetch fails", async () => {
-    const fetchImpl = vi.fn().mockRejectedValue(new Error("connection reset"));
-
-    const result = await fetchHealthReport("https://example.test", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-    });
-
-    expect(result).toEqual({ ok: false, error: "connection reset" });
   });
 });

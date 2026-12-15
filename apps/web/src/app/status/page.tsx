@@ -5,8 +5,8 @@ import { siteConfig } from "@/config/site";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
-import { fetchHealthReport } from "@/lib/adminStatus";
-import { buildPublicStatus, STATUS_UNAVAILABLE } from "@/lib/publicStatus";
+import { readDeploymentSignals } from "@/lib/deploymentSignals";
+import { buildPublicStatus } from "@/lib/publicStatus";
 
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/status") },
@@ -37,10 +37,10 @@ export const metadata: Metadata = {
  * `src/lib/publicStatus.test.ts`.
  */
 export default async function StatusPage() {
-  const result = await fetchHealthReport(siteConfig.url);
-  const status = result.ok
-    ? buildPublicStatus(result.health)
-    : STATUS_UNAVAILABLE;
+  // In-process, not a subrequest: a Worker cannot fetch its own hostname, and the
+  // first version of this page rendered its "unavailable" fallback for exactly
+  // that reason while the tests and the build all passed.
+  const status = buildPublicStatus(await readDeploymentSignals());
 
   const banner =
     status.overall === "operational"

@@ -33,7 +33,12 @@ export type StatusRow = {
  */
 export type HealthPayload = {
   status?: string;
-  sentry?: { release?: string; booted?: boolean; sourceMapsEnabled?: boolean };
+  sentry?: {
+    configured?: boolean;
+    release?: string;
+    booted?: boolean;
+    sourceMapsEnabled?: boolean;
+  };
   redis?: { status?: string };
   appCheck?: {
     enforced?: boolean;
@@ -43,7 +48,7 @@ export type HealthPayload = {
   };
   errors?: { trackedLast10Min?: number };
   crons?: { degraded?: boolean };
-  tracking?: { status?: string };
+  tracking?: { configured?: boolean; status?: string };
 };
 
 const d = (value: unknown): string =>
@@ -151,43 +156,4 @@ export function buildStatusRows(health: HealthPayload): StatusRow[] {
   });
 
   return rows;
-}
-
-/**
- * Fetch the health payload from this deployment.
- *
- * Server-side only. The endpoint is public, but this keeps the dashboard's
- * numbers identical to the ones the deploy gate and the cron watchdog act on,
- * rather than recomputing a second version that can drift.
- */
-export async function fetchHealthReport(
-  origin: string,
-  init?: { fetchImpl?: typeof fetch }
-): Promise<{ ok: true; health: HealthPayload } | { ok: false; error: string }> {
-  const doFetch = init?.fetchImpl ?? fetch;
-
-  try {
-    const response = await doFetch(`${origin}/api/health`, {
-      cache: "no-store",
-      headers: { accept: "application/json" },
-    });
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: `Health endpoint answered ${response.status}.`,
-      };
-    }
-
-    const health = (await response.json()) as HealthPayload;
-    return { ok: true, health };
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Health endpoint could not be reached.",
-    };
-  }
 }

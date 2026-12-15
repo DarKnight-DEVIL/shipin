@@ -30,7 +30,6 @@ export const DYNAMIC_APP_ROUTES: readonly string[] = [
   "/requests/[id]",
   "/requests/[id]/invoice",
   "/shipment/[id]",
-  "/status",
   "/track/[trackingId]",
 ];
 
@@ -75,6 +74,7 @@ export const PRERENDERED_APP_ROUTES: readonly string[] = [
   "/shopindiase-alternative",
   "/shoppre-alternative",
   "/sitemap.xml",
+  "/status",
   "/subprocessors",
   "/support",
   "/terms",
