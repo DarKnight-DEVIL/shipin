@@ -4,6 +4,8 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 
 **How to read this.** `Yes` means the control exists and was found in this pass, with a pointer to where. `Partial` means it exists but is narrower than the item implies. `No` means it is absent — it is a gap, not a judgement. `N/A` means the stack does not have that problem, and the reason is given so a reader can disagree with the classification rather than wonder about it.
 
+**Last re-verified:** 2026-12-15 at commit `5eee3c81`. All 298 distinct items in the source list map to a row here; the two duplicated blocks (PITR through Video Streaming) are covered once each, noted at the end.
+
 **How this was produced.** Not a line-by-line audit. Each row was checked against the docs in `docs/`, the workflows in `.github/workflows/`, and a targeted search of `apps/web/src` for the mechanism (`grep` counts per keyword), plus the deploy and CI output already reviewed this week. Where a row says `Yes` it has a file or doc behind it; rows marked `Untested` are honest limits — the control exists but nothing proves it works end to end.
 
 **The stack decides a third of this list.** There is no SQL database, no container runtime, no Kubernetes, no VPC, no message broker and no GraphQL here. Those rows are `N/A` with the reason, not silently dropped.
@@ -190,7 +192,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Static Site Generation | Yes | 84 prerendered pages, enumerated in `dynamicRoutes.generated.ts` |
 | Load Testing | Partial | Approach documented in `docs/LOAD-TESTING.md`; no scheduled load test and no committed results |
 | Profiling | Partial | Bundle analyzer (`ANALYZE=true`) and Sentry spans. No CPU profiling in production |
-| Debugging | Yes | `/api/health`, Sentry, correlation ids, and the quick reference in `docs/OPERATIONS.md` §6 |
+| Debugging | Yes | `/api/health`, Sentry, correlation ids, and the quick reference in `docs/OPERATIONS.md` §6. Limit: stack traces in Workers Logs are minified since `upload_source_maps: false` in `wrangler.jsonc` (Cloudflare's 60 MiB sourcemap ceiling failed a deploy); Sentry keeps full maps, so errors are debugged there |
 | Time Zones | Yes | Stored as UTC; display formatting uses `Intl` with an explicit zone where it matters |
 | Character Encoding | Yes | UTF-8 throughout; `check:workflows` even asserts the workflow files decode as UTF-8 |
 
@@ -446,7 +448,7 @@ This product ships no LLM feature. The rows below are therefore about **how AI i
 | Technical Debt | Partial | Tracked in `docs/PLAYBOOK.md` (gaps per layer) and `docs/DECISIONS-OPEN.md`, not in an issue tracker |
 | Reading Documentation | Yes | This matrix was built from the docs rather than memory; where docs and code disagreed, code won and the doc was fixed |
 | Reading Error Messages | Yes | Two examples from this week: the real cause of the red cron jobs was an `npm ci` postinstall error, and the App Check 403 was `minValidScore`, not a broken key |
-| Reading Stack Traces | Yes | Sentry with uploaded source maps, so traces point at source |
+| Reading Stack Traces | Yes | Sentry with uploaded source maps, so traces point at source. The platform's own log traces are minified by that same choice — see the Debugging row |
 | Writing Good Bug Reports | Partial | Postmortem template exists; no issue template |
 | Command Line Basics | N/A | A skill, not a control |
 | Package Managers | Yes | npm workspaces with a committed lockfile; `packageManagerGuard` refuses a mismatched client |
