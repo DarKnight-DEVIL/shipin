@@ -98,6 +98,10 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // under the admin prefix the proxy would answer 401 before the signature was
   // checked. The handler still refuses an unsigned caller.
   "/api/admin/errors/watch": "public",
+  // Hourly health snapshot for the status pages. Same HMAC contract: no Firebase
+  // session exists for a cron caller, so the edge must let it through and the
+  // handler refuses an unsigned request.
+  "/api/admin/ops/health-snapshot": "public",
   // Admin actions on a customer's request: the handler calls requireAdmin, so
   // the classification must say admin — the /api/requests prefix below is the
   // customer default and these exact entries override it. Misclassifying them
@@ -166,6 +170,7 @@ const EXACT_ONLY: ReadonlySet<string> = new Set([
   "/api/admin/payments/sweep",
   "/api/admin/notifications/outbox/drain",
   "/api/admin/errors/watch",
+  "/api/admin/ops/health-snapshot",
   "/api/notifications/unsubscribe",
 ]);
 

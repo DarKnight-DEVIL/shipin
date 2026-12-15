@@ -42,6 +42,10 @@ import {
  * up here without the test noticing.
  */
 export const JOB_WORKFLOWS = {
+  // Dispatch-only, like the rest: Cloudflare schedules it, the workflow exists so
+  // the watchdog can re-dispatch a stale job and an operator can trigger a sample
+  // by hand.
+  healthSnapshot: "health-snapshot-cron.yml",
   quoteExpiry: "expire-quotes-cron.yml",
   paypalSweep: "paypal-sweep-cron.yml",
   notificationOutbox: "notification-outbox-cron.yml",

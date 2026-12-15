@@ -54,6 +54,7 @@ still rate-limits them.
 | `/api/admin/notifications/dead-letters` | admin | admin | any |  |
 | `/api/admin/notifications/dead-letters/[id]/resend` | admin | admin | any |  |
 | `/api/admin/notifications/outbox/drain` | machine | public | none | cron HMAC |
+| `/api/admin/ops/health-snapshot` | machine | public | none | cron HMAC |
 | `/api/admin/payments/reconcile` | machine | public | none | cron HMAC |
 | `/api/admin/payments/sweep` | machine | public | none | cron HMAC |
 | `/api/admin/reports/[type]` | admin | admin | any |  |

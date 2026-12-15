@@ -38,6 +38,7 @@ export interface CronTriggerRoute {
   /** Heartbeat key in `CRON_JOBS`; the route records it on success. */
   job: Extract<
     CronJob,
+    | "healthSnapshot"
     | "quoteExpiry"
     | "paypalSweep"
     | "notificationOutbox"
@@ -74,6 +75,7 @@ export const CRON_TRIGGERS: Readonly<
       path: "/api/admin/notifications/outbox/drain",
     },
     { job: "paypalSweep", path: "/api/admin/payments/sweep" },
+    { job: "healthSnapshot", path: "/api/admin/ops/health-snapshot" },
   ],
   // Four times an hour, keeping GitHub's 9/24/39/54 offset.
   "9,24,39,54 * * * *": [

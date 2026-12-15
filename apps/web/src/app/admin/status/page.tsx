@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { buildStatusRows } from "@/lib/adminStatus";
 import { readDeploymentSignals } from "@/lib/deploymentSignals";
+import { readHealthHistory } from "@/lib/healthHistory";
 
 export const metadata: Metadata = {
   title: "Status - ShipIN Admin",
@@ -25,6 +26,7 @@ export default async function AdminStatusPage() {
   // In-process: a Worker cannot fetch its own hostname, which is how the first
   // version of this page silently rendered nothing.
   const rows = buildStatusRows(await readDeploymentSignals());
+  const { summary, snapshots } = await readHealthHistory(24);
 
   const tone: Record<string, string> = {
     ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
@@ -71,6 +73,45 @@ export default async function AdminStatusPage() {
           </li>
         ))}
       </ul>
+
+      <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <h2 className="text-sm font-medium text-slate-200">Last 24 hours</h2>
+        {summary.checks === 0 ? (
+          <p className="mt-2 text-xs text-slate-400">
+            No history yet. The hourly snapshot job runs at :07 and this section
+            is empty until its first run lands — it is not reporting an
+            all-clear.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-xs text-slate-400">
+              {summary.degraded} of {summary.checks} hourly checks reported a
+              degraded service since{" "}
+              {summary.since
+                ? new Date(summary.since)
+                    .toISOString()
+                    .slice(0, 16)
+                    .replace("T", " ")
+                : "unknown"}{" "}
+              UTC. A sample, not an uptime figure: one check per hour cannot see
+              a short outage.
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-1">
+              {[...snapshots].reverse().map((snapshot) => (
+                <li
+                  key={snapshot.at}
+                  title={`${snapshot.at}: ${snapshot.status}${snapshot.cronsDegraded ? ", crons stale" : ""}${snapshot.errorsRecent > 0 ? `, ${snapshot.errorsRecent} error(s)` : ""}`}
+                  className={`h-4 w-2 rounded-sm ${
+                    snapshot.status === "healthy"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
 
       <p className="mt-8 text-xs text-slate-500">
         Reload to refresh. For history and alerting, Sentry and{" "}

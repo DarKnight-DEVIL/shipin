@@ -264,7 +264,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Logging | Yes | `src/lib/logger.ts` structured JSON logs |
 | Structured Logging | Yes | Same module; fields rather than interpolated strings |
 | Log Levels | Yes | Leveled logger, and `LOG_LEVEL` is part of the env contract |
-| Log Retention | Partial | Cloudflare observability retention is short by plan. Long-term evidence lives in Sentry and Firestore counters, not raw logs |
+| Log Retention | Partial | Raw logs are short-lived by plan. The durable record is now explicit: `systemHealthHistory` holds an hourly health sample for 30 days (`lib/healthHistory.ts`, written by the `healthSnapshot` cron), so an outage leaves a trace after the log window closes. It is a sample, not full logs |
 | Correlation IDs | Yes | `x-request-id` minted or forwarded in `src/proxy.ts`, returned on responses, and attached to logs |
 | Distributed Tracing | Partial | Sentry traces spans across the Worker and client; no OpenTelemetry exporter and no cross-service trace to PayPal |
 | Error Tracking | Yes | Sentry with source maps (`sourceMapsEnabled` verified live) + `src/lib/errorTracking.ts` counters |
@@ -459,7 +459,7 @@ This product ships no LLM feature. The rows below are therefore about **how AI i
 
 Ordered by what would actually hurt. Everything else in this document is either covered or does not apply to this stack.
 
-1. **No history, on either surface.** `/status` (customer) and `/admin/status` (operator) both render the present from one live check; neither has incident history or charts the SLOs in `docs/monitoring.md` over time. That is now the whole gap — the surfaces exist.
+1. **History is an hourly sample, not an incident log.** Both surfaces now show it: `/admin/status` renders the last 24 checks as a strip with a degraded count, `/status` says "N of M checks" and never a percentage. Still missing: an hourly sample cannot see a short outage, there is no per-incident record with start and end, and nothing charts the SLOs in `docs/monitoring.md` over a longer window.
 2. **No staging environment.** Retired deliberately this week: it was stale and there are no customers yet. The cost is that every change lands in front of users directly.
 3. **Code review is not enforced.** Nothing requires an approval before `main`. The pre-commit gates and CI are the only controls.
 4. **One flaky test, mitigated but not explained.** `dead-letters/route.test.ts` failed twice inside full runs and passed in every isolated run. `testTimeout` was raised to 20 s on the load-contention hypothesis; if it recurs, read the actual message before assuming that was right.

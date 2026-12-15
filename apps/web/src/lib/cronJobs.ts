@@ -30,6 +30,11 @@ const MINUTE = 60 * 1000;
  * nightly snapshot is exactly as invisible as a skipped sweep.
  */
 export const CRON_JOBS = {
+  /*
+   * Hourly history sample, not a maintenance task: the status pages read what it
+   * writes, so a missed tick is a hole in the record that nothing backfills.
+   */
+  healthSnapshot: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
   quoteExpiry: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
   paypalSweep: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },
   notificationOutbox: { everyMs: 60 * MINUTE, staleAfterMs: 6 * 60 * MINUTE },

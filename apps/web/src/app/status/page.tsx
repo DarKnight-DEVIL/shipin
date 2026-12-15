@@ -6,6 +6,7 @@ import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
 import { readDeploymentSignals } from "@/lib/deploymentSignals";
+import { readHealthHistory } from "@/lib/healthHistory";
 import { buildPublicStatus } from "@/lib/publicStatus";
 
 // Render per request, never at build time. Without this Next prerendered the page,
@@ -47,6 +48,7 @@ export default async function StatusPage() {
   // first version of this page rendered its "unavailable" fallback for exactly
   // that reason while the tests and the build all passed.
   const status = buildPublicStatus(await readDeploymentSignals());
+  const { summary } = await readHealthHistory(24);
 
   const banner =
     status.overall === "operational"
@@ -111,6 +113,14 @@ export default async function StatusPage() {
           />
           <p className="text-base font-medium">{status.headline}</p>
         </div>
+
+        {summary.checks > 0 ? (
+          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+            Over the last 24 hours, {summary.degraded} of {summary.checks}{" "}
+            hourly checks recorded a degraded service. That is a sample of
+            hourly checks, not an uptime percentage.
+          </p>
+        ) : null}
 
         <ul className="mt-6 space-y-3">
           {status.components.map((component) => (

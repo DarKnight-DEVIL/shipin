@@ -1,0 +1,92 @@
+name: Health Snapshot Cron
+
+# Writes one hourly health sample to Firestore (`systemHealthHistory`), which is
+# the only durable record of how the deployment behaved over time: the raw log
+# window is short by plan, and the status pages read this collection to say what
+# the last 24 hours looked like.
+#
+# The job is small but not optional. A missed tick is a hole in that record that
+# nothing backfills, and the sample cannot be reconstructed after the fact, so the
+# route reports a failed write as a failed run rather than a quiet success.
+on:
+  # Scheduled by Cloudflare Cron Triggers (apps/web/wrangler.jsonc, hourly at :07).
+  # workflow_dispatch stays: cron-watchdog.mjs re-dispatches a job whose heartbeat
+  # in /api/health has gone stale, and it is how this writer is verified by hand.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-snapshot:
+    name: Record a health snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required secrets
+        env:
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          missing=""
+
+          if [ -z "$PRODUCTION_URL" ]; then missing="$missing PRODUCTION_URL"; fi
+          if [ -z "$CRON_SECRET" ]; then missing="$missing CRON_SECRET"; fi
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. No health sample will be recorded, so the status pages have nothing to report history from."
+            exit 1
+          fi
+
+          case "$PRODUCTION_URL" in
+            https://*) ;;
+            *)
+              echo "::error::PRODUCTION_URL must be an https:// URL (got a value without that scheme)."
+              exit 1
+              ;;
+          esac
+
+      - name: Call the snapshot endpoint
+        run: |
+          RESPONSE_FILE="$RUNNER_TEMP/health-snapshot-response.json"
+          echo "SNAPSHOT_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"
+          TIMESTAMP=$(date +%s%3N)
+          PAYLOAD=""
+          SIGNATURE=$(echo -n "POST|/api/admin/ops/health-snapshot|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          status=0
+          curl --fail-with-body -sS -X POST \
+            -H "x-cron-timestamp: $TIMESTAMP" \
+            -H "x-cron-signature: $SIGNATURE" \
+            -o "$RESPONSE_FILE" \
+            "${{ secrets.PRODUCTION_URL }}/api/admin/ops/health-snapshot" || status=$?
+
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Health snapshot returned an error (curl exit $status; 22 means an HTTP 4xx/5xx)."
+            exit "$status"
+          fi
+
+      - name: Refuse a run that wrote nothing
+        run: |
+          response_file="${SNAPSHOT_RESPONSE_FILE:-}"
+
+          if [ ! -f "$response_file" ]; then
+            echo "::error::The snapshot endpoint returned no response body, so no sample can be confirmed."
+            exit 1
+          fi
+
+          # A 200 without a snapshot would mean the write silently did not happen —
+          # exactly the state that leaves the status pages claiming they have no
+          # history when the truth is that nobody recorded any.
+          status=$(jq -r '.snapshot.status // "missing"' "$response_file")
+          at=$(jq -r '.snapshot.at // "missing"' "$response_file")
+          if [ "$status" = "missing" ] || [ "$at" = "missing" ]; then
+            echo "::error::The snapshot response carries no snapshot, so this run recorded nothing."
+            exit 1
+          fi
+
+          if [ "$status" != "healthy" ] && [ "$status" != "degraded" ]; then
+            echo "::error::The snapshot reported an unknown status: $status"
+            exit 1
+          fi
+
+          echo "Recorded health snapshot at $at: $status"
