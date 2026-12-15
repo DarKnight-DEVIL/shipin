@@ -1,6 +1,32 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { composeSignals, type SignalInputs } from "./deploymentSignals";
+const mocks = vi.hoisted(() => ({
+  store: vi.fn(),
+  appCheck: vi.fn(),
+  rejections: vi.fn(),
+  errors: vi.fn(),
+  crons: vi.fn(),
+  carriers: vi.fn(),
+}));
+
+vi.mock("@/lib/redisRateLimiter", () => ({
+  getRateLimitStoreStatus: mocks.store,
+}));
+vi.mock("@/lib/appCheck", () => ({ getAppCheckStatus: mocks.appCheck }));
+vi.mock("@/lib/appCheckMetrics", () => ({
+  readAppCheckRejections: mocks.rejections,
+}));
+vi.mock("@/lib/errorTracking", () => ({ readErrorCounts: mocks.errors }));
+vi.mock("@/lib/cronHeartbeat", () => ({ readCronFreshness: mocks.crons }));
+vi.mock("@/features/shipments/carriers", () => ({
+  getIndiaPostStatus: mocks.carriers,
+}));
+
+import {
+  composeSignals,
+  readDeploymentSignals,
+  type SignalInputs,
+} from "./deploymentSignals";
 
 /**
  * The wording that differs between production and development is asserted by
@@ -88,5 +114,54 @@ describe("composeSignals", () => {
     const payload = composeSignals({ ...base, redisConfigured: false });
 
     expect(payload.redis?.status).toContain("fallback");
+  });
+});
+
+describe("readDeploymentSignals", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.store.mockReturnValue({ configured: true, degraded: false });
+    mocks.appCheck.mockReturnValue({ enforced: true, status: "enforced" });
+    mocks.rejections.mockResolvedValue({ invalid: 1, missing: 2 });
+    mocks.errors.mockResolvedValue({ recent: 0 });
+    mocks.crons.mockResolvedValue({ unavailable: false, stale: [] });
+    mocks.carriers.mockReturnValue({ configured: false, degraded: true });
+  });
+
+  it("gathers every signal and composes the payload", async () => {
+    const payload = await readDeploymentSignals();
+
+    expect(payload.redis?.status).toBe("connected");
+    expect(payload.appCheck).toMatchObject({
+      enforced: true,
+      rejectionsInvalidToken: 1,
+      rejectionsMissingToken: 2,
+    });
+    expect(payload.crons?.degraded).toBe(false);
+    expect(payload.tracking?.status).toContain("placeholder");
+    expect(payload.status).toBe("degraded");
+    expect(mocks.store).toHaveBeenCalledTimes(1);
+    expect(mocks.crons).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats an unreadable heartbeat as degraded", async () => {
+    mocks.crons.mockResolvedValue({ unavailable: true, stale: [] });
+
+    const payload = await readDeploymentSignals();
+
+    expect(payload.crons?.degraded).toBe(true);
+  });
+
+  it("reports a pessimistic state instead of throwing when a source fails", async () => {
+    // A status page that throws is worse than one that admits it could not tell,
+    // and an invented all-clear is worse than either.
+    mocks.errors.mockRejectedValue(new Error("firestore unavailable"));
+
+    const payload = await readDeploymentSignals();
+
+    expect(payload.status).toBe("degraded");
+    expect(payload.crons?.degraded).toBe(true);
+    expect(payload.redis?.status).toContain("fallback");
+    expect(payload.sentry?.booted).toBe(false);
   });
 });
