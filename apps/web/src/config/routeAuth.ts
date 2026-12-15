@@ -28,6 +28,9 @@ export const ROUTE_AUTH_CLASSIFICATION: Record<string, RouteAuth> = {
   // and browsers drop the `Authorization` header on `report-uri` posts. This
   // endpoint is a bounded-body logger; classifying it "customer" made every
   // report a 401 and silently disabled CSP monitoring in production.
+  // Language preference. Sets one cookie to one of two known values and redirects
+  // back; there is no session to require, and the switcher sits on a public page.
+  "/api/locale": "public",
   "/api/csp-report": "public",
   // Browser error reports. Anonymous for the same reason as the CSP report:
   // the errors worth having happen before sign-in, and a 401 would silently

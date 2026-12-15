@@ -13,10 +13,18 @@
  *     from the overall verdict. Otherwise the site would announce a permanent
  *     outage for a feature customers do not have.
  *  2. Nothing here invents a number. There is no uptime percentage and no
- *     history, because this app does not measure either — it renders the live
- *     check it has. The page states that in plain words rather than implying an
+ *     per-incident history, because this app does not measure either — it renders
+ *     the live check it has, plus an hourly sample the status page reads
+ *     separately. The page states that in plain words rather than implying an
  *     SLA the operator has not agreed to.
+ *
+ * Every string comes from the catalogue in `src/i18n/messages.ts`. English is the
+ * canonical text and the existing strings are unchanged; Hindi is a translation
+ * of the same claims, not a different set of promises.
  */
+
+import { type Locale, DEFAULT_LOCALE } from "@/i18n/locales";
+import { translator } from "@/i18n/translate";
 
 import type { HealthPayload } from "./adminStatus";
 
@@ -64,7 +72,11 @@ export function isPubliclyDegraded(sample: {
   );
 }
 
-export function buildPublicStatus(health: HealthPayload): PublicStatus {
+export function buildPublicStatus(
+  health: HealthPayload,
+  locale: Locale = DEFAULT_LOCALE
+): PublicStatus {
+  const t = translator(locale);
   const errors = health.errors?.trackedLast10Min ?? 0;
   const redisDown = health.redis?.status !== "connected";
 
@@ -73,32 +85,32 @@ export function buildPublicStatus(health: HealthPayload): PublicStatus {
   const components: PublicComponent[] = [
     {
       id: "website",
-      name: "Website, sign-in and checkout",
+      name: t("status.component.website.name"),
       state: websiteDegraded ? "degraded" : "operational",
       summary: websiteDegraded
-        ? "Some requests are failing right now. Signing in and paying still work, but a retry may be needed."
-        : "Pages, sign-in and wallet payments are responding normally.",
+        ? t("status.component.website.degraded")
+        : t("status.component.website.ok"),
     },
     {
       id: "updates",
-      name: "Request updates",
+      name: t("status.component.updates.name"),
       state: health.crons?.degraded === true ? "degraded" : "operational",
       summary:
         health.crons?.degraded === true
-          ? "Quotes, notifications or payment confirmations may arrive later than usual."
-          : "Quotes, notifications and payment confirmations are being processed on schedule.",
+          ? t("status.component.updates.degraded")
+          : t("status.component.updates.ok"),
     },
     {
       id: "tracking",
-      name: "Shipment tracking",
+      name: t("status.component.tracking.name"),
       state:
         health.tracking?.status === "placeholder"
           ? "coming_soon"
           : "operational",
       summary:
         health.tracking?.status === "placeholder"
-          ? "Not available yet. Tracking will appear here once carrier integration is switched on."
-          : "Live carrier statuses are shown on each request.",
+          ? t("status.component.tracking.comingSoon")
+          : t("status.component.tracking.ok"),
     },
   ];
 
@@ -117,10 +129,10 @@ export function buildPublicStatus(health: HealthPayload): PublicStatus {
 
   const headline =
     overall === "operational"
-      ? "All services are operating normally"
+      ? t("status.headline.operational")
       : overall === "degraded"
-        ? "Some services are degraded"
-        : "Service disruption";
+        ? t("status.headline.degraded")
+        : t("status.headline.disruption");
 
   return { overall, headline, components };
 }

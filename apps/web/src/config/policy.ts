@@ -335,6 +335,7 @@ export const POLICY: readonly PolicyEntry[] = [
   { path: "/api/compliance/breach", audience: "admin", ownership: "any" },
   { path: "/api/compliance/dashboard", audience: "admin", ownership: "any" },
   { path: "/api/csp-report", audience: "public", ownership: "none" },
+  { path: "/api/locale", audience: "public", ownership: "none" },
   { path: "/api/health", audience: "public", ownership: "none" },
 
   // ------------------------------------------------------- customer surfaces

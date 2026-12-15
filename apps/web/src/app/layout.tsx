@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_Devanagari } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 
@@ -20,6 +20,23 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+/**
+ * Devanagari for Hindi, self-hosted at build time like the Latin faces — the
+ * same reason as the comment in <head>: nothing may be fetched from Google at
+ * runtime.
+ *
+ * `preload: false` and second place in the font stack: an English page never
+ * downloads it, because the browser only falls through to it for glyphs Geist
+ * does not have. A Hindi page gets a consistent face instead of whatever
+ * Devanagari the visitor's OS happens to ship.
+ */
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "700"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -112,7 +129,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
       <head>
         {/*

@@ -105,6 +105,7 @@ still rate-limits them.
 | `/api/compliance/dashboard` | admin | admin | any |  |
 | `/api/csp-report` | public | public | none |  |
 | `/api/health` | public | public | none |  |
+| `/api/locale` | public | public | none |  |
 | `/api/notifications` | customer | customer | self |  |
 | `/api/notifications/[notificationId]` | customer | customer | self |  |
 | `/api/notifications/clear-read` | customer | customer | self |  |

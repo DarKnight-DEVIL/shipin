@@ -73,6 +73,7 @@ export const API_ROUTE_PATHS: readonly string[] = [
   "/api/compliance/dashboard",
   "/api/csp-report",
   "/api/health",
+  "/api/locale",
   "/api/notifications",
   "/api/notifications/[notificationId]",
   "/api/notifications/clear-read",

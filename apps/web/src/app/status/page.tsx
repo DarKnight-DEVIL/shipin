@@ -4,11 +4,14 @@ import Link from "next/link";
 import { siteConfig } from "@/config/site";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
+import LocaleSwitcher from "@/components/i18n/LocaleSwitcher";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
 import { readDeploymentSignals } from "@/lib/deploymentSignals";
 import { readHealthHistory } from "@/lib/healthHistory";
 import { isPubliclyDegraded } from "@/lib/publicStatus";
 import { buildPublicStatus } from "@/lib/publicStatus";
+import { resolveLocale } from "@/i18n/server";
+import { translator } from "@/i18n/translate";
 
 // Render per request, never at build time. Without this Next prerendered the page,
 // which baked the build machine's answer into static HTML: no Firestore, no Redis
@@ -16,21 +19,25 @@ import { buildPublicStatus } from "@/lib/publicStatus";
 // fallback, with nothing in the runtime logs to show it was happening.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  alternates: { canonical: canonicalUrl("/status") },
-  robots: INDEX_ROBOTS,
-  title: "Service status",
-  description:
-    "Current operating state of the ShipIN website, checkout, request updates and shipment tracking, read from the same automated check the deployment is verified against.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = translator(await resolveLocale());
+
+  return {
+    alternates: { canonical: canonicalUrl("/status") },
+    robots: INDEX_ROBOTS,
+    title: t("status.title"),
+    description: t("status.description"),
+  };
+}
 
 /**
  * Public status page.
  *
- * It renders one automated check, taken when the page loads. That shape is the
- * honest one: this app has no uptime history and no incident log, so it does not
- * print a percentage, a graph or a "last 90 days" bar — all of which would imply
- * measurement that does not exist.
+ * It renders one automated check, taken when the page loads, plus the hourly
+ * samples of the last 24 hours. That shape is the honest one: this app has no
+ * incident log and no SLO measurement, so it does not print a percentage, a graph
+ * or a "last 90 days" bar — all of which would imply measurement that does not
+ * exist.
  *
  * Two things it deliberately does not do:
  *
@@ -43,12 +50,20 @@ export const metadata: Metadata = {
  * `docs/COMPLIANCE-WEB.md` applies to this page: no claim is made that the
  * operator cannot stand behind, and the wording is checked by tests in
  * `src/lib/publicStatus.test.ts`.
+ *
+ * This is the first translated page (`docs/I18N.md`). The locale comes from a
+ * cookie, so the route is per-request — which it already was. `<main lang>` marks
+ * the language for a screen reader without making the root layout dynamic: the
+ * 84 prerendered pages keep `<html lang="en">` and are still English.
  */
 export default async function StatusPage() {
+  const locale = await resolveLocale();
+  const t = translator(locale);
+
   // In-process, not a subrequest: a Worker cannot fetch its own hostname, and the
   // first version of this page rendered its "unavailable" fallback for exactly
   // that reason while the tests and the build all passed.
-  const status = buildPublicStatus(await readDeploymentSignals());
+  const status = buildPublicStatus(await readDeploymentSignals(), locale);
   const { snapshots } = await readHealthHistory(24);
   // Counted here rather than from the stored status: the placeholder tracking
   // feed makes the internal verdict "degraded" every hour, and this page tells the
@@ -71,7 +86,12 @@ export default async function StatusPage() {
         : "bg-red-500";
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    // `lang` on the content root, not on <html>: the root layout cannot read a
+    // cookie without turning every prerendered page dynamic, and a language
+    // override on the subtree is what WCAG 3.1.2 asks for anyway.
+    <main lang={locale} className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      {/* Structured data stays in English on purpose: it describes the canonical
+          page to a search engine, and the English text is the canonical text. */}
       <JsonLd
         data={[
           webPageSchema({
@@ -93,17 +113,17 @@ export default async function StatusPage() {
             href="/"
             className="text-sm text-gray-500 underline-offset-4 hover:underline dark:text-gray-400"
           >
-            ← Back to {siteConfig.name}
+            ← {t("status.back", { name: siteConfig.name })}
           </Link>
           <h1 className="mt-4 text-3xl font-bold text-gray-900 dark:text-gray-100">
-            Service status
+            {t("status.title")}
           </h1>
           <p className="mt-3 max-w-2xl text-gray-600 dark:text-gray-400">
-            Read from the same automated check this deployment is verified
-            against. It is refreshed when you load the page and shows the
-            present only — there is no history and no uptime figure, because we
-            do not measure one.
+            {t("status.intro")}
           </p>
+          <div className="mt-6">
+            <LocaleSwitcher locale={locale} label={t("locale.label")} />
+          </div>
         </div>
       </header>
 
@@ -122,9 +142,7 @@ export default async function StatusPage() {
 
         {checks > 0 ? (
           <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-            Over the last 24 hours, {degradedChecks} of {checks} hourly checks
-            recorded a degraded service. That is a sample of hourly checks, not
-            an uptime percentage.
+            {t("status.history", { degraded: degradedChecks, checks })}
           </p>
         ) : null}
 
@@ -150,12 +168,12 @@ export default async function StatusPage() {
                   }`}
                 >
                   {component.state === "coming_soon"
-                    ? "Not available yet"
+                    ? t("status.state.comingSoon")
                     : component.state === "operational"
-                      ? "Operational"
+                      ? t("status.state.operational")
                       : component.state === "degraded"
-                        ? "Degraded"
-                        : "Disrupted"}
+                        ? t("status.state.degraded")
+                        : t("status.state.disrupted")}
                 </span>
               </div>
               <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -167,24 +185,15 @@ export default async function StatusPage() {
 
         <div className="mt-8 rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
           <h2 className="font-medium text-gray-900 dark:text-gray-100">
-            What this page is and is not
+            {t("status.about.title")}
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5">
-            <li>
-              It is a live check performed when you opened this page. If it
-              looks stale, reload it.
-            </li>
-            <li>
-              It is not a service-level agreement. No uptime percentage or
-              response time is promised here or anywhere else on the site.
-            </li>
-            <li>
-              If something is wrong and this page says otherwise, the automatic
-              check is what failed — tell us and we will look.
-            </li>
+            <li>{t("status.about.live")}</li>
+            <li>{t("status.about.noSla")}</li>
+            <li>{t("status.about.broken")}</li>
           </ul>
           <p className="mt-4">
-            Report a problem:{" "}
+            {t("status.report")}{" "}
             <a
               className="underline underline-offset-4"
               href={`mailto:${siteConfig.contact.email}`}

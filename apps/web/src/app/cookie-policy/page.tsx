@@ -118,6 +118,18 @@ export default function CookiePolicyPage() {
                   <td className="px-4 py-3">Preference (local storage)</td>
                   <td className="px-4 py-3">Light or dark appearance.</td>
                 </tr>
+                <tr>
+                  <td className="px-4 py-3">
+                    <code>shipin_locale</code>
+                  </td>
+                  <td className="px-4 py-3">Preference (cookie, HttpOnly)</td>
+                  <td className="px-4 py-3">
+                    Your chosen language, English or Hindi. Set only when you
+                    press a language button on a page that is translated; kept
+                    for one year. Read by our own server to pick the page
+                    language and sent nowhere else.
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>

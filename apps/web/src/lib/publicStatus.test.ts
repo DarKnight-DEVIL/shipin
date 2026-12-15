@@ -142,3 +142,23 @@ describe("isPubliclyDegraded", () => {
     expect(isPubliclyDegraded(input)).toBe(true);
   });
 });
+
+describe("buildPublicStatus in Hindi", () => {
+  it("answers in Hindi and reaches the same verdict", () => {
+    const status = buildPublicStatus(healthy, "hi");
+
+    expect(status.overall).toBe("operational");
+    expect(status.headline).toBe("सभी सेवाएँ सामान्य रूप से चल रही हैं");
+    expect(component(status, "tracking").name).toBe("शिपमेंट ट्रैकिंग");
+  });
+
+  it("keeps the coming-soon wording instead of calling it an outage", () => {
+    const status = buildPublicStatus(
+      { ...healthy, tracking: { status: "placeholder" } },
+      "hi"
+    );
+
+    expect(status.overall).toBe("operational");
+    expect(component(status, "tracking").summary).toContain("अभी उपलब्ध नहीं");
+  });
+});

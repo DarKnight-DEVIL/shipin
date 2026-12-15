@@ -368,8 +368,8 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | SEO | Yes | Metadata API with canonical URLs (`packages/config/src/site.ts`), `robots.ts`, `sitemap.ts`, and an `llms.txt` route; each has a test |
 | Meta Tags and Open Graph | Yes | `openGraph`/`twitter` blocks in `layout.tsx` and per-page metadata |
 | Mobile Responsiveness | Partial | Responsive layouts throughout, but no automated viewport matrix — a regression here would be caught by eye or by a user |
-| Internationalization (i18n) | No | English only. No message catalogue or locale routing |
-| Localization (l10n) | No | Same. Dates and currency use `Intl` with explicit zones/currencies, which is the groundwork, not the feature |
+| Internationalization (i18n) | Partial | A typed message catalogue (`src/i18n/messages.ts`, en + hi, completeness enforced by the compiler) and a cookie-selected locale. One page is translated: `/status`. Everything else is English — `docs/I18N.md` lists it |
+| Localization (l10n) | Partial | `Intl` with `en-IN` for INR and explicit zones; Devanagari webfont self-hosted with `preload: false` so English pages do not pay for it. No second currency or date convention yet |
 | Loading States | Yes | `loading.tsx` boundaries and per-component skeletons |
 | Empty States | Yes | Every list surface has an explicit empty state |
 | Form Validation UX | Yes | Inline field errors mirroring the zod schema; drafts preserved (`formDrafts.ts`) |
@@ -467,7 +467,7 @@ Ordered by what would actually hurt. Everything else in this document is either 
 6. **Tax/VAT is absent.** Duty figures on marketing pages are informational.
 7. **No full-text search.** Filtering is equality/range only.
 8. **Soft deletes do not exist.** Deletion is immediate; recovery means restoring a backup.
-9. **i18n/l10n absent.** English only, and the product ships to Indian and international customers.
+9. **i18n covers one page.** The catalogue, locale cookie, switcher and Devanagari font exist and `/status` is fully bilingual (en + hi). The marketing, legal, signed-in and email surfaces are still English; legal should stay English-governing even when translated. Details and the rules for the next page are in `docs/I18N.md`.
 10. **Raw log retention is short.** Cloudflare's window is still the only raw log store, and widening it is a plan change. What is fixed is that an outage no longer evaporates with the logs: `healthSnapshot` writes an hourly sample to `systemHealthHistory` for 30 days, so "was it degraded at 03:00 last Tuesday" has an answer. It is a sample, not the logs.
 
 ## Notes on this checklist's source list
