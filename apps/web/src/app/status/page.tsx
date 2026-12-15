@@ -8,6 +8,12 @@ import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
 import { readDeploymentSignals } from "@/lib/deploymentSignals";
 import { buildPublicStatus } from "@/lib/publicStatus";
 
+// Render per request, never at build time. Without this Next prerendered the page,
+// which baked the build machine's answer into static HTML: no Firestore, no Redis
+// and no Worker context at build time meant every visitor got the pessimistic
+// fallback, with nothing in the runtime logs to show it was happening.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/status") },
   robots: INDEX_ROBOTS,
