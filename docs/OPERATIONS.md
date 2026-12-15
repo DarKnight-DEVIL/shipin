@@ -439,6 +439,19 @@ what is wired and what is still missing.
 | Page views / traffic | none in-app; Cloudflare Web Analytics is the option once it is enabled in the dashboard | audience |
 | Core Web Vitals (real users) | the perf-budget workflow; Cloudflare Web Analytics if enabled | front-end latency |
 | Rate-limiter health | `GET /api/health` | Redis reachability + error counts |
+| Present-state overview | `/admin/status` (admin only) | the labelled view of the same payload, with `pending` separated from `warn` |
+
+### `/admin/status` (operator view)
+
+Renders `/api/health` as labelled rows with a severity each. It exists because the
+health verdict deliberately folds things that are not outages into `degraded`:
+the India Post tracking feed is unconfigured, so health says `degraded` while
+nothing is actually failing. On that page the feed reads `pending` — configuration
+owned by the operator — while a stale cron or a Redis outage reads `warn`.
+
+It re-reads the endpoint on every load and shows no history. It is **not** a
+customer status page and makes no uptime promise; Sentry and this document
+remain the sources of truth for what happened.
 
 ### `/api/health` semantics
 

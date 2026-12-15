@@ -20,6 +20,7 @@ export const DYNAMIC_APP_ROUTES: readonly string[] = [
   "/admin/requests",
   "/admin/requests/[requestId]",
   "/admin/security",
+  "/admin/status",
   "/admin/support",
   "/admin/users",
   "/admin/wallet",

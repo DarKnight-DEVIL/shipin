@@ -267,7 +267,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Distributed Tracing | Partial | Sentry traces spans across the Worker and client; no OpenTelemetry exporter and no cross-service trace to PayPal |
 | Error Tracking | Yes | Sentry with source maps (`sourceMapsEnabled` verified live) + `src/lib/errorTracking.ts` counters |
 | Metrics | Yes | `outboundMetrics`, `appCheckMetrics`, `adminReadMetrics`, analytics counters |
-| Dashboards | No | No dashboard product wired. `/api/health` JSON is the dashboard, plus Sentry |
+| Dashboards | Partial | `/admin/status` renders the live health payload as labelled rows, with `pending` (unconfigured) kept separate from `warn` (broken). No history or charts; Sentry covers the time dimension |
 | Alerting | Yes | `error-watch-cron.yml`, `cron-watchdog.yml`, and `ALERT_WEBHOOK_URL` |
 | Status Pages | No | Gap. No public status page; a customer-facing outage has no dedicated surface |
 | SLOs | Yes | Defined in `docs/monitoring.md` §SLOs, with the honest note about which are automated |
@@ -457,7 +457,7 @@ This product ships no LLM feature. The rows below are therefore about **how AI i
 
 Ordered by what would actually hurt. Everything else in this document is either covered or does not apply to this stack.
 
-1. **Status page and dashboards.** An outage has no customer-facing surface and no single view. SLOs are defined in `docs/monitoring.md`, but nothing renders them.
+1. **No customer-facing status page, no historical dashboards.** `/admin/status` gives an operator one labelled view of the present, which is half of this. Still missing: a surface customers can read during an outage, and anything charting the SLOs in `docs/monitoring.md` over time.
 2. **No staging environment.** Retired deliberately this week: it was stale and there are no customers yet. The cost is that every change lands in front of users directly.
 3. **Code review is not enforced.** Nothing requires an approval before `main`. The pre-commit gates and CI are the only controls.
 4. **One flaky test, mitigated but not explained.** `dead-letters/route.test.ts` failed twice inside full runs and passed in every isolated run. `testTimeout` was raised to 20 s on the load-contention hypothesis; if it recurs, read the actual message before assuming that was right.

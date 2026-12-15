@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  Activity,
   LogOut,
   LayoutDashboard,
   Wallet,
@@ -256,6 +257,27 @@ export default function AdminShell({
                   <KeyRound size={19} />
 
                   <span>Security</span>
+                </Link>
+
+                {/* STATUS — operator view of the live health payload */}
+                <Link
+                  href="/admin/status"
+                  className="
+                  flex
+                  items-center
+                  gap-3
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-slate-300
+                  transition
+                  hover:bg-slate-800
+                  hover:text-white
+                "
+                >
+                  <Activity size={19} />
+
+                  <span>Status</span>
                 </Link>
 
                 {/* USERS */}
