@@ -468,7 +468,7 @@ Ordered by what would actually hurt. Everything else in this document is either 
 7. **No full-text search.** Filtering is equality/range only.
 8. **Soft deletes do not exist.** Deletion is immediate; recovery means restoring a backup.
 9. **i18n/l10n absent.** English only, and the product ships to Indian and international customers.
-10. **Log retention is short.** Cloudflare's window is the only raw log store.
+10. **Raw log retention is short.** Cloudflare's window is still the only raw log store, and widening it is a plan change. What is fixed is that an outage no longer evaporates with the logs: `healthSnapshot` writes an hourly sample to `systemHealthHistory` for 30 days, so "was it degraded at 03:00 last Tuesday" has an answer. It is a sample, not the logs.
 
 ## Notes on this checklist's source list
 
