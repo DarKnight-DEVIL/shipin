@@ -791,7 +791,47 @@ diverge and the probe then tests the wrong key.
 
 ---
 
+## 4c. Requests return 503 "error code: 1102" — Worker exceeded CPU (2026-12-15)
+
+**Symptom.** Every route, including `/api/health`, answers `503` with a plain-text
+body `error code: 1102`, while static assets (`/favicon.ico`) still return 200.
+It can appear suddenly with no deploy, and the site can look fine again after an
+idle period.
+
+**What it means.** Cloudflare killed the invocation for using more CPU than the
+account's plan allows. Workers Free allows **10 ms per HTTP request and per Cron
+Trigger**; Workers Paid allows 30 s by default. `exceededCpu` in `wrangler tail`
+is the confirmation, with `cpuTime` stopped at 10.
+
+**Why it can hide.** Each isolate has a *rollover bank*: unused CPU is banked, and
+a fresh isolate starts with a large initial allowance, so sparse traffic succeeds
+even when every route is over budget. The bank drains once requests share an
+isolate, and then everything fails at once. A single request logging
+`cpuTime: 809, outcome: ok` proves nothing.
+
+**Diagnose it.**
+
+```bash
+node scripts/measure-worker-cpu.mjs                 # per-route cpuTime + outcome
+curl -s https://shipin-web.contact-shipin.workers.dev/api/health -o /dev/null -w "%{http_code}
+"
+```
+
+Measured floor of this app: cheapest page ~15 ms, `/api/health` ~60 ms, `/status`
+~240–450 ms, `/` ~280 ms, cold isolate ~600–800 ms. Read the table in
+`docs/postmortems/2026-12-15-worker-cpu-ceiling.md` before assuming a code
+change caused it — rolling back one version did not change the outcome.
+
+**What to do.** On Workers Free the app cannot run reliably; request a CPU limit
+increase from the dashboard (Manage account → Settings → Limits → Other, since
+2026-12-08) and, if refused, move the Next app to a host with a seconds-level
+function CPU budget. Do not raise `testTimeout`-style workarounds for this: the
+limit is enforced outside the app.
+
+---
+
 ## 5. Rate limiting in production
+
 
 Two guards, and they behave differently on purpose:
 
@@ -880,9 +920,10 @@ Two ways through, in order of preference:
    still works. Sessions revoked before it are unaffected - their entries are in Redis
    already, not in this breaker. Review `degradedAccepts` afterwards and revoke again
    anything that was terminated in the window.
-→ Vercel status page. Record every production incident in the incident log
-with the timeline, the rollback decision, and the follow-up test that prevents
-recurrence.
+→ Cloudflare status page (`www.cloudflarestatus.com`) for a platform incident.
+Record every production incident in the incident log with the timeline, the
+rollback decision, and the follow-up test that prevents recurrence; write the
+postmortem in `docs/postmortems/`.
 
 ## 7. Admin lockout - break-glass MFA reset
 
