@@ -1,0 +1,17 @@
+# CodeQL scope.
+#
+# The exclusions are build output and vendored code, not places a defect could
+# hide: `.next`/`.open-next` are compiled copies of `src`, and `node_modules`
+# (already excluded by default) is where the patched google-gax copies live —
+# those are maintained by `scripts/patches/` and checked by
+# `scripts/regression/nonretryable-stream-terminates.test.mjs`, not something a
+# scan of this repository should claim to have reviewed.
+name: "CodeQL scope"
+paths-ignore:
+  - "**/node_modules"
+  - "**/.next"
+  - "**/.open-next"
+  - "**/dist"
+  - "**/coverage"
+  - "**/*.tsbuildinfo"
+  - "apps/web/public/**"

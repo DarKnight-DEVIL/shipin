@@ -254,7 +254,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Static Typing | Yes | TypeScript strict; `tsc --noEmit` in CI |
 | Type Safety | Partial | Strict TS at the edges, but Firestore documents are typed by convention and validated at runtime with zod rather than at the type level |
 | Secret Scanning | Yes | TruffleHog in CI plus the pre-commit tripwire |
-| Security Scanning (SAST / DAST) | Partial | Secret scanning and license checks run. No SAST (CodeQL) and no DAST against the deployed app |
+| Security Scanning (SAST / DAST) | Partial | CodeQL (`.github/workflows/codeql.yml`, `security-extended`, weekly + on push/PR) covers static analysis; secret scanning and license checks run separately. No DAST: nothing attacks the deployed Worker |
 | Dependency Scanning | Yes | `dependency-gate.yml` + Dependabot |
 
 ## 10. Observability and operations
@@ -463,7 +463,7 @@ Ordered by what would actually hurt. Everything else in this document is either 
 2. **No staging environment.** Retired deliberately this week: it was stale and there are no customers yet. The cost is that every change lands in front of users directly.
 3. **Code review is not enforced.** Nothing requires an approval before `main`. The pre-commit gates and CI are the only controls.
 4. **One flaky test, mitigated but not explained.** `dead-letters/route.test.ts` failed twice inside full runs and passed in every isolated run. `testTimeout` was raised to 20 s on the load-contention hypothesis; if it recurs, read the actual message before assuming that was right.
-5. **No SAST/DAST and no penetration test.** Secret scanning and license checks run; the rest of the security assurance is documentation and tests.
+5. **No DAST and no penetration test.** SAST is now covered: CodeQL runs `security-extended` on every push, on PRs, and weekly, with findings in the Security tab. What remains is the attack side — nothing sends hostile traffic at the deployed Worker, and no third party has tried to break the money paths. CodeQL also cannot judge whether our own invariants hold; the tests in `tests/rules/` do that instead.
 6. **Tax/VAT is absent.** Duty figures on marketing pages are informational.
 7. **No full-text search.** Filtering is equality/range only.
 8. **Soft deletes do not exist.** Deletion is immediate; recovery means restoring a backup.

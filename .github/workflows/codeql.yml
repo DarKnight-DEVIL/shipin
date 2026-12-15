@@ -1,0 +1,70 @@
+name: CodeQL
+
+# Static analysis over the TypeScript and JavaScript that actually ships.
+#
+# Why this and not "SAST is on the roadmap": the repository is public, so GitHub's
+# code scanning is free here, needs no vendor account and no secret, and its
+# findings land next to the code in the Security tab instead of a dashboard
+# nobody opens. It is the cheapest real half of gap #5 in
+# docs/ENGINEERING-CHECKLIST.md.
+#
+# What it does not do, stated plainly: CodeQL finds classes of coding defect
+# (injection, unsafe deserialisation, missing authorisation checks it can infer).
+# It is not a penetration test, it does not exercise PayPal or Firebase as a
+# live attacker would, and it says nothing about the money-path invariants —
+# those are covered by `tests/rules/*.test.ts` and the `check:money-globs` gate.
+#
+# `security-extended` rather than the default suite: on a repo this size the
+# extra queries cost minutes, not hours, and the default suite misses several
+# injection shapes that matter for the API routes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, so a newly published query finds code that has not changed. Monday
+    # 04:17 UTC — clear of the nightly Cron Trigger window (02:40 / 03:10) and the
+    # hourly :07 health snapshot, so it cannot contend with a deploy in flight.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      # Uploading SARIF is the whole point; the rest stay read-only.
+      security-events: write
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+          config-file: ./.github/codeql/codeql-config.yml
+
+      # No autobuild step on purpose: for JavaScript and TypeScript the extractor
+      # reads the source directly. A build step would compile Next and the
+      # generated protobuf runtime for no additional findings.
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"
