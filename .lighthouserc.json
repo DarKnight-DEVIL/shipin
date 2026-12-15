@@ -16,7 +16,7 @@
         "cumulative-layout-shift": ["warn", { "maxNumericValue": 0.1 }],
         "total-blocking-time": ["warn", { "maxNumericValue": 400 }],
         "total-byte-weight": ["warn", { "maxNumericValue": 1572864 }],
-        "uses-responsive-images": ["warn", { "maxLength": 0 }],
+        "image-delivery-insight": ["warn", { "minScore": 1 }],
         "unused-javascript": ["off"],
         "unused-css-rules": ["off"]
       }
