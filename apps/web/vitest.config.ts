@@ -34,10 +34,32 @@ export default defineConfig({
     // covers the worst observed cold start without masking a genuinely hung
     // setup — a hook that needs more than that is a bug worth seeing.
     hookTimeout: 20_000,
+    // Same load-flake class as the hook timeout above, and the same fix. The
+    // default 5 s is enough for every test in isolation — the full suite is
+    // ~40 s of wall clock across parallel workers, so a single test that
+    // normally takes 200 ms can lose the CPU for seconds while a build, a
+    // deploy or another workspace task is running on the same machine. That is
+    // the shape of the one intermittent failure this repo has carried: a
+    // dead-letters assertion that passes every time it is run alone and failed
+    // twice inside a full run. Root cause is inferred from that signature, not
+    // proven — if it ever fails again, read the reported message before
+    // raising this further; a real assertion failure looks different.
+    testTimeout: 20_000,
     setupFiles: ["./vitest.setup.ts"],
     // `scripts/**` carries the migration suite; without it the only test for
     // the quote-expiry backfill never ran.
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.{ts,tsx}"],
+    // Defensive: running the suite while a build is in flight once made Vitest
+    // collect 1724 files instead of 375 and report 1613 failures. That was
+    // never reproduced against a settled tree (the build output holds no test
+    // files now), so this is insurance rather than a diagnosed fix — the build
+    // directories have no business being globbed in any state.
+    exclude: [
+      "**/node_modules/**",
+      "**/.next/**",
+      "**/.open-next/**",
+      "**/dist/**",
+    ],
     // ---------------------------------------------------------------------------
     // Coverage thresholds.
     // ---------------------------------------------------------------------------

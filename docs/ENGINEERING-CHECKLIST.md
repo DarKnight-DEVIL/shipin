@@ -289,7 +289,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Coverage Gates | Yes | Money-path, rules and compliance modules must have tests — `check:money-globs` fails the build otherwise |
 | Mocking | Yes | `vi.mock` with hoisted mocks per suite; emulator instead of mocks where behaviour matters |
 | Test Fixtures | Yes | `apps/web/tests/`, `__fixtures__/`, and seed scripts under `scripts/e2e/` |
-| Flaky Tests | Partial | At least one known intermittent: `dead-letters/route.test.ts` fails in roughly one full-suite run in three and passes in isolation. Not yet diagnosed |
+| Flaky Tests | Partial | One known intermittent — `dead-letters/route.test.ts` — passes every time it runs alone and only ever failed inside a full run on a machine that was also building. Mitigated by raising `testTimeout` to 20 s (see `vitest.config.ts`), the same load-contention reasoning behind the existing 20 s `hookTimeout`. Root cause inferred, not proven |
 | Regression Testing | Yes | The AOT/codegen bug, the CSP media regression and the streaming termination each have a dedicated test |
 | Test-Driven Development | No | Not the working style here; tests are written with or after the change |
 | Smoke Tests | Yes | `cloudflare-smoke.yml` exercises the deployed Worker; `test:contract` covers the admin API shape |
@@ -460,7 +460,7 @@ Ordered by what would actually hurt. Everything else in this document is either 
 1. **Status page and dashboards.** An outage has no customer-facing surface and no single view. SLOs are defined in `docs/monitoring.md`, but nothing renders them.
 2. **No staging environment.** Retired deliberately this week: it was stale and there are no customers yet. The cost is that every change lands in front of users directly.
 3. **Code review is not enforced.** Nothing requires an approval before `main`. The pre-commit gates and CI are the only controls.
-4. **One known flaky test.** `dead-letters/route.test.ts` fails intermittently in full-suite runs and passes alone. Undiagnosed.
+4. **One flaky test, mitigated but not explained.** `dead-letters/route.test.ts` failed twice inside full runs and passed in every isolated run. `testTimeout` was raised to 20 s on the load-contention hypothesis; if it recurs, read the actual message before assuming that was right.
 5. **No SAST/DAST and no penetration test.** Secret scanning and license checks run; the rest of the security assurance is documentation and tests.
 6. **Tax/VAT is absent.** Duty figures on marketing pages are informational.
 7. **No full-text search.** Filtering is equality/range only.
