@@ -9,6 +9,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Per request, explicitly. The admin layout reads cookies, which makes the route
+// dynamic at runtime, but the build still tried to render it — and each attempt
+// sat in a Firestore read that times out slowly, so the *E2E job's* build stalled
+// and failed without ever reaching a test. Stated here rather than inferred from
+// the layout so the build cannot decide otherwise.
+export const dynamic = "force-dynamic";
+
 /**
  * Operator status view.
  *
