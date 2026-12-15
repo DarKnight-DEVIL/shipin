@@ -12,6 +12,16 @@
   // client, which only the entry can pass (`worker.ts`).
   "main": "./worker.ts",
   "compatibility_date": "2026-01-20",
+  // Do not upload source maps with the script. Wrangler does by default, and the
+  // bundle crossed Cloudflare's 60 MiB encoded-sourcemap ceiling on 2026-12-15
+  // ("total sourcemap size is too large ... received 63283 KiB", code 10021),
+  // which fails the deploy outright — the Worker itself is nowhere near any size
+  // limit. Sentry receives the same maps at build time via `withSentryConfig`
+  // (that is what `/api/health`'s `sentry.sourceMapsEnabled` reports), so the
+  // Cloudflare-side copy only duplicated them. Cost: stack traces in Workers
+  // Logs stay minified; Sentry traces remain readable, which is where errors are
+  // actually read.
+  "upload_source_maps": false,
   // nodejs_compat backs the Node API surface firebase-admin and the AWS S3
   // client touch; populating it fully is what the spike smoke test verifies.
   "compatibility_flags": ["nodejs_compat"],
