@@ -111,11 +111,17 @@ jobs:
         run: npm run cf:build
 
       - name: Deploy
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
+          # Pinned, not left to the action's default. wrangler-action v4 installs
+          # the newest Wrangler v4 when this is unset (v3 installed the newest
+          # v3), which would deploy with a binary this repo does not lock and
+          # could change `wrangler deploy` under us between two identical
+          # commits. Matches the `wrangler` pin in package-lock.json.
+          wranglerVersion: "4.173.1"
           # `--var SENTRY_RELEASE` puts the commit SHA in the Worker env so
           # `worker.ts` and `/api/health` report the same release name.
           # `SENTRY_AUTH_TOKEN` is NOT passed: it is build-only and must never
