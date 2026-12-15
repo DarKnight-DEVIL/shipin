@@ -200,7 +200,12 @@ const nextConfig: NextConfig = {
 export default withBundleAnalyzer({ enabled: ANALYZE })(
   withSentryConfig(nextConfig, {
     silent: true,
-    sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN?.trim() },
+    // `sourcemaps.upload` rather than the older `sourcemaps.disable`: the SDK
+    // deprecated the negative form in 11.24 (it warns at build time and is
+    // removed in v12). The meaning is inverted, not changed — upload when a
+    // token is present, skip when it is not, which is what the deploy's
+    // sourceMapsEnabled health gate asserts.
+    sourcemaps: { upload: Boolean(process.env.SENTRY_AUTH_TOKEN?.trim()) },
     // Documented as tree-shaking replay recorder modules, but the flag is
     // implemented in the webpack path only - under Turbopack (Next 16's
     // default) it measurably changes nothing (334 KB with or without). Kept
