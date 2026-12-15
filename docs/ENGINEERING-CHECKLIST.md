@@ -4,7 +4,7 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 
 **How to read this.** `Yes` means the control exists and was found in this pass, with a pointer to where. `Partial` means it exists but is narrower than the item implies. `No` means it is absent — it is a gap, not a judgement. `N/A` means the stack does not have that problem, and the reason is given so a reader can disagree with the classification rather than wonder about it.
 
-**Last re-verified:** 2026-12-15 at commit `5eee3c81`. All 298 distinct items in the source list map to a row here; the two duplicated blocks (PITR through Video Streaming) are covered once each, noted at the end.
+**Last re-verified:** 2026-12-15 at commit `5eee3c81` for the full matrix; the rows for history, log retention and static analysis were re-checked at `4fcebbff`, when `systemHealthHistory` and the CodeQL scan landed. All 298 distinct items in the source list map to a row here; the two duplicated blocks (PITR through Video Streaming) are covered once each, noted at the end.
 
 **How this was produced.** Not a line-by-line audit. Each row was checked against the docs in `docs/`, the workflows in `.github/workflows/`, and a targeted search of `apps/web/src` for the mechanism (`grep` counts per keyword), plus the deploy and CI output already reviewed this week. Where a row says `Yes` it has a file or doc behind it; rows marked `Untested` are honest limits — the control exists but nothing proves it works end to end.
 
