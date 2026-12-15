@@ -7,6 +7,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
 import { readDeploymentSignals } from "@/lib/deploymentSignals";
 import { readHealthHistory } from "@/lib/healthHistory";
+import { isPubliclyDegraded } from "@/lib/publicStatus";
 import { buildPublicStatus } from "@/lib/publicStatus";
 
 // Render per request, never at build time. Without this Next prerendered the page,
@@ -48,7 +49,12 @@ export default async function StatusPage() {
   // first version of this page rendered its "unavailable" fallback for exactly
   // that reason while the tests and the build all passed.
   const status = buildPublicStatus(await readDeploymentSignals());
-  const { summary } = await readHealthHistory(24);
+  const { snapshots } = await readHealthHistory(24);
+  // Counted here rather than from the stored status: the placeholder tracking
+  // feed makes the internal verdict "degraded" every hour, and this page tells the
+  // customer that service is not yet available rather than that it is broken.
+  const checks = snapshots.length;
+  const degradedChecks = snapshots.filter(isPubliclyDegraded).length;
 
   const banner =
     status.overall === "operational"
@@ -114,11 +120,11 @@ export default async function StatusPage() {
           <p className="text-base font-medium">{status.headline}</p>
         </div>
 
-        {summary.checks > 0 ? (
+        {checks > 0 ? (
           <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-            Over the last 24 hours, {summary.degraded} of {summary.checks}{" "}
-            hourly checks recorded a degraded service. That is a sample of
-            hourly checks, not an uptime percentage.
+            Over the last 24 hours, {degradedChecks} of {checks} hourly checks
+            recorded a degraded service. That is a sample of hourly checks, not
+            an uptime percentage.
           </p>
         ) : null}
 

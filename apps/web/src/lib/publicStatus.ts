@@ -44,6 +44,26 @@ const SEVERITY: Record<ComponentState, number> = {
   outage: 2,
 };
 
+/**
+ * Whether a stored health sample counts as degraded *for this page*.
+ *
+ * The stored `status` is the internal verdict, which includes the India Post
+ * tracking placeholder — deliberately not a fault here, since tracking is shown
+ * as "not available yet" rather than as an outage. Counting the raw status made
+ * this page contradict itself: "All services are operating normally" above "3 of
+ * 3 hourly checks recorded a degraded service". Same three conditions the verdict
+ * above uses, so the history and the banner cannot disagree.
+ */
+export function isPubliclyDegraded(sample: {
+  errorsRecent: number;
+  cronsDegraded: boolean;
+  redisConnected: boolean;
+}): boolean {
+  return (
+    sample.errorsRecent > 0 || sample.cronsDegraded || !sample.redisConnected
+  );
+}
+
 export function buildPublicStatus(health: HealthPayload): PublicStatus {
   const errors = health.errors?.trackedLast10Min ?? 0;
   const redisDown = health.redis?.status !== "connected";

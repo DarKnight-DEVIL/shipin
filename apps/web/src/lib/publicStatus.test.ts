@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 
 import type { HealthPayload } from "./adminStatus";
-import { buildPublicStatus, STATUS_UNAVAILABLE } from "./publicStatus";
+import {
+  buildPublicStatus,
+  isPubliclyDegraded,
+  STATUS_UNAVAILABLE,
+} from "./publicStatus";
 
 const healthy: HealthPayload = {
   status: "healthy",
@@ -113,5 +117,28 @@ describe("buildPublicStatus", () => {
     expect(
       STATUS_UNAVAILABLE.components.every((c) => c.state === "outage")
     ).toBe(true);
+  });
+});
+
+describe("isPubliclyDegraded", () => {
+  const sample = {
+    errorsRecent: 0,
+    cronsDegraded: false,
+    redisConnected: true,
+  };
+
+  it("does not count the tracking placeholder as degraded", () => {
+    // The stored status is "degraded" every hour until India Post onboarding is
+    // done. Counting that here made the page say "all services are operating
+    // normally" and "3 of 3 hourly checks recorded a degraded service" at once.
+    expect(isPubliclyDegraded(sample)).toBe(false);
+  });
+
+  it.each([
+    ["tracked errors", { ...sample, errorsRecent: 2 }],
+    ["degraded crons", { ...sample, cronsDegraded: true }],
+    ["a disconnected store", { ...sample, redisConnected: false }],
+  ])("counts %s", (_name, input) => {
+    expect(isPubliclyDegraded(input)).toBe(true);
   });
 });
