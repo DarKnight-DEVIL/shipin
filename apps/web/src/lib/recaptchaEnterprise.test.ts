@@ -19,10 +19,16 @@ vi.mock("@/config/env", () => ({
   },
 }));
 
-import {
-  executeLoginCaptcha,
-  LOGIN_CAPTCHA_ACTION,
-} from "./recaptchaEnterprise";
+/**
+ * Imported fresh in every test. The module keeps a module-level script cache,
+ * and a static import would keep pointing at the FIRST instance across
+ * `vi.resetModules()` — so whichever test ran earlier in the file coloured the
+ * ones after it. That is exactly what the nightly shuffled run caught: with
+ * `mints a token` running after a test that had already resolved the cached
+ * promise, the script was never appended and the call answered null.
+ */
+type RecaptchaModule = typeof import("./recaptchaEnterprise");
+let mod: RecaptchaModule;
 
 /**
  * Minimal DOM stand-in: one script element whose listeners we control. When
@@ -82,9 +88,10 @@ function grecaptchaExecute(token: string | Error) {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules();
   h.env.siteKey = "test-site-key";
+  mod = await import("./recaptchaEnterprise");
 });
 
 afterEach(() => {
@@ -97,7 +104,7 @@ describe("executeLoginCaptcha", () => {
     h.env.siteKey = "";
     const { created } = useFakeDom();
 
-    await expect(executeLoginCaptcha()).resolves.toBeNull();
+    await expect(mod.executeLoginCaptcha()).resolves.toBeNull();
     expect(created).toHaveLength(0);
   });
 
@@ -105,21 +112,21 @@ describe("executeLoginCaptcha", () => {
     const execute = grecaptchaExecute("token-1");
     const { created } = useFakeDom({ execute });
 
-    await expect(executeLoginCaptcha()).resolves.toBe("token-1");
+    await expect(mod.executeLoginCaptcha()).resolves.toBe("token-1");
 
     expect(created).toHaveLength(1);
     expect(created[0].src).toContain("www.google.com/recaptcha/enterprise.js");
     expect(created[0].src).toContain("render=test-site-key");
     expect(execute).toHaveBeenCalledWith("test-site-key", {
-      action: LOGIN_CAPTCHA_ACTION,
+      action: mod.LOGIN_CAPTCHA_ACTION,
     });
   });
 
   it("returns null when the script fails to load, then retries on the next call", async () => {
-    // Fresh module instances: the retry behaviour lives in module-level state
-    // (the cached script promise), so each phase needs its own import.
+    // The retry behaviour lives in module-level state (the cached script
+    // promise), so each phase needs its own import.
     vi.resetModules();
-    let mod = await import("./recaptchaEnterprise");
+    mod = await import("./recaptchaEnterprise");
 
     // First call: the script errors out -> null, and the failure resets the
     // cached promise so a later attempt can try again.
@@ -141,25 +148,25 @@ describe("executeLoginCaptcha", () => {
   it("returns null when the script loads but grecaptcha never appears", async () => {
     useFakeDom();
 
-    await expect(executeLoginCaptcha()).resolves.toBeNull();
+    await expect(mod.executeLoginCaptcha()).resolves.toBeNull();
   });
 
   it("returns null when execute throws", async () => {
     useFakeDom({ execute: grecaptchaExecute(new Error("bot detected")) });
 
-    await expect(executeLoginCaptcha()).resolves.toBeNull();
+    await expect(mod.executeLoginCaptcha()).resolves.toBeNull();
   });
 
   it("returns null when execute resolves an empty token", async () => {
     useFakeDom({ execute: grecaptchaExecute("") });
 
-    await expect(executeLoginCaptcha()).resolves.toBeNull();
+    await expect(mod.executeLoginCaptcha()).resolves.toBeNull();
   });
 
   it("returns null outside a browser (no window)", async () => {
     // Node test environment: no window global exists at all.
     h.env.siteKey = "test-site-key";
 
-    await expect(executeLoginCaptcha()).resolves.toBeNull();
+    await expect(mod.executeLoginCaptcha()).resolves.toBeNull();
   });
 });
