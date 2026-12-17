@@ -84,11 +84,27 @@ describe("adminDb in emulator mode", () => {
     Object.assign(serverEnv, savedServerEnv);
   };
 
-  beforeEach(restoreServerEnv);
-
-  afterEach(() => {
+  /*
+   * Each test starts from an empty environment rather than from whatever the
+   * previous test's afterEach left behind. The CI and nightly-shuffle workflows
+   * export FIREBASE_ADMIN_PROJECT_ID="test" for the whole job, and the second
+   * test below asserts the emulator *default* ("demo-shipin") — which is only
+   * reachable when the variable is absent. In declaration order that held
+   * because the first test's afterEach happened to delete it; in a shuffled run
+   * the second test ran first and read the workflow's "test" instead.
+   */
+  const clearEmulatorEnv = () => {
     delete process.env.FIRESTORE_EMULATOR_HOST;
     delete process.env.FIREBASE_ADMIN_PROJECT_ID;
+  };
+
+  beforeEach(() => {
+    clearEmulatorEnv();
+    restoreServerEnv();
+  });
+
+  afterEach(() => {
+    clearEmulatorEnv();
     restoreServerEnv();
   });
 
@@ -119,6 +135,9 @@ describe("adminDb in emulator mode", () => {
   }, 15_000);
 
   it("needs no project id either, because the emulator has its own", async () => {
+    // Relies on FIREBASE_ADMIN_PROJECT_ID being absent, which beforeEach now
+    // guarantees even when the CI job exports it.
+    expect(process.env.FIREBASE_ADMIN_PROJECT_ID).toBeUndefined();
     process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
     const { adminDb } = await import("./firebaseAdmin");
