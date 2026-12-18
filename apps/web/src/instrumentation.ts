@@ -5,9 +5,8 @@
  * server is ready to handle requests. Used for startup validation.
  */
 
-import * as Sentry from "@sentry/nextjs";
-
 import { childLogger } from "@/lib/logger";
+import { reportRequestError } from "@/lib/requestErrorReporting";
 import { isCloudflareWorkers } from "@/lib/runtime";
 import { installRequestContext } from "@/lib/requestContext";
 import { appCheckLogger } from "@/lib/appCheck";
@@ -212,32 +211,15 @@ export async function register() {
     );
   }
 
-  // Wire the server-side Sentry SDK into the process. The init module is a
-  // side-effect import — nothing is exported from it, but its `Sentry.init` runs
-  // when the file is evaluated. Gated on the Node runtime: instrumentation also
-  // runs in the edge runtime, where the node-oriented config does not belong.
-  // A missing or empty SENTRY_DSN leaves the deployment healthy (the
-  // /api/health probe reports `sentry: false` in that state). A non-empty DSN
-  // means the SDK starts capturing unhandled promise rejections, node warnings,
-  // and HTTP instrumented spans automatically; our own handlers still call
-  // `captureServerError` explicitly for deduplication and alerting.
-  //
-  // Cloudflare Workers exception: under OpenNext the worker reports
-  // NEXT_RUNTIME=nodejs, but the Node SDK's OpenTelemetry instrumentation does
-  // not run under workerd — the first smoke test hung boot on it. On Workers
-  // the client comes from `worker.ts` instead, which wraps the generated
-  // OpenNext handler with `@sentry/nextjs/cloudflare`; this init stays off
-  // there so the two never both run.
-  if (process.env.NEXT_RUNTIME === "nodejs" && !isCloudflareWorkers()) {
-    try {
-      await import("@/sentry.server.config");
-    } catch (error) {
-      childLogger({ service: "instrumentation" }).warn(
-        "[instrumentation] Sentry server initialization failed",
-        { error: error instanceof Error ? error.message : String(error) }
-      );
-    }
-  }
+  // There is deliberately no Node server-side Sentry init here. The Node build
+  // of `@sentry/nextjs` was 2.8 MB of dead weight in the Workers bundle (two
+  // ~1.4 MB chunks Turbopack compiles in even though workerd never runs it),
+  // and Turbopack's `resolveAlias` only supports the `browser` condition, so it
+  // cannot be redirected to the edge build. On Workers the client comes from
+  // `worker.ts` via `@sentry/nextjs/cloudflare`, and `/api/health` reads the
+  // boot flag `worker.ts` stamps. A missing SENTRY_DSN still leaves the
+  // deployment healthy. Trade-off: a plain Node `next dev`/standalone process
+  // no longer reports server errors to Sentry itself.
 
   // The edge runtime gets its own config the same way: without it, middleware
   // errors never reach Sentry.
@@ -307,9 +289,9 @@ export function onRequestError(
     "[onRequestError]",
     error instanceof Error ? error.stack : error
   );
-  Sentry.captureRequestError(
-    error as Parameters<typeof Sentry.captureRequestError>[0],
-    request as Parameters<typeof Sentry.captureRequestError>[1],
-    context as Parameters<typeof Sentry.captureRequestError>[2]
+  reportRequestError(
+    error,
+    request as Parameters<typeof reportRequestError>[1],
+    context as Parameters<typeof reportRequestError>[2]
   );
 }

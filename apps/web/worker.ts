@@ -8,8 +8,10 @@
  * case: it adds the Next.js spans and the OpenTelemetry context on top of
  * `withSentry`.
  *
- * The Node server config (`src/sentry.server.config.ts`) still exists for
- * `next dev`, which runs on Node and never loads this file.
+ * There is no Node server config: `@sentry/nextjs`'s Node build was 2.8 MB of
+ * chunks Turbopack shipped into this bundle without ever being initialised
+ * under workerd, so it was removed. `next dev` no longer reports server
+ * errors to Sentry itself; `worker.ts` is the server runtime that does.
  *
  * Checked by `tsconfig.worker.json` (`npm run typecheck:worker`), not by the app
  * project: that one has `allowJs`, so the import below would make `tsc`

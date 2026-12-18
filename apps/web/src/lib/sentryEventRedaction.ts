@@ -1,11 +1,13 @@
 /**
  * Sentry options and redaction shared by every init in this repo.
  *
- * Two runtimes now create a Sentry client: the Node server
- * (`sentry.server.config.ts`) and the Worker entry (`worker.ts`), which wraps
- * the OpenNext output. They must agree on what may leave the process, or the
- * deployment's privacy promise depends on which runtime happened to serve the
- * request - the Node config alone is not enough once Workers serves production.
+ * Two places create a Sentry client: `sentryCloudflareOptions.ts` for the
+ * Worker entry (`worker.ts`), which wraps the OpenNext output, and
+ * `sentry.edge.config.ts` for the edge proxy. The Node server config was
+ * removed — importing the Node build of `@sentry/nextjs` put 2.8 MB of dead
+ * chunks in the Workers bundle. They must agree on what may leave the process,
+ * or the deployment's privacy promise depends on which runtime happened to
+ * serve the request.
  *
  * `dataCollection` is the migration guide's exact "preserve the v10 default"
  * block: Sentry v11 flipped the defaults to permissive, so without it the SDK

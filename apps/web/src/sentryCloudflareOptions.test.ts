@@ -2,10 +2,11 @@
  * `sentryCloudflareOptions` — the Worker-side Sentry options.
  *
  * The Worker creates its client per request, so these options are the only
- * place the redaction contract applies on Cloudflare. The assertions mirror
- * `sentry.server.config.test.ts` on purpose: if one runtime stops pinning the
- * v10 data-collection defaults, privacy depends on which one served the
- * request.
+ * place the redaction contract applies on Cloudflare. `sentry.edge.config`
+ * serves the proxy; the two must pin the same v10 data-collection defaults, or
+ * privacy depends on which runtime happened to serve the request (the Node
+ * server config that used to mirror them was removed with the Node Sentry
+ * build - see `docs/postmortems/2026-12-15-worker-cpu-ceiling.md`).
  */
 
 import { describe, expect, it } from "vitest";
