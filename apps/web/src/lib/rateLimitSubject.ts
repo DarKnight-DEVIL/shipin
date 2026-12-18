@@ -20,7 +20,10 @@
  * a signature check on every page load for no additional security.
  */
 
+import { clientEnv } from "@/config/env";
+
 import { getClientIp } from "./clientIp";
+import { verifyFirebaseIdToken } from "./firebaseIdToken";
 import { stableHash } from "./stableHash";
 
 /** Bucket used when the deployment cannot identify the caller at all. */
@@ -93,17 +96,15 @@ const bearerTokenOf = (request: Request): string | null => {
  * buy a budget of its own.
  */
 export async function verifyBearerUid(token: string): Promise<string | null> {
-  try {
-    const { ensureAdminApp } = await import("@/lib/firebaseAdmin");
-    const { getAuth } = await import("firebase-admin/auth");
-    const decoded = await getAuth(ensureAdminApp()).verifyIdToken(token);
+  // Verified locally (RS256 against Google's JWKS) rather than through
+  // firebase-admin/auth: that one import pulled firebase-admin, @google-cloud,
+  // google-gax, @grpc and protobufjs into the middleware bundle — 9.03 MB of
+  // handler became 0.71 MB once it was gone, 10 MB off the Worker script.
+  const uid = await verifyFirebaseIdToken(token, {
+    projectId: clientEnv.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  });
 
-    return typeof decoded.uid === "string" && UID_PATTERN.test(decoded.uid)
-      ? decoded.uid
-      : null;
-  } catch {
-    return null;
-  }
+  return uid && UID_PATTERN.test(uid) ? uid : null;
 }
 
 /**
