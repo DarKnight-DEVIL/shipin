@@ -17,6 +17,11 @@
  * Each path is requested twice: the first request on a fresh isolate includes
  * startup CPU, the second is the warm cost that decides whether a steady stream
  * of traffic stays inside the limit.
+ *
+ * Cold vs warm: `worker.ts` logs an `isolate_first_request` marker from module
+ * scope on the first invocation of each isolate. An event whose logs carry that
+ * marker is the cold one for its isolate; every other event is warm. So the
+ * split is observed, not guessed from a bimodal cpuTime.
  */
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
@@ -146,23 +151,65 @@ await sleep(6_000);
 tail.stop();
 
 const events = parseEvents(tail.text()).filter((e) => e.outcome !== undefined);
+
+/** The marker worker.ts logs once per isolate, on its first invocation. */
+function coldMarker(logs) {
+  for (const entry of logs ?? []) {
+    const message = (entry.message ?? []).join("");
+    if (!message.includes("isolate_first_request")) continue;
+    try {
+      return JSON.parse(message);
+    } catch {
+      return { event: "isolate_first_request" };
+    }
+  }
+  return null;
+}
+
 const rows = events.map((e) => {
   const url = (e.event?.request?.url ?? "").replace(URL, "") || "/";
+  const marker = coldMarker(e.logs);
   return {
     route: url.split("?")[0],
     method: e.event?.request?.method ?? "?",
     outcome: e.outcome,
     cpu: e.cpuTime,
     wall: e.wallTime,
+    cold: marker !== null,
+    bootWallMs: marker?.bootWallMs,
   };
 });
 
 console.log(
-  "\nroute                     method  outcome        cpu(ms)  wall(ms)"
+  "\nroute                     method  outcome        cpu(ms)  wall(ms)  temp"
 );
 for (const row of rows) {
   console.log(
-    `${row.route.padEnd(25)} ${row.method.padEnd(7)} ${row.outcome.padEnd(14)} ${String(row.cpu).padStart(7)} ${String(row.wall).padStart(9)}`
+    `${row.route.padEnd(25)} ${row.method.padEnd(7)} ${row.outcome.padEnd(14)} ${String(row.cpu).padStart(7)} ${String(row.wall).padStart(9)}  ${row.cold ? "cold" : "warm"}`
+  );
+}
+
+const median = (values) => {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[mid]
+    : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+};
+
+if (rows.length > 0) {
+  const cold = rows.filter((r) => r.cold);
+  const warm = rows.filter((r) => !r.cold);
+  const bootWalls = cold
+    .map((r) => r.bootWallMs)
+    .filter((v) => typeof v === "number");
+  console.log(
+    `\ncold: ${cold.length} invocation(s), cpu median ${median(cold.map((r) => r.cpu)) ?? "-"} ms` +
+      (bootWalls.length
+        ? `, module-eval wall median ${median(bootWalls)} ms`
+        : "") +
+      ` | warm: ${warm.length} invocation(s), cpu median ${median(warm.map((r) => r.cpu)) ?? "-"} ms`
   );
 }
 
