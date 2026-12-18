@@ -194,7 +194,13 @@ async function runScheduled(
  * be joined to the same answer.
  */
 const isolateBootedAt = Date.now();
-const isolateId = crypto.randomUUID().slice(0, 8);
+/**
+ * Made in the first handler call, not at module scope: Cloudflare refuses to
+ * evaluate a Worker whose global scope generates random values (error 10021,
+ * "Disallowed operation called within global scope"). The upload rejected the
+ * first version of this file for exactly that.
+ */
+let isolateId = "";
 let isolateSeq = 0;
 
 async function tracedFetch(
@@ -206,6 +212,7 @@ async function tracedFetch(
   const cold = isolateSeq === 1;
 
   if (cold) {
+    isolateId = crypto.randomUUID().slice(0, 8);
     // eslint-disable-next-line no-console -- the isolate marker is read from wrangler tail / Workers Logs
     console.log(
       JSON.stringify({
