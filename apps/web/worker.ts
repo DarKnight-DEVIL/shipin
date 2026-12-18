@@ -192,8 +192,12 @@ async function runScheduled(
  * `ISOLATE_TRACE=1` additionally logs every request's seq and stamps the
  * response headers, so a TTFB probe (which cannot know coldness on its own) can
  * be joined to the same answer.
+ *
+ * No startup duration is logged: workerd freezes the clock at module scope —
+ * `Date.now()` and `performance.now()` both read 0 there, so startup is
+ * deterministic. The cold invocation's cpuTime in the tail is the only measure
+ * of module evaluation.
  */
-const isolateBootedAt = Date.now();
 /**
  * Made in the first handler call, not at module scope: Cloudflare refuses to
  * evaluate a Worker whose global scope generates random values (error 10021,
@@ -218,7 +222,6 @@ async function tracedFetch(
       JSON.stringify({
         event: "isolate_first_request",
         isolateId,
-        bootWallMs: Date.now() - isolateBootedAt,
       })
     );
   }

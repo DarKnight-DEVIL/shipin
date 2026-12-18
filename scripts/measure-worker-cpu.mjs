@@ -176,12 +176,11 @@ const rows = events.map((e) => {
     cpu: e.cpuTime,
     wall: e.wallTime,
     cold: marker !== null,
-    bootWallMs: marker?.bootWallMs,
   };
 });
 
 console.log(
-  "\nroute                     method  outcome        cpu(ms)  wall(ms)  temp"
+  "\nroute                     method  outcome        cpu(ms)  wall(ms)  state"
 );
 for (const row of rows) {
   console.log(
@@ -201,15 +200,8 @@ const median = (values) => {
 if (rows.length > 0) {
   const cold = rows.filter((r) => r.cold);
   const warm = rows.filter((r) => !r.cold);
-  const bootWalls = cold
-    .map((r) => r.bootWallMs)
-    .filter((v) => typeof v === "number");
   console.log(
-    `\ncold: ${cold.length} invocation(s), cpu median ${median(cold.map((r) => r.cpu)) ?? "-"} ms` +
-      (bootWalls.length
-        ? `, module-eval wall median ${median(bootWalls)} ms`
-        : "") +
-      ` | warm: ${warm.length} invocation(s), cpu median ${median(warm.map((r) => r.cpu)) ?? "-"} ms`
+    `\ncold: ${cold.length} invocation(s), cpu median ${median(cold.map((r) => r.cpu)) ?? "-"} ms | warm: ${warm.length} invocation(s), cpu median ${median(warm.map((r) => r.cpu)) ?? "-"} ms`
   );
 }
 
