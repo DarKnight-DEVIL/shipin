@@ -66,6 +66,18 @@ describe("the real route tree", () => {
     );
   });
 
+  it("matches dynamic admin carve-outs on real request paths", () => {
+    // The table entries use Next's `[requestId]` template syntax; the edge
+    // sees the concrete path. Without template matching these fell through to
+    // the /api/requests customer prefix.
+    expect(classifyRoute("/api/requests/abc123/quote")).toBe("admin");
+    expect(classifyRoute("/api/requests/abc123/status")).toBe("admin");
+    expect(classifyRoute("/api/requests/abc123/shipment-status")).toBe("admin");
+    // The template needs exactly one non-empty segment.
+    expect(classifyRoute("/api/requests/abc123/quote/extra")).toBe("customer");
+    expect(classifyRoute("/api/requests//quote")).toBe("customer");
+  });
+
   it("keeps the rest of the surface where it was", () => {
     expect(classifyRoute("/api/health")).toBe("public");
     expect(classifyRoute("/api/webhook")).toBe("public");

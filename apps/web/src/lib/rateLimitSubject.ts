@@ -131,7 +131,14 @@ export async function resolveRateLimitSubject(
 
   const uid = await verify(token);
 
-  if (verifiedIdentities.size >= VERIFY_CACHE_LIMIT) verifiedIdentities.clear();
+  if (verifiedIdentities.size >= VERIFY_CACHE_LIMIT) {
+    // Evict the oldest entry, not the whole map. `clear()` was reachable from
+    // untrusted input: a burst of junk bearer tokens could wipe every verified
+    // identity, forcing re-verification (WebCrypto + JWKS lookup) for the next
+    // authenticated wave.
+    const oldest = verifiedIdentities.keys().next().value;
+    if (oldest !== undefined) verifiedIdentities.delete(oldest);
+  }
   verifiedIdentities.set(fingerprint, {
     uid,
     expiresAt: now + (uid ? VERIFY_CACHE_MS : VERIFY_FAILURE_CACHE_MS),

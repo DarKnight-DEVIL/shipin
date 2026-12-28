@@ -107,7 +107,7 @@ describe("GET /api/health with a real App Check spike", () => {
     expect(body.appCheck.rejectionsLast10Min).toBeGreaterThanOrEqual(
       APP_CHECK_SPIKE_THRESHOLD
     );
-    expect(body.appCheck.warning).toMatch(/APP_CHECK_ENFORCEMENT=false/);
+    expect(body.appCheck.warning).toMatch(/disable App Check enforcement/);
     expect(body.appCheckSpikeAlerted).toBe(true);
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));

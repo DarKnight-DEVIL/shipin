@@ -11,13 +11,18 @@ import { verifyUnsubscribeToken } from "@/lib/privacy/unsubscribeToken";
  * email channel off for the account whose id was signed, so the blast radius of
  * a leaked link is one inbox.
  *
- * GET renders a small confirmation page (what a link click hits); POST is the
+ * GET only renders a confirmation page with a POST button: mail scanners and
+ * link prefetchers open links automatically, and a GET that wrote would
+ * unsubscribe a customer before they ever read the email. POST is the
  * RFC 8058 one-click action a mail client sends, which must not require a page.
  */
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+/** Firebase uid charset. Rejects malformed ids before any Firestore call. */
+const UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 function confirmationPage(status: number, heading: string, body: string) {
   return new NextResponse(
@@ -34,6 +39,7 @@ function confirmationPage(status: number, heading: string, body: string) {
   h1 { font-size: 1.375rem; margin: 0 0 .75rem; }
   p { line-height: 1.6; color: #374151; margin: 0 0 1rem; }
   a { color: #c2410c; }
+  button { background: #c2410c; color: #fff; border: 0; border-radius: .5rem; padding: .75rem 1.25rem; font-size: 1rem; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -51,8 +57,23 @@ function confirmationPage(status: number, heading: string, body: string) {
   );
 }
 
+function readParams(request: NextRequest): { uid: string; token: string } {
+  return {
+    uid: request.nextUrl.searchParams.get("uid") ?? "",
+    token: request.nextUrl.searchParams.get("token") ?? "",
+  };
+}
+
+function isValidLink(uid: string, token: string): boolean {
+  return (
+    UID_PATTERN.test(uid) &&
+    Boolean(token) &&
+    verifyUnsubscribeToken(uid, token)
+  );
+}
+
 async function applyUnsubscribe(uid: string, token: string): Promise<boolean> {
-  if (!uid || !token || !verifyUnsubscribeToken(uid, token)) return false;
+  if (!isValidLink(uid, token)) return false;
 
   // Dot paths so the rest of the notification preferences survive untouched.
   await adminDb.collection("users").doc(uid).update({
@@ -64,11 +85,9 @@ async function applyUnsubscribe(uid: string, token: string): Promise<boolean> {
 }
 
 export async function GET(request: NextRequest) {
-  const uid = request.nextUrl.searchParams.get("uid") ?? "";
-  const token = request.nextUrl.searchParams.get("token") ?? "";
+  const { uid, token } = readParams(request);
 
-  const ok = await applyUnsubscribe(uid, token);
-  if (!ok) {
+  if (!isValidLink(uid, token)) {
     return confirmationPage(
       400,
       "This unsubscribe link is not valid",
@@ -76,16 +95,18 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const action = `/api/notifications/unsubscribe?uid=${encodeURIComponent(
+    uid
+  )}&token=${encodeURIComponent(token)}`;
   return confirmationPage(
     200,
-    "You are unsubscribed from ShipIN emails",
-    "We have turned off email notifications for your account. Order and payment confirmations stay available in your dashboard, and turning email back on takes one switch under Settings → Notifications."
+    "Confirm your unsubscribe",
+    `Only a click on the button below turns off email notifications for your account. Opening this page did not change any setting.<form method="post" action="${action}" style="margin-top:1rem"><button type="submit">Unsubscribe from ShipIN emails</button></form>`
   );
 }
 
 export async function POST(request: NextRequest) {
-  const uid = request.nextUrl.searchParams.get("uid") ?? "";
-  const token = request.nextUrl.searchParams.get("token") ?? "";
+  const { uid, token } = readParams(request);
 
   const ok = await applyUnsubscribe(uid, token);
   if (!ok) {

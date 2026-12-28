@@ -59,7 +59,7 @@ describe("GET /api/notifications/unsubscribe", () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it("turns off email only, and confirms in the page", async () => {
+  it("confirms without writing on GET, so link prefetchers cannot unsubscribe", async () => {
     mocks.verify.mockReturnValue(true);
 
     const response = await GET(request("?uid=user-1&token=good"));
@@ -67,18 +67,20 @@ describe("GET /api/notifications/unsubscribe", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(body).toContain("You are unsubscribed from ShipIN emails");
-    expect(mocks.doc).toHaveBeenCalledWith("user-1");
-    expect(mocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        "preferences.notifications.channels.email": false,
-        "preferences.notifications.emailOptOutAt": expect.any(String),
-      })
-    );
-    // Dot paths, so in-app and WhatsApp preferences survive the write.
-    expect(
-      Object.keys(mocks.update.mock.calls[0][0] as Record<string, unknown>)
-    ).toHaveLength(2);
+    // The confirmation page carries a POST form; nothing was written yet.
+    expect(body).toContain("Confirm your unsubscribe");
+    expect(body).toMatch(/method="post"/i);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed uid before checking the signature", async () => {
+    mocks.verify.mockReturnValue(true);
+
+    const response = await GET(request("?uid=bad.id&token=good"));
+
+    expect(response.status).toBe(400);
+    expect(mocks.verify).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });
 

@@ -190,4 +190,35 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
     // without extra safety while the token is still valid.
     expect(verify).toHaveBeenCalledTimes(1);
   });
+
+  it("evicts one old entry at capacity instead of clearing every cached identity", async () => {
+    vi.stubEnv("VERCEL", "1");
+    resetRateLimitSubjectCacheForTests();
+
+    const verify = vi.fn(async (token: string) =>
+      token === "keeper" ? "keeperUid" : null
+    );
+    const keeper = requestWith({ authorization: "Bearer keeper" });
+
+    // Fill 499 slots with junk, then cache the keeper as the 500th entry.
+    for (let i = 0; i < 499; i += 1) {
+      await resolveRateLimitSubject(
+        requestWith({ authorization: `Bearer junk-${i}` }),
+        verify
+      );
+    }
+    await resolveRateLimitSubject(keeper, verify);
+
+    // One more insert hits the 500-entry limit and must evict only the oldest
+    // entry (a junk one), not call clear() and drop the verified identity.
+    await resolveRateLimitSubject(
+      requestWith({ authorization: "Bearer junk-overflow" }),
+      verify
+    );
+    await resolveRateLimitSubject(keeper, verify);
+
+    expect(
+      verify.mock.calls.filter(([token]) => token === "keeper")
+    ).toHaveLength(1);
+  });
 });

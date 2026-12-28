@@ -18,8 +18,9 @@ const mocks = vi.hoisted(() => ({
   getAdminAuthError: vi.fn(),
   collectionDocs: vi.fn(),
   runTransaction: vi.fn(),
-  txSet: vi.fn(),
+  txCreate: vi.fn(),
   txDelete: vi.fn(),
+  auditAdd: vi.fn(),
   deadDocGet: vi.fn(),
 }));
 
@@ -50,6 +51,9 @@ vi.mock("@/lib/firebaseAdmin", () => ({
           doc: (id: string) => ({ __id: id, __kind: "live" }),
         };
       }
+      if (name === "adminAuditLog") {
+        return { add: mocks.auditAdd };
+      }
       return { doc: (id?: string) => ({ id }) };
     },
     runTransaction: mocks.runTransaction,
@@ -76,7 +80,7 @@ beforeEach(() => {
   mocks.runTransaction.mockImplementation(
     async (fn: (tx: unknown) => unknown) =>
       fn({
-        set: mocks.txSet,
+        create: mocks.txCreate,
         delete: mocks.txDelete,
       })
   );
@@ -169,7 +173,7 @@ describe("POST /api/admin/notifications/dead-letters/[id]/resend", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(mocks.txSet).toHaveBeenCalledWith(
+    expect(mocks.txCreate).toHaveBeenCalledWith(
       expect.objectContaining({ __kind: "live" }),
       expect.objectContaining({
         attempts: 0,
@@ -177,6 +181,14 @@ describe("POST /api/admin/notifications/dead-letters/[id]/resend", () => {
       })
     );
     expect(mocks.runTransaction).toHaveBeenCalled();
+    expect(mocks.auditAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorUid: "admin_1",
+        action: "notification.resend",
+        targetType: "notificationOutbox",
+        targetId: "abc",
+      })
+    );
     const body = await response.json();
     expect(body.success).toBe(true);
   });

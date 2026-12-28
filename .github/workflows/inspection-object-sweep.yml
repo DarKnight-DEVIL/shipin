@@ -55,7 +55,7 @@ jobs:
           # dryRun=false is required: the endpoint reports by default so a
           # human-triggered run cannot delete anything by accident.
           PATHNAME="/api/admin/compliance/inspection-objects/sweep?dryRun=false"
-          SIGNATURE=$(echo -n "POST|${PATHNAME}|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "${{ secrets.CRON_SECRET }}" | sed "s/^.* //")
+          SIGNATURE=$(echo -n "POST|${PATHNAME}|${TIMESTAMP}|${PAYLOAD}" | openssl dgst -sha256 -hmac "$CRON_SECRET" | sed "s/^.* //")
           # No --fail-with-body: the body is the diagnosis. A 4xx/5xx from the
           # endpoint names the reason (and the route keeps error bodies small and
           # secret-free), so the status is checked after the body is captured.

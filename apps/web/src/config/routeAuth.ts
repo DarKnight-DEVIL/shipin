@@ -177,9 +177,42 @@ const EXACT_ONLY: ReadonlySet<string> = new Set([
   "/api/notifications/unsubscribe",
 ]);
 
+/**
+ * Match a concrete request pathname against a `[param]` route template.
+ *
+ * Without this, a template entry such as `/api/requests/[requestId]/quote`
+ * only classified the literal template string and every real request fell
+ * through to the shorter `/api/requests` customer prefix. `[param]` stands
+ * for exactly one non-empty path segment.
+ */
+function templateMatches(pathname: string, template: string): boolean {
+  if (!template.includes("[")) return false;
+  const pattern = template
+    .split("[")
+    .map((part, index) => {
+      if (index === 0) return escapeRegex(part);
+      const close = part.indexOf("]");
+      return "[^/]+" + escapeRegex(part.slice(close + 1));
+    })
+    .join("");
+  return new RegExp(`^${pattern}$`).test(pathname);
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function classifyRoute(pathname: string): RouteClassification {
   const exact = ROUTE_AUTH_CLASSIFICATION[pathname];
   if (exact) return exact;
+
+  // Dynamic templates beat prefix fallbacks: an admin carve-out on a dynamic
+  // path must not fall through to the customer prefix of its parent.
+  for (const [template, classification] of Object.entries(
+    ROUTE_AUTH_CLASSIFICATION
+  )) {
+    if (templateMatches(pathname, template)) return classification;
+  }
 
   let match: RouteAuth | null = null;
   let matchLength = -1;

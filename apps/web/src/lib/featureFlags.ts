@@ -88,7 +88,9 @@ async function readRuntimeSwitch(flag: FeatureFlag): Promise<boolean | null> {
   try {
     const raw = await client.get<string>(`${FLAG_REDIS_PREFIX}${flag}`);
     if (raw !== null && raw !== undefined) {
-      const value = raw !== "off";
+      // Allow-list, fail closed: only an explicit "on" enables a surface. A
+      // typo like "false" or "0" in Redis must not silently re-enable it.
+      const value = String(raw).trim().toLowerCase() === "on";
       writeCachedSwitch(flag, value);
       return value;
     }
@@ -132,7 +134,8 @@ export async function getFeatureFlagStates(): Promise<FlagState[]> {
 
 /**
  * Set the runtime switch. `enabled: true` clears the override entirely (back
- * to the env default); `enabled: false` writes the kill switch.
+ * to the env default); `enabled: false` writes the kill switch ("off"). The
+ * reader enables only on an explicit "on", so any other stored value fails closed.
  *
  * Returns the state as Redis now holds it.
  */

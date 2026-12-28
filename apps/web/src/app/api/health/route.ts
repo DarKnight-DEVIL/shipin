@@ -245,13 +245,13 @@ export async function GET() {
         ...(appCheckSpike
           ? {
               warning:
-                "Clients cannot mint App Check tokens - reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: set APP_CHECK_ENFORCEMENT=false and redeploy.",
+                "Clients cannot mint App Check tokens - reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: disable App Check enforcement and redeploy.",
             }
           : {}),
         ...(appCheckBroken
           ? {
               warning:
-                "APP_CHECK_ENFORCEMENT is on but NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY is empty: clients cannot mint an App Check token, so API requests are rejected with APP_CHECK_FAILED.",
+                "App Check enforcement is on but no site key is configured: clients cannot mint an App Check token, so API requests are rejected with APP_CHECK_FAILED.",
             }
           : {}),
       },
@@ -280,7 +280,7 @@ export async function GET() {
         ...(isProduction && !alertTarget.configured
           ? {
               warning:
-                "No alert webhook is configured (APP_CHECK_ALERT_WEBHOOK_URL), so an App Check quota outage would be reported only by this probe. Set it to a Discord webhook URL or alert on status != healthy.",
+                "No alert webhook is configured, so an App Check quota outage would be reported only by this probe. Set one to a Discord webhook URL or alert on status != healthy.",
             }
           : {}),
       },
@@ -295,7 +295,7 @@ export async function GET() {
           ? {
               disabled: true,
               warning:
-                "RATE_LIMIT_DISABLED=1 is set on a production deployment, so no rate limit is enforced anywhere. This is the E2E switch; unset it (and E2E_RATE_LIMITS_DISABLED_ACK).",
+                "Rate limiting is disabled on a production deployment, so no rate limit is enforced anywhere. This is the E2E switch; turn it off.",
             }
           : {}),
         ...(isProduction && hasRecentErrors
@@ -348,23 +348,17 @@ export async function GET() {
         booted:
           (globalThis as { __SHIPIN_SENTRY_BOOT__?: { initialized: boolean } })
             .__SHIPIN_SENTRY_BOOT__?.initialized ?? false,
-        dsnFingerprint:
-          (
-            globalThis as {
-              __SHIPIN_SENTRY_BOOT__?: { dsnFingerprint: string };
-            }
-          ).__SHIPIN_SENTRY_BOOT__?.dsnFingerprint ?? "",
       },
       ...(missingSharedStore
         ? {
             warning:
-              "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set in production; rate limits are per-instance.",
+              "The shared rate-limit store is not configured in production; rate limits are per-instance.",
           }
         : {}),
       ...(trackingPlaceholder
         ? {
             trackingWarning:
-              "INDIA_POST_TRACKING_URL / INDIA_POST_CLIENT_ID / INDIA_POST_CLIENT_SECRET are not fully set in production; customer tracking serves the placeholder feed.",
+              "The carrier tracking feed is not fully configured in production; customer tracking serves the placeholder feed.",
           }
         : {}),
     },

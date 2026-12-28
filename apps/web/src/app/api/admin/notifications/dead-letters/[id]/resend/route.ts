@@ -3,6 +3,7 @@ import { z } from "zod";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { withErrorHandler } from "@/utils/errors";
 import { getAdminAuthError, requireAdmin } from "@/lib/adminAuth";
+import { recordAdminAudit } from "@/lib/adminAudit";
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 import {
   NOTIFICATION_OUTBOX_COLLECTION,
@@ -26,8 +27,9 @@ import {
  */
 export const POST = withErrorHandler(
   async (request: Request, context: { params: Promise<{ id: string }> }) => {
+    let admin: Awaited<ReturnType<typeof requireAdmin>>;
     try {
-      await requireAdmin(request);
+      admin = await requireAdmin(request);
     } catch (error) {
       const authError = getAdminAuthError(error);
       return NextResponse.json(
@@ -93,12 +95,23 @@ export const POST = withErrorHandler(
       .doc(parsed.data);
 
     await adminDb.runTransaction(async (transaction) => {
-      transaction.set(liveRef, {
+      // create(), not set(): a live outbox document with the same id means a
+      // copy is already queued, and overwriting it would reset its attempts
+      // and replace its payload. The conflict fails the transaction instead.
+      transaction.create(liveRef, {
         notification: entry.notification,
         attempts: 0,
         nextAttemptAt: Date.now(),
       });
       transaction.delete(deadRef);
+    });
+
+    await recordAdminAudit({
+      actorUid: admin.uid,
+      actorEmail: admin.email ?? null,
+      action: "notification.resend",
+      targetType: "notificationOutbox",
+      targetId: parsed.data,
     });
 
     return NextResponse.json(

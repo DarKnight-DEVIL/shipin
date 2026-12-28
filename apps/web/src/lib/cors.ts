@@ -23,11 +23,6 @@
  * hard-coded project id goes stale the day the project is renamed. Local
  * development is fixed because it is, by definition, local.
  */
-const DEFAULT_ALLOWED_ORIGINS = [
-  "http://localhost:3000", // Local development
-  "http://127.0.0.1:3000", // Local development (loopback alias)
-];
-
 /**
  * Firebase Hosting serves every project at <project>.web.app and
  * <project>.firebaseapp.com; both are accepted so the aliases keep working
@@ -117,9 +112,11 @@ function deploymentOrigins(): string[] {
  * configuration is honoured in tests and in long-lived server processes.
  */
 function allowedOrigins(): string[] {
+  // Localhost is not in this list: `isAllowedOrigin` accepts loopback origins
+  // on any port, but only outside production. Hard-coded localhost entries
+  // here made those origins live in production too.
   return Array.from(
     new Set([
-      ...DEFAULT_ALLOWED_ORIGINS,
       ...firebaseHostingOrigins(),
       ...appOrigins(),
       ...deploymentOrigins(),

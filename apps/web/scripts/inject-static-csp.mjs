@@ -59,7 +59,6 @@ const SCRIPT_SOURCES = [
   "https://js.paypal.com",
   "https://www.paypal.com",
   "https://www.sandbox.paypal.com",
-  "https://unpkg.com",
   "https://apis.google.com",
   "https://accounts.google.com",
   "https://www.google.com/recaptcha/",

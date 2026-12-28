@@ -87,7 +87,9 @@ describe("isAllowedOrigin", () => {
 
     try {
       expect(isAllowedOrigin("http://localhost:58231")).toBe(false);
-      expect(isAllowedOrigin("http://localhost:3000")).toBe(true);
+      // Even the standard dev port is not allowlisted in production.
+      expect(isAllowedOrigin("http://localhost:3000")).toBe(false);
+      expect(isAllowedOrigin("http://127.0.0.1:3000")).toBe(false);
     } finally {
       // @ts-expect-error see above
       process.env.NODE_ENV = previous;

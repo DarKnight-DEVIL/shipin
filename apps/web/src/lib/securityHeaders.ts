@@ -116,7 +116,7 @@ const DEV_HMR_SOCKETS =
  */
 export function getDevCSP(): string {
   const base =
-    "'self' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/";
+    "'self' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/";
   const scriptSrc = `script-src ${base} 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; script-src-attr 'none'; `;
 
   return (
@@ -305,7 +305,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
  * posts off-origin, and an explicit allowlist for the third-party SDKs we load.
  */
 export function getProductionCSP(): string {
-  const scriptSrc = `script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://unpkg.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; `;
+  const scriptSrc = `script-src 'self' 'unsafe-inline' https://www.gstatic.com https://js.paypal.com https://www.paypal.com https://www.sandbox.paypal.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; script-src-attr 'none'; `;
 
   return (
     "default-src 'self'; " +

@@ -102,8 +102,17 @@ describe("isFeatureEnabled", () => {
     expect(await isFeatureEnabled("whatsappNotifications")).toBe(true);
   });
 
-  it("treats any switch value other than 'off' as on", async () => {
-    mocks.get.mockResolvedValue("1");
+  it("fails closed on unfamiliar switch values", async () => {
+    for (const value of ["1", "false", "0", "yes"]) {
+      clearFlagCacheForTests();
+      mocks.get.mockResolvedValue(value);
+      expect(await isFeatureEnabled("adminBroadcast")).toBe(false);
+    }
+  });
+
+  it("enables on an explicit 'on'", async () => {
+    clearFlagCacheForTests();
+    mocks.get.mockResolvedValue("on");
     expect(await isFeatureEnabled("adminBroadcast")).toBe(true);
   });
 });

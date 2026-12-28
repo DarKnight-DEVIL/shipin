@@ -52,14 +52,22 @@ export type AdminAuditAction =
   | "compliance.retention_purge"
   | "compliance.inspection_object_sweep"
   // Emergency kill-switch toggles: which flag, to what state, from where.
-  | "featureFlag.toggled";
+  | "featureFlag.toggled"
+  // Manual recovery of a dead-lettered notification: which entry, by whom.
+  | "notification.resend";
 
 export interface AdminAuditEvent {
   actorUid: string;
   actorEmail?: string | null;
   action: AdminAuditAction;
   /** What `targetId` names; `system` is a scheduled job's own state record. */
-  targetType: "request" | "user" | "shipment" | "supportTicket" | "system";
+  targetType:
+    | "request"
+    | "user"
+    | "shipment"
+    | "supportTicket"
+    | "notificationOutbox"
+    | "system";
   targetId: string;
   /** Optional structured context (amounts, payment split, reason). */
   detail?: Record<string, unknown>;

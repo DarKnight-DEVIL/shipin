@@ -322,7 +322,7 @@ describe("GET /api/health", () => {
     expect(body.status).toBe("degraded");
     expect(body.redis.configured).toBe(false);
     expect(body.redis.status).toBe("missing");
-    expect(body.warning).toContain("UPSTASH_REDIS_REST_URL");
+    expect(body.warning).toContain("shared rate-limit store is not configured");
   });
 
   it("reports healthy when production has Redis and no limiter errors", async () => {
@@ -361,7 +361,7 @@ describe("GET /api/health", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("degraded");
     expect(body.rateLimits.disabled).toBe(true);
-    expect(body.rateLimits.warning).toContain("RATE_LIMIT_DISABLED");
+    expect(body.rateLimits.warning).toContain("Rate limiting is disabled");
   });
 
   it("reports degraded and alerts once when App Check rejections spike", async () => {
@@ -385,7 +385,7 @@ describe("GET /api/health", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("degraded");
     expect(body.appCheck.rejectionsLast10Min).toBe(40);
-    expect(body.appCheck.warning).toMatch(/APP_CHECK_ENFORCEMENT=false/);
+    expect(body.appCheck.warning).toMatch(/disable App Check enforcement/);
     expect(body.appCheckSpikeAlerted).toBe(true);
   });
 
@@ -515,7 +515,7 @@ describe("GET /api/health", () => {
 
     expect(body.status).toBe("healthy");
     expect(body.alerting.webhook).toBe("none");
-    expect(body.alerting.warning).toContain("APP_CHECK_ALERT_WEBHOOK_URL");
+    expect(body.alerting.warning).toContain("No alert webhook is configured");
   });
 
   it("reports degraded when production tracking serves the placeholder feed", async () => {
