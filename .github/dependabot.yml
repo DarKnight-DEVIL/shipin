@@ -20,9 +20,10 @@ updates:
         update-types:
           - "patch"
     ignore:
-      # Major upgrades are deliberate migrations, not automatic bumps.
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      # Major upgrades are deliberate migrations, not automatic bumps: the
+      # weekly groups above only request minor/patch, so routine majors stay
+      # quiet. A security advisory that requires a major still opens an
+      # unscheduled PR (a blanket semver-major ignore also suppressed those).
       # Released in lockstep with `next`, which Dependabot never bumps here. On
       # their own these land the lint rules and the bundle analyzer on a version
       # of Next the app does not run, so they move with Next or not at all.

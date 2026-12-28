@@ -114,7 +114,12 @@ export default async function proxy(request: NextRequest) {
   // buffers it at all. Chunked requests without a Content-Length bypass this
   // header check; the platform's own body cap and the route schemas remain.
   if (isApi) {
-    const declaredLength = Number(request.headers.get("content-length") ?? NaN);
+    const declaredRaw = request.headers.get("content-length");
+    // Digits only: `Number("1e999")` is Infinity and silently skipped the cap.
+    const declaredLength =
+      declaredRaw && /^\d+$/.test(declaredRaw.trim())
+        ? Number(declaredRaw.trim())
+        : NaN;
     if (
       Number.isFinite(declaredLength) &&
       declaredLength > MAX_API_BODY_BYTES

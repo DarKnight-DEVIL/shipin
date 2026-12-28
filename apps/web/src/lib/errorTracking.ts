@@ -163,7 +163,9 @@ function sanitiseContext(
     } else if (value instanceof Date) {
       out[key] = value.toISOString();
     } else if (typeof value === "string") {
-      out[key] = value.slice(0, MAX_CONTEXT_VALUE);
+      // Values can quote user input (an error message echoing an email, a URL
+      // with a token); the same redaction as the alert text runs on every one.
+      out[key] = redactMessageForAlert(value).slice(0, MAX_CONTEXT_VALUE);
     } else if (Array.isArray(value)) {
       out[key] = `[${value.length} items]`;
     } else if (typeof value === "object") {
@@ -657,12 +659,15 @@ export async function captureServerError(
   try {
     const event = buildErrorEvent(error, options);
 
-    logger.error(`[${event.category}] ${event.message}`, {
-      code: event.code,
-      severity: event.severity,
-      fingerprint: event.fingerprint,
-      ...event.context,
-    });
+    logger.error(
+      `[${event.category}] ${redactMessageForAlert(event.message)}`,
+      {
+        code: event.code,
+        severity: event.severity,
+        fingerprint: event.fingerprint,
+        ...event.context,
+      }
+    );
 
     await recordCount(event);
 

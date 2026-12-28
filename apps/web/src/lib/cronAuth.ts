@@ -62,8 +62,11 @@ export async function verifyCronRequest(
   const signatureHeader = request.headers.get("x-cron-signature");
   if (!timestampHeader || !signatureHeader) return false;
 
-  const requestTime = Number.parseInt(timestampHeader, 10);
-  if (!Number.isFinite(requestTime)) return false;
+  // Digits only: parseInt("1730000000abc") used to pass as a timestamp.
+  const trimmedTimestamp = timestampHeader.trim();
+  if (!/^\d+$/.test(trimmedTimestamp)) return false;
+  const requestTime = Number(trimmedTimestamp);
+  if (!Number.isSafeInteger(requestTime)) return false;
 
   const now = Date.now();
   if (

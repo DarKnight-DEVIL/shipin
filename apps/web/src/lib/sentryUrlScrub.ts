@@ -31,6 +31,9 @@ const SENSITIVE_PARAM_NAMES = new Set([
   "auth",
   "session",
   "apikey",
+  "api_key",
+  "id_token",
+  "uid",
   "key",
   "credential",
   "credentials",
@@ -40,7 +43,11 @@ export function scrubUrl(url: string): string {
   const queryStart = url.indexOf("?");
   if (queryStart === -1) return url;
 
-  const query = url.slice(queryStart + 1);
+  // A fragment can contain its own query (`#/route?token=...`), and a plain
+  // query can be followed by a fragment that must stay untouched.
+  const hashStart = url.indexOf("#", queryStart);
+  const queryEnd = hashStart === -1 ? url.length : hashStart;
+  const query = url.slice(queryStart + 1, queryEnd);
   const params = new URLSearchParams(query);
 
   let changed = false;
@@ -52,5 +59,5 @@ export function scrubUrl(url: string): string {
   }
   if (!changed) return url;
 
-  return url.slice(0, queryStart + 1) + params.toString();
+  return url.slice(0, queryStart + 1) + params.toString() + url.slice(queryEnd);
 }

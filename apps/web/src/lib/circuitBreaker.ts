@@ -71,9 +71,13 @@ export async function recordCircuitFailure(
 
   try {
     const failures = await client.incr(failureKey(name));
-    // Renew the counter window so isolated failures decay instead of
-    // accumulating forever toward a stale trip.
-    await client.expire(failureKey(name), 300);
+    // Set the window when the counter is created rather than on every
+    // failure: re-arming it each time turned a steady stream of isolated
+    // failures into a stale trip. (Still two calls; a lost expire leaves one
+    // over-long window but never breaks the fail-open contract.)
+    if (Number(failures) === 1) {
+      await client.expire(failureKey(name), 300);
+    }
     if (Number(failures) >= options.failureThreshold) {
       await client.set(openUntilKey(name), Date.now() + options.cooldownMs, {
         px: options.cooldownMs,

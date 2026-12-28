@@ -56,4 +56,17 @@ describe("scrubUrl", () => {
       "/requests?status=purchased&page=2"
     );
   });
+
+  it("redacts uid, api_key and id_token too", () => {
+    const result = scrubUrl("/x?uid=user-1&api_key=abc&id_token=def&mode=1");
+    expect(result).toBe(
+      "/x?uid=%5Bredacted%5D&api_key=%5Bredacted%5D&id_token=%5Bredacted%5D&mode=1"
+    );
+  });
+
+  it("keeps the fragment intact when the query is scrubbed", () => {
+    expect(scrubUrl("/verify-email?oobCode=abc#section")).toBe(
+      "/verify-email?oobCode=%5Bredacted%5D#section"
+    );
+  });
 });

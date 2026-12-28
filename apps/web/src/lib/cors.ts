@@ -166,9 +166,16 @@ export function isAllowedOrigin(origin: string | null): boolean {
     // Explicit subdomain wildcard only: https://*.example.com
     if (candidate.startsWith("https://*.")) {
       const base = candidate.slice("https://*.".length);
-      return (
-        normalized.startsWith("https://") && normalized.endsWith("." + base)
-      );
+      try {
+        const parsed = new URL(normalized);
+        return (
+          parsed.protocol === "https:" &&
+          parsed.hostname !== base &&
+          parsed.hostname.endsWith("." + base)
+        );
+      } catch {
+        return false;
+      }
     }
     return false;
   });

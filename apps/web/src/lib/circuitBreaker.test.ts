@@ -100,7 +100,19 @@ describe("recordCircuitFailure", () => {
     await recordCircuitFailure("whatsapp");
 
     expect(mocks.set).not.toHaveBeenCalled();
+    // The window is armed when the counter is created, not re-armed on every
+    // failure (that kept a steady stream of isolated failures alive).
+    expect(mocks.expire).not.toHaveBeenCalled();
+  });
+
+  it("arms the counter window on the first failure in a window", async () => {
+    mocks.incr.mockResolvedValue(1);
+    mocks.expire.mockResolvedValue(1);
+
+    await recordCircuitFailure("whatsapp");
+
     expect(mocks.expire).toHaveBeenCalledWith("circuit:whatsapp:failures", 300);
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 
   it("never throws when Redis is down", async () => {

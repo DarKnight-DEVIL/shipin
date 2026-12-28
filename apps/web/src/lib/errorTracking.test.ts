@@ -129,6 +129,28 @@ describe("what leaves the process", () => {
     expect(JSON.stringify(event)).not.toContain("BEGIN");
   });
 
+  it("redacts PII and tokens inside context string values", () => {
+    const event = buildErrorEvent(new Error("boom"), {
+      category: "unhandled",
+      context: {
+        detail: "mail to user@example.com failed for 123-456-7890",
+      },
+    });
+
+    expect(event.context.detail).toBe("mail to [email] failed for [phone]");
+  });
+
+  it("redacts PII inside context string values, not just key names", () => {
+    const event = buildErrorEvent(new Error("boom"), {
+      category: "unhandled",
+      context: { detail: "mail to user@example.com failed for 123-456-7890" },
+    });
+
+    expect(String(event.context.detail)).toBe(
+      "mail to [email] failed for [phone]"
+    );
+  });
+
   it("caps the number of context keys", () => {
     const context = Object.fromEntries(
       Array.from({ length: 30 }, (_, index) => [`key${index}`, index])

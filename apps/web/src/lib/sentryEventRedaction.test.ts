@@ -180,7 +180,7 @@ describe("sentryEventRedaction", () => {
 
     expect(data.to).toBe("/verify-email?oobCode=%5Bredacted%5D");
     expect(data.url).toBe(
-      "https://shipin.example/unsubscribe?uid=u1&token=%5Bredacted%5D"
+      "https://shipin.example/unsubscribe?uid=%5Bredacted%5D&token=%5Bredacted%5D"
     );
     expect(data.method).toBe("GET");
     expect(data.status).toBe(200);

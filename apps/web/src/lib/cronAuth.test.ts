@@ -46,6 +46,23 @@ afterEach(() => {
 });
 
 describe("verifyCronRequest", () => {
+  it("rejects a non-numeric or trailing-garbage timestamp", async () => {
+    const timestamp = Date.now();
+
+    expect(
+      await verifyCronRequest(
+        request(String(timestamp) + "abc", sign(String(timestamp), "")),
+        SECRET
+      )
+    ).toBe(false);
+    expect(
+      await verifyCronRequest(
+        request("not-a-number", sign(String(timestamp), "")),
+        SECRET
+      )
+    ).toBe(false);
+  });
+
   it("accepts a fresh request signed with the shared secret", async () => {
     const timestamp = String(Date.now());
 
@@ -207,6 +224,10 @@ describe("verifyCronRequest", () => {
     ).resolves.toBe(false);
     await expect(
       verifyCronRequest(request("not-a-number", sign(timestamp, "")), SECRET)
+    ).resolves.toBe(false);
+    // `parseInt` used to accept this as the timestamp prefix.
+    await expect(
+      verifyCronRequest(request(`${timestamp}abc`, sign(timestamp, "")), SECRET)
     ).resolves.toBe(false);
   });
 });

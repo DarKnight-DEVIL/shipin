@@ -3,10 +3,9 @@ name: CI
 on:
   push:
     branches: [main, develop]
-  # `types: [opened, synchronize, reopened]` means PRs from forks
-  # (which use the `pull_request_target`-style token) still run on the
-  # base repo's config. Without `reopened`, a PR that is closed and
-  # re-opened will not re-trigger CI.
+  # `types: [opened, synchronize, reopened]` means PRs from forks still
+  # run (with a read-only token and no repository secrets). Without
+  # `reopened`, a PR that is closed and re-opened will not re-trigger CI.
   pull_request:
     branches: [main, develop]
     types: [opened, synchronize, reopened]

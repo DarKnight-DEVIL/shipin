@@ -237,6 +237,27 @@ describe("proxy: infrastructure failures fall through", () => {
     expect(state.api.record).not.toHaveBeenCalled();
   });
 
+  it("ignores a non-integer content-length instead of skipping the cap via Infinity", async () => {
+    // Number("1e999") is Infinity; the old numeric check let a non-integer
+    // header bypass the size ceiling entirely.
+    const response = await proxy(
+      new NextRequest("https://shipin.test/api/requests", {
+        method: "POST",
+        headers: { "content-length": "1e999" },
+      })
+    );
+
+    expect(response.status).not.toBe(413);
+
+    const oversized = await proxy(
+      new NextRequest("https://shipin.test/api/requests", {
+        method: "POST",
+        headers: { "content-length": "1e7" },
+      })
+    );
+    expect(oversized.status).not.toBe(413);
+  });
+
   it("does not apply the size ceiling to requests without a body", async () => {
     const response = await proxy(requestFor("/api/requests"));
 
