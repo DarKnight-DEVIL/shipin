@@ -1,8 +1,8 @@
-# Postmortem: Worker invocations capped at 10 ms CPU (OPEN)
+# Postmortem: Worker invocations capped at 10 ms CPU (RESOLVED 2026-12-18)
 
 **Date:** 2026-12-15
 **Severity:** S1 — every request returns 503 or 500; the site is down
-**Duration:** detected ~17:55 UTC → root cause confirmed 18:15 UTC; the site returns 200 while traffic is sparse and 503 under any burst. **Not fixed** — see Root cause and Action items
+**Duration:** detected ~17:55 UTC → root cause confirmed 18:15 UTC; degraded (200 sparse / 503 under burst) until the CPU limit increase was granted, verified 2026-12-18 ~15:35 UTC
 **Author:** on-call (agent session)
 
 ## Summary
@@ -85,19 +85,52 @@ the numbers matter more than the outcomes.
 - Static assets: `/favicon.ico` still returns 200 while the Worker is failing,
   because the assets binding answers without invoking the Worker.
 
+## Resolution (2026-12-18)
+
+Cloudflare granted the CPU limit increase. It is an account-level override, not
+a plan change: `/accounts/…/subscriptions` still lists only **R2 Paid**.
+
+Verified from outside the app:
+
+- `node scripts/measure-worker-cpu.mjs`: all 10 probes `ok`, including `/status`
+  at **393 ms** warm CPU and `/api/health` at 129 ms — every one above the old
+  10 ms ceiling.
+- 30 concurrent requests across `/`, `/status`, `/api/health`, `/pricing`,
+  `/login`: **30/30 → 200**, no `503 error code: 1102` (previously a burst
+  drained the isolate's rollover bank and everything failed at once).
+- `wrangler tail` during that burst: 30 invocations, outcomes `ok: 30`, **max
+  `cpuTime` 647 ms**, every invocation over 10 ms.
+
+Baseline after resolution (2026-12-18, from the probe above):
+
+| Route | Cold CPU | Warm CPU |
+|---|---|---|
+| `/` | 450 ms | 19 ms |
+| `/pricing` | — | 18–26 ms |
+| `/login` | — | 17–28 ms |
+| `/status` | — | 85–393 ms |
+| `/api/health` | — | 53–129 ms |
+
+Cold median 450 ms, warm median 28 ms. The burst's max of 647 ms is still
+comfortably under the requested 1000 ms, so there is roughly 1.5× headroom on
+the worst observed invocation.
+
+No application code changed for the resolution. The two bundle cuts made while
+waiting (4b, 4c) reduced upload 45 180 → 27 386 KiB and remain in place.
+
 ## Action items
 
 | # | Priority | Action | Owner | Due |
 |---|---|---|---|---|
-| 1 | P1 | Request a limit increase from the dashboard: **Manage account → Settings → Limits** (self-serve since 2026-12-08). Free, no plan change. Copy for the form: limit *Workers CPU time per invocation* (and per Cron Trigger), current **10 ms**, request **1000 ms**. Justification: Next.js 16 app on OpenNext with Firestore; measured with `wrangler tail` — cheapest page 15 ms, `/api/health` 62 ms, `/pricing` 274 ms, `/status` 451 ms, `/` 286 ms, cold isolate 600–800 ms; low volume (<1k req/day) | account owner | now |
-| 2 | P1 | Decide the fallback if no increase is granted: (a) move the Next app to a free Node-SSR host (Netlify Free — `@opennextjs/netlify`, commercial use permitted, functions have a seconds-level CPU budget), or (b) accept that Workers Free can only serve a static site | account owner | this week |
-| 3 | P2 | If staying on Workers Free: split the public marketing pages into a static-only deployment (served by the assets binding, zero Worker CPU) and keep the dynamic app where it can run | engineering | after 2 |
+| 1 | P1 | *Done 2026-12-18:* requested and granted. **Manage account → Settings → Limits** (self-serve since 2026-12-08), limit *Workers CPU time per invocation* (and per Cron Trigger), 10 ms → 1000 ms. Granted as an account-level override; the answer to "which limit?" was **Other** | account owner | done |
+| 2 | P1 | *Not needed:* fallback host if the increase was refused (Netlify Free — `@opennextjs/netlify`, seconds-level function CPU; or static-only marketing site) — the increase was granted, so no migration was scoped | account owner | closed |
+| 3 | P2 | *Not needed:* split marketing pages into a static-only deployment — only relevant on Free's 10 ms ceiling | engineering | closed |
 | 4 | P2 | Reduce warm request CPU where it is cheap: Sentry server instrumentation, proxy work per request, and the AOT warmup measured on cold isolates | engineering | backburner |
 | 4b | — | *Done:* moved rate-limit uid verification out of firebase-admin. The proxy's `verifyBearerUid` called `firebase-admin/auth`, pulling firebase-admin, @google-cloud, google-gax, @grpc and protobufjs into the middleware bundle. `lib/firebaseIdToken.ts` verifies the RS256 token locally (WebCrypto + cached Google JWKS, same claim checks). Middleware handler 9.04 MB -> 0.71 MB; upload 45 180 -> 35 078 KiB (gzip 7 187 -> 5 952). | | done |
 | 4a | — | *Tried and reverted:* aliasing `@sentry/nextjs` to Sentry's edge build in `next.config.ts` (Turbopack `resolveAlias`). Measured no change — 45 179 → 45 180 KiB upload. Turbopack only supports the `browser` condition, so `{ default: … }` was silently ignored; the Node SDK *was* in the bundle, in two 1.4 MB server chunks (see 4c) | | done |
 | 4c | — | *Done:* removed the Node Sentry SDK from the server bundle. `instrumentation.ts` imported `@sentry/nextjs` only for `captureRequestError`, and `sentry.server.config.ts` (Node init, never run under workerd) pulled in the same Node build — Turbopack emitted it as two 1.4 MB chunks that OpenNext copied into the Worker. New `lib/requestErrorReporting.ts` re-creates `captureRequestError` on the Cloudflare client (`withScope` + `captureException` with the `on_request_error` mechanism, same prerender-digest filter), `sentry.server.config.ts` deleted. Server `handler.mjs` 32.7 → 18.4 MiB; upload 35 078 → 27 386 KiB (gzip 5 952 → 4 371, −27%). Cost: a plain Node process no longer reports server errors to Sentry itself | | done |
 | 5 | P2 | Health probe: distinguish `1102 / exceededCpu` from an application error so a plan limit is not read as an app outage | engineering | after 1–2 |
-| 6 | P2 | `OPERATIONS.md`: record the incident summary pointing at this postmortem | engineering | on resolution |
+| 6 | P2 | *Done:* `docs/OPERATIONS.md` §4c records the 1102 runbook and points at this postmortem | engineering | done |
 
 ## What went well
 

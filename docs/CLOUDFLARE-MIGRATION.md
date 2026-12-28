@@ -193,6 +193,12 @@ any non-green boot.
    `QuotePanel.tsx`, admin request page) — are the real 10 ms risk on the
    free plan. Measure before relying on them on Workers free; paid Workers
    (5 USD/mo) raises the cap to 30 s CPU if needed.
+   **Update 2026-12-18:** the 10 ms cap was hit in production (see
+   `docs/postmortems/2026-12-15-worker-cpu-ceiling.md`) and Cloudflare granted
+   an account-level limit increase to 1000 ms without a plan change. Measured
+   worst invocation since: 647 ms; `/status` 85–393 ms warm, cold start ~450 ms.
+   Re-measure with `node scripts/measure-worker-cpu.mjs` before adding a
+   compute-heavy route.
 
 ## The one structural risk: `proxy.ts`
 
@@ -329,7 +335,7 @@ to Cloudflare Workers free tier.
 | --- | --- | --- |
 | Hosting | Hobby: $0 but non-commercial ToS; Pro: $20/mo | $0, commercial allowed |
 | Image optimization | included | images unoptimized (free); Cloudflare Images = paid |
-| CPU cap | generous (Pro) | 10 ms/request on free |
+| CPU cap | generous (Pro) | 10 ms/request on free (raised to 1000 ms for this account on 2026-12-18 — see postmortem) |
 | egress | included | free, unlimited |
 
 The migration buys $20/mo at the cost of: the proxy risk above, the SMTP

@@ -828,6 +828,17 @@ increase from the dashboard (Manage account → Settings → Limits → Other, s
 function CPU budget. Do not raise `testTimeout`-style workarounds for this: the
 limit is enforced outside the app.
 
+**Status (2026-12-18):** the limit increase was granted — the account-level
+override is in place and the incident is closed (subscriptions still show only
+R2 Paid; it is not a plan change). Verified with 30 concurrent requests across
+`/`, `/status`, `/api/health`, `/pricing`, `/login`: all 200, `wrangler tail`
+reported `ok` for all 30 with a max `cpuTime` of **647 ms** (the old ceiling was
+10 ms). Cold median 450 ms, warm median 28 ms; the worst observed invocation
+leaves roughly 1.5× headroom under the requested 1000 ms. If `1102` ever returns,
+start with `node scripts/measure-worker-cpu.mjs` — it means the ceiling moved or
+a route grew past it. See
+`docs/postmortems/2026-12-15-worker-cpu-ceiling.md` §Resolution.
+
 ---
 
 ## 5. Rate limiting in production
