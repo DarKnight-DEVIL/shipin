@@ -62,10 +62,11 @@
   "overrides": {
     "@grpc/grpc-js": "1.14.7",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.28"
     },
     "jose": "5.10.0",
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.28",
+    "terser": "5.51.4"
   },
   "packageManager": "npm@12.2.2"
 }

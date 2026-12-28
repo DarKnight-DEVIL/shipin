@@ -171,7 +171,7 @@ export function buildLlmsTxt(): string {
     "",
     `> ${siteConfig.description}`,
     "",
-    "ShipIN is an international shopping forwarding platform based in Mumbai, India. A customer submits a product link, ShipIN buys the item, inspects and consolidates the parcels, then forwards them internationally. Every quote is confirmed before purchase; there is no subscription.",
+    "ShipIN is an international shopping forwarding platform based in Visakhapatnam, India. A customer submits a product link, ShipIN buys the item, inspects and consolidates the parcels, then forwards them internationally. Every quote is confirmed before purchase; there is no subscription.",
     "",
     "## Public pages",
     "",

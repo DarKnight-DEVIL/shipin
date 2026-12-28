@@ -547,10 +547,11 @@ export default function TermsPage() {
             </h2>
             <p className="mb-4">
               These Terms are governed by the laws of India. Any disputes shall
-              be resolved in the courts of Mumbai, India. Nothing in these Terms
-              limits any non-waivable consumer rights you have under the law of
-              your residence, including, where the law so provides, the right to
-              bring proceedings in the courts of your country of residence.
+              be resolved in the courts of Visakhapatnam, India. Nothing in
+              these Terms limits any non-waivable consumer rights you have under
+              the law of your residence, including, where the law so provides,
+              the right to bring proceedings in the courts of your country of
+              residence.
             </p>
           </section>
 

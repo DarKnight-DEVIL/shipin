@@ -36,9 +36,10 @@ export function organizationSchema(): JsonLdNode {
     telephone: siteConfig.contact.phone,
     address: {
       "@type": "PostalAddress",
-      streetAddress: "4th Floor, Trade Center, Andheri East",
-      addressLocality: "Mumbai",
-      postalCode: "400069",
+      // Registered business address. The consolidation hub is in Mumbai; the
+      // legal/contact address on the policy pages is Visakhapatnam.
+      addressLocality: "Visakhapatnam",
+      addressRegion: "Andhra Pradesh",
       addressCountry: "IN",
     },
     contactPoint: [

@@ -92,6 +92,27 @@ for (const file of files) {
   }
 }
 
+// wrangler-action pins its own version string, which Dependabot's
+// github-actions ecosystem does not bump. Fail when it no longer matches the
+// `wrangler` version the repo installs from package-lock.
+const lockfilePath = path.resolve("package-lock.json");
+if (existsSync(lockfilePath)) {
+  const lock = JSON.parse(readFileSync(lockfilePath, "utf8"));
+  const lockedWrangler = lock.packages?.["node_modules/wrangler"]?.version;
+  if (lockedWrangler) {
+    for (const name of files) {
+      const content = readFileSync(path.join(WORKFLOW_DIR, name), "utf8");
+      for (const match of content.matchAll(/wranglerVersion:\s*"([^"]+)"/g)) {
+        if (match[1] !== lockedWrangler) {
+          failures.push(
+            `${name}: wranglerVersion ${match[1]} != package-lock wrangler ${lockedWrangler}`
+          );
+        }
+      }
+    }
+  }
+}
+
 if (failures.length > 0) {
   process.stderr.write(
     `Workflow script paths: ${failures.length} missing\n${failures

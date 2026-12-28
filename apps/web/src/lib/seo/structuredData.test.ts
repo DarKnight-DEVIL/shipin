@@ -19,6 +19,12 @@ describe("structured data nodes", () => {
     expect(node["@id"]).toBe(`${canonicalUrl("/")}/#organization`);
     expect(node.logo).toBe(`${canonicalUrl("/")}/icons/icon-512.png`);
     expect(String(node.image)).toMatch(/^https:\/\/.+og-image\.png$/);
+    // Registered address is Visakhapatnam (the consolidation hub is Mumbai).
+    expect(node.address).toMatchObject({
+      addressLocality: "Visakhapatnam",
+      addressRegion: "Andhra Pradesh",
+      addressCountry: "IN",
+    });
   });
 
   it("ties the website and the service back to the organization", () => {
