@@ -17,24 +17,27 @@ name: Deploy to Cloudflare Workers
 #   SENTRY_ORG / SENTRY_PROJECT    Sentry org and project slugs, required only
 #                                  with SENTRY_AUTH_TOKEN
 #
-# The commit SHA needs no secret: it is `github.sha`, passed to the build as
-# SENTRY_RELEASE. That makes build-time source maps, client/server runtime
-# release, and the health endpoint's `sentry.release` all name one release. A
-# worker secret is not used for it: vars cannot change per request, and
-# `wrangler.jsonc` never holds one.
+# The commit SHA needs no secret: it is the CI run's head commit (or
+# `github.sha` for a manual dispatch), passed to the build as SENTRY_RELEASE.
+# That makes build-time source maps, client/server runtime release, and the
+# health endpoint's `sentry.release` all name one release. A worker secret is
+# not used for it: vars cannot change per request, and `wrangler.jsonc` never
+# holds one.
+#
+# The production deploy is gated on CI: it runs from `workflow_run` after the
+# CI workflow concludes successfully on main, not from its own push trigger.
+# A manual dispatch is allowed only from refs/heads/main.
 #
 # Runtime secrets (FIREBASE_ADMIN_*, PAYPAL_*, RESEND_API_KEY, UPSTASH_*, R2)
 # are NOT read here. They live in the worker, set with `wrangler secret put`
 # (DEPLOYMENT.md). The build only needs the NEXT_PUBLIC_* values.
 
 on:
-  workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "apps/web/**"
-      - "packages/**"
-      - ".github/workflows/cloudflare-deploy.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,10 +49,19 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy the worker
+    # Only a successful CI run on main may deploy; a manual dispatch is
+    # restricted to main so a feature branch cannot be pushed to production.
+    if: |
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
     env:
+      # The commit being deployed: CI's head commit on workflow_run, github.sha
+      # on manual dispatch. Used for checkout, the Sentry release, the Worker
+      # var and the health check.
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       NEXT_PUBLIC_APP_URL: ${{ secrets.PRODUCTION_URL }}
       NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
       NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
@@ -71,14 +83,18 @@ jobs:
       # maps during `cf:build` when SENTRY_AUTH_TOKEN is present, and
       # `productionBrowserSourceMaps` is gated on the same token in
       # `next.config.ts`, so a token-less build emits no source maps at all.
-      SENTRY_RELEASE: ${{ github.sha }}
-      NEXT_PUBLIC_SENTRY_RELEASE: ${{ github.sha }}
+      SENTRY_RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
+      NEXT_PUBLIC_SENTRY_RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # workflow_run checks out the default branch by default; deploy the
+          # commit CI actually passed instead.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -128,7 +144,7 @@ jobs:
           # become a Worker variable or secret. `next.config.ts` inlines a
           # boolean build fingerprint, so `/api/health` can report
           # sourceMapsEnabled without the token ever reaching the Worker.
-          command: deploy --var SENTRY_RELEASE:${{ github.sha }}
+          command: deploy --var SENTRY_RELEASE:${{ github.event.workflow_run.head_sha || github.sha }}
 
       # No second upload step: `withSentryConfig` already uploads during
       # `cf:build` when `SENTRY_AUTH_TOKEN` is present (see `next.config.ts`).
@@ -139,12 +155,12 @@ jobs:
       - name: Verify production health
         env:
           TARGET: ${{ secrets.PRODUCTION_URL }}
-          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         run: |
           if [ -z "$TARGET" ]; then
-            echo "::warning::PRODUCTION_URL is not set; skipped the post-deploy health check."
-            exit 0
+            echo "::error::PRODUCTION_URL is not set; the post-deploy health check cannot run."
+            exit 1
           fi
           cat > "$RUNNER_TEMP/check-health.py" <<'PY'
           import json, os, sys
@@ -185,7 +201,18 @@ jobs:
               python3 "$RUNNER_TEMP/check-health.py"
               rc=$?
               set -e
-              if [ "$rc" = "0" ]; then exit 0; fi
+              if [ "$rc" = "0" ]; then
+                # /api/health proves the Worker booted; it does not prove a page
+                # renders. Probe one dynamic page and one static page too.
+                for page in "/" "/status"; do
+                  page_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$TARGET$page" || true)
+                  if [ "$page_code" != "200" ]; then
+                    echo "::error::$page returned HTTP $page_code after the deploy."
+                    exit 1
+                  fi
+                done
+                exit 0
+              fi
               if [ "$rc" != "2" ]; then exit 1; fi
             fi
             sleep 15

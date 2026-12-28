@@ -140,4 +140,49 @@ describe("sentryEventRedaction", () => {
     expect(tags).toEqual({ existing: "yes" });
     expect(event.tags).toEqual({ existing: "yes", requestId: "req-1" });
   });
+
+  it("removes credential headers regardless of case", () => {
+    const event: SentryEventLike = {
+      request: {
+        headers: {
+          authorization: "Bearer token",
+          cookie: "session=1",
+          "set-cookie": "session=1",
+          "x-cron-signature": "sig",
+          "x-cron-timestamp": "1",
+          "x-firebase-appcheck": "appcheck",
+          "user-agent": "vitest",
+        },
+      },
+    };
+
+    const out = redactSentryEvent(event);
+
+    expect(out.request?.headers).toEqual({ "user-agent": "vitest" });
+  });
+
+  it("scrubs credential-bearing URLs inside breadcrumb values", () => {
+    const event: SentryEventLike = {
+      breadcrumbs: [
+        {
+          data: {
+            to: "/verify-email?oobCode=live-code",
+            url: "https://shipin.example/unsubscribe?uid=u1&token=abc123",
+            method: "GET",
+            status: 200,
+          },
+        },
+      ],
+    };
+
+    const out = redactSentryEvent(event);
+    const data = out.breadcrumbs?.[0]?.data as Record<string, unknown>;
+
+    expect(data.to).toBe("/verify-email?oobCode=%5Bredacted%5D");
+    expect(data.url).toBe(
+      "https://shipin.example/unsubscribe?uid=u1&token=%5Bredacted%5D"
+    );
+    expect(data.method).toBe("GET");
+    expect(data.status).toBe(200);
+  });
 });

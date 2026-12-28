@@ -4,20 +4,39 @@ const mocks = vi.hoisted(() => ({
   store: vi.fn(),
   appCheck: vi.fn(),
   rejections: vi.fn(),
+  outbound: vi.fn(),
   errors: vi.fn(),
   crons: vi.fn(),
   carriers: vi.fn(),
+  mfa: vi.fn(),
+  rateLimitingDisabled: vi.fn(),
+  limiterErrors: vi.fn(),
   loggedError: vi.fn(),
 }));
 
 vi.mock("@/lib/redisRateLimiter", () => ({
   getRateLimitStoreStatus: mocks.store,
+  isRateLimitingDisabled: mocks.rateLimitingDisabled,
+  RATE_LIMIT_ERROR_WINDOW_MS: 5 * 60 * 1000,
 }));
+vi.mock("@/lib/rateLimiter", () => {
+  const limiter = () => ({ getErrorCounts: mocks.limiterErrors });
+  return {
+    webRateLimiter: limiter(),
+    apiRateLimiter: limiter(),
+    strictRateLimiter: limiter(),
+    loginRateLimiter: limiter(),
+  };
+});
 vi.mock("@/lib/appCheck", () => ({ getAppCheckStatus: mocks.appCheck }));
 vi.mock("@/lib/appCheckMetrics", () => ({
   readAppCheckRejections: mocks.rejections,
 }));
+vi.mock("@/lib/outboundMetrics", () => ({
+  readOutboundRejections: mocks.outbound,
+}));
 vi.mock("@/lib/errorTracking", () => ({ readErrorCounts: mocks.errors }));
+vi.mock("@/lib/mfaDenylist", () => ({ mfaDenylistStatus: mocks.mfa }));
 vi.mock("@/lib/logger", () => ({
   logger: {
     error: mocks.loggedError,
@@ -57,6 +76,13 @@ const base: SignalInputs = {
   sentrySourceMapsEnabled: true,
   sentryConfigured: true,
   release: "abc1234",
+  missingSharedStore: false,
+  hasRecentErrors: false,
+  trackingPlaceholder: false,
+  appCheckSpike: false,
+  outboundSpike: false,
+  rateLimitingDisabled: false,
+  mfaDenylistDegraded: false,
 };
 
 describe("composeSignals", () => {
@@ -91,17 +117,44 @@ describe("composeSignals", () => {
   it("reports the unconfigured carrier feed as degraded and as a placeholder", () => {
     // This is the pairing the pages rely on: health-level `degraded`, page-level
     // "not available yet". Only production says the bare word `placeholder`.
-    const payload = composeSignals({ ...base, indiaPostConfigured: false });
+    const payload = composeSignals({
+      ...base,
+      indiaPostConfigured: false,
+      trackingPlaceholder: true,
+    });
 
     expect(payload.status).toBe("degraded");
     expect(payload.tracking?.status).toContain("placeholder");
     expect(payload.tracking?.configured).toBeUndefined();
   });
 
-  it("degrades on tracked errors", () => {
+  it("passes tracked error counts through without changing the verdict", () => {
     const payload = composeSignals({ ...base, trackedErrorsRecent: 3 });
 
     expect(payload.errors?.trackedLast10Min).toBe(3);
+    // Same verdict rule as /api/health: tracked business errors are not one of
+    // the degraded inputs there either.
+    expect(payload.status).toBe("healthy");
+  });
+
+  it.each([
+    "missingSharedStore",
+    "hasRecentErrors",
+    "trackingPlaceholder",
+    "appCheckSpike",
+    "outboundSpike",
+    "rateLimitingDisabled",
+    "mfaDenylistDegraded",
+  ] as const)("degrades on %s like /api/health does", (key) => {
+    expect(composeSignals({ ...base, [key]: true }).status).toBe("degraded");
+  });
+
+  it("degrades when App Check is enforced without a site key", () => {
+    const payload = composeSignals({
+      ...base,
+      appCheckStatus: "misconfigured",
+    });
+
     expect(payload.status).toBe("degraded");
   });
 
@@ -131,10 +184,18 @@ describe("readDeploymentSignals", () => {
     vi.clearAllMocks();
     mocks.store.mockReturnValue({ configured: true, degraded: false });
     mocks.appCheck.mockReturnValue({ enforced: true, status: "enforced" });
-    mocks.rejections.mockResolvedValue({ invalid: 1, missing: 2 });
+    mocks.rejections.mockResolvedValue({
+      invalid: 1,
+      missing: 2,
+      spike: false,
+    });
+    mocks.outbound.mockResolvedValue({ spike: false });
     mocks.errors.mockResolvedValue({ recent: 0 });
     mocks.crons.mockResolvedValue({ unavailable: false, stale: [] });
     mocks.carriers.mockReturnValue({ configured: false, degraded: true });
+    mocks.mfa.mockReturnValue({ degraded: false });
+    mocks.rateLimitingDisabled.mockReturnValue(false);
+    mocks.limiterErrors.mockResolvedValue([]);
   });
 
   it("gathers every signal and composes the payload", async () => {

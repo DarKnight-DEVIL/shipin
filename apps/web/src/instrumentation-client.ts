@@ -134,8 +134,15 @@ if (!dsn) {
       if (event.breadcrumbs) {
         for (const crumb of event.breadcrumbs) {
           const data = crumb.data as Record<string, unknown> | undefined;
-          if (typeof data?.to === "string") data.to = scrubUrl(data.to);
-          if (typeof data?.from === "string") data.from = scrubUrl(data.from);
+          if (!data) continue;
+          // Every string value, not just navigation `to`/`from`: fetch and
+          // XHR breadcrumbs carry the URL under `url`, and any of them can
+          // hold an oobCode or an unsubscribe token in the query string.
+          for (const [key, value] of Object.entries(data)) {
+            if (typeof value === "string") {
+              data[key] = scrubUrl(value);
+            }
+          }
         }
       }
 

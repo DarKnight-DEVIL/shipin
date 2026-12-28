@@ -351,17 +351,15 @@ jobs:
       # (the Vercel one was retired); see DEPLOYMENT.md → Staging environment for
       # what setting one back up takes. Unset, the staging steps below skip.
       E2E_STAGING_URL: ${{ secrets.E2E_STAGING_URL }}
-      # Credentials for the destructive staging refund smoke test. Left unset,
-      # that step skips itself so forks and PRs stay green.
+      # Only non-credential control values stay at job level: step `if:`
+      # expressions can read job env, and these decide whether a step runs.
+      # The credentials themselves (E2E_ADMIN_PASSWORD, E2E_ADMIN_TOTP_SECRET,
+      # E2E_FIREBASE_API_KEY, UPSTASH_*) are set ONLY on the steps that use
+      # them — never at job scope, where `npm ci` runs the PR's postinstall
+      # script with the whole job env in scope. Left unset, the staging steps
+      # skip themselves so forks and PRs stay green.
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
-      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
-      # Only the steps that WRITE to staging (fixture seed, refund smoke,
-      # fixture cleanup) need these. Unset, those steps skip themselves, so a
-      # repo with a staging admin but no service account still runs the
-      # read-only signed-in smoke instead of failing the whole job.
       E2E_FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
-      E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
-      E2E_FIREBASE_API_KEY: ${{ secrets.E2E_FIREBASE_API_KEY }}
       E2E_REFUND_REQUEST_ID: ${{ secrets.E2E_REFUND_REQUEST_ID }}
       E2E_REFUND_CUSTOMER_ID: ${{ secrets.E2E_REFUND_CUSTOMER_ID }}
       # Dummy values for the production server this job builds and starts. They
@@ -405,10 +403,8 @@ jobs:
       # Points firebase-admin at the emulator started below instead of at a
       # service account. Never set in a real deployment.
       FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080"
-      # Optional, and never required: without a store the server warns and
-      # /api/health reports `degraded`.
-      UPSTASH_REDIS_REST_URL: ${{ secrets.E2E_UPSTASH_REDIS_REST_URL }}
-      UPSTASH_REDIS_REST_TOKEN: ${{ secrets.E2E_UPSTASH_REDIS_REST_TOKEN }}
+      # The optional Upstash store (UPSTASH_REDIS_REST_URL/TOKEN) is set on the
+      # local E2E step only, not at job scope.
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -459,6 +455,16 @@ jobs:
       # validate, which the staging steps need too.
       - name: Run local E2E specs (production build, Firestore + Auth emulators)
         run: npm run test:e2e:signed-in
+        env:
+          # Step-scoped credentials: the build and `npm ci` steps above never
+          # see them.
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_FIREBASE_API_KEY: ${{ secrets.E2E_FIREBASE_API_KEY }}
+          # Optional, and never required: without a store the server warns and
+          # /api/health reports `degraded`.
+          UPSTASH_REDIS_REST_URL: ${{ secrets.E2E_UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.E2E_UPSTASH_REDIS_REST_TOKEN }}
 
       # CI and the Cloudflare deployment both start from the same push, so a
       # staging spec can reach the deployment that is being replaced while the
@@ -536,6 +542,10 @@ jobs:
           E2E_APPCHECK_DEBUG_TOKEN: ${{ secrets.E2E_FIREBASE_APPCHECK_DEBUG_TOKEN }}
           E2E_FIREBASE_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           E2E_FIREBASE_APP_ID: ${{ secrets.E2E_FIREBASE_APP_ID }}
+          # Step-scoped credentials (never at job scope where npm ci runs).
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_FIREBASE_API_KEY: ${{ secrets.E2E_FIREBASE_API_KEY }}
 
       # The signed-in smoke logs in as E2E_ADMIN_EMAIL, an admin that exists in
       # production but not necessarily in staging. Repair it there first: the
@@ -547,6 +557,8 @@ jobs:
         if: env.E2E_STAGING_URL != '' && env.E2E_ADMIN_EMAIL != '' && env.E2E_FIREBASE_ADMIN_PROJECT_ID != ''
         run: node apps/web/scripts/e2e/seed-staging-admin.mjs
         env:
+          # The seeder upserts the admin with this password; step-scoped only.
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.E2E_FIREBASE_ADMIN_CLIENT_EMAIL }}
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.E2E_FIREBASE_ADMIN_PRIVATE_KEY }}
@@ -576,6 +588,10 @@ jobs:
           E2E_APPCHECK_DEBUG_TOKEN: ${{ secrets.E2E_FIREBASE_APPCHECK_DEBUG_TOKEN }}
           E2E_FIREBASE_PROJECT_ID: ${{ secrets.E2E_FIREBASE_ADMIN_PROJECT_ID }}
           E2E_FIREBASE_APP_ID: ${{ secrets.E2E_FIREBASE_APP_ID }}
+          # Step-scoped credentials (never at job scope where npm ci runs).
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_FIREBASE_API_KEY: ${{ secrets.E2E_FIREBASE_API_KEY }}
 
       # The local E2E suite disables the controls that need real infrastructure
       # (App Check attestation, the shared rate-limit store, the MFA denylist

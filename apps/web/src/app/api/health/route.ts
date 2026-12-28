@@ -46,6 +46,7 @@ import {
   resolveErrorAlertWebhook,
 } from "@/lib/errorTracking";
 import { readCronFreshness } from "@/lib/cronHeartbeat";
+import { isDeploymentDegraded } from "@/lib/deploymentStatus";
 import { mfaDenylistStatus } from "@/lib/mfaDenylist";
 import {
   apiRateLimiter,
@@ -202,16 +203,17 @@ export async function GET() {
   const cronsDegraded =
     cronFreshness.unavailable || cronFreshness.stale.length > 0;
 
-  const degraded =
-    missingSharedStore ||
-    hasRecentErrors ||
-    appCheckBroken ||
-    trackingPlaceholder ||
-    appCheckSpike ||
-    outboundSpike ||
-    (isProduction && isRateLimitingDisabled()) ||
-    cronsDegraded ||
-    mfaDenylist.degraded;
+  const degraded = isDeploymentDegraded({
+    missingSharedStore,
+    hasRecentErrors,
+    appCheckBroken,
+    trackingPlaceholder,
+    appCheckSpike,
+    outboundSpike,
+    rateLimitingDisabled: isProduction && isRateLimitingDisabled(),
+    cronsDegraded,
+    mfaDenylistDegraded: mfaDenylist.degraded,
+  });
   const status = degraded ? "degraded" : "healthy";
 
   return NextResponse.json(

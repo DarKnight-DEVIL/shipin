@@ -36,8 +36,10 @@ export default function CookiePolicyPage() {
             ShipIN sets <strong>no advertising or tracking cookies</strong>.
             Your signed-in session is kept by your sign-in provider (Firebase
             Authentication) in your browser&apos;s storage and cleared when you
-            sign out; the rest of the site authenticates requests with tokens in
-            headers, never with ambient cookies. The analytics we use are
+            sign out. Its API calls authenticate with tokens in headers. Admin
+            pages additionally set one first-party, HttpOnly session cookie (
+            <code>shipin_page_session</code>) so the admin area stays signed in
+            until it expires or you sign out. The analytics we use are
             cookieless.
           </p>
         </section>
@@ -130,6 +132,21 @@ export default function CookiePolicyPage() {
                     language and sent nowhere else.
                   </td>
                 </tr>
+                <tr>
+                  <td className="px-4 py-3">
+                    <code>shipin_page_session</code>
+                  </td>
+                  <td className="px-4 py-3">
+                    Strictly necessary storage (cookie, HttpOnly)
+                  </td>
+                  <td className="px-4 py-3">
+                    The admin-area sign-in session: it proves to our server that
+                    an administrator already verified with multi-factor
+                    authentication, so protected pages render. SameSite=Strict,
+                    never readable by JavaScript, expires after one hour or on
+                    sign-out.
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -210,6 +227,15 @@ export default function CookiePolicyPage() {
                   <td className="px-4 py-3">WhatsApp Business API (Meta)</td>
                   <td className="px-4 py-3">Opt-in status updates</td>
                   <td className="px-4 py-3">Phone number, message content</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3">Sentry</td>
+                  <td className="px-4 py-3">Error monitoring</td>
+                  <td className="px-4 py-3">
+                    Error stack traces and technical request context (URL,
+                    route, browser); request bodies, cookies, auth headers and
+                    replay payloads are redacted and never sent
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">Carrier services</td>

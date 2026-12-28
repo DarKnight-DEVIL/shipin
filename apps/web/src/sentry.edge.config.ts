@@ -73,6 +73,37 @@ if (dsn) {
         event.request.url = scrubUrl(event.request.url);
       }
 
+      // Header names arrive lowercase from Fetch; match on the lowercased
+      // name so neither spelling can carry a credential into the event.
+      if (event.request?.headers) {
+        for (const key of Object.keys(event.request.headers)) {
+          if (
+            [
+              "authorization",
+              "cookie",
+              "set-cookie",
+              "x-cron-signature",
+              "x-cron-timestamp",
+              "x-firebase-appcheck",
+            ].includes(key.toLowerCase())
+          ) {
+            delete event.request.headers[key];
+          }
+        }
+      }
+
+      if (event.breadcrumbs) {
+        for (const crumb of event.breadcrumbs) {
+          const data = crumb.data as Record<string, unknown> | undefined;
+          if (!data) continue;
+          for (const [key, value] of Object.entries(data)) {
+            if (typeof value === "string") {
+              data[key] = scrubUrl(value);
+            }
+          }
+        }
+      }
+
       return event;
     },
   });

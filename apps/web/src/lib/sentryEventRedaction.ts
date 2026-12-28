@@ -17,18 +17,50 @@
 
 import { scrubUrl } from "./sentryUrlScrub";
 
+/**
+ * Headers that must not reach Sentry. Matched by the SDK as substrings,
+ * case-insensitively; `-ip` catches `x-forwarded-for` and `cf-connecting-ip`.
+ * `cookie` also covers `set-cookie`, and `x-cron-` covers both signature
+ * headers the scheduled jobs send to the Worker.
+ */
+const DENIED_HTTP_HEADERS = [
+  "forwarded",
+  "-ip",
+  "remote-",
+  "via",
+  "-user",
+  "cookie",
+  "authorization",
+  "x-cron-",
+  "appcheck",
+];
+
+/**
+ * Request headers our own beforeSend removes. Header names are lowercase in
+ * Fetch/Next request maps and capitalised in some Node paths, so the match is
+ * on the lowercased name and never on one exact spelling.
+ */
+const REDACTED_REQUEST_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "set-cookie",
+  "x-cron-signature",
+  "x-cron-timestamp",
+  "x-firebase-appcheck",
+]);
+
 /** Keep the v10 privacy defaults; see the module comment. */
 export const SENTRY_DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
   httpHeaders: {
-    request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-    response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+    request: { deny: DENIED_HTTP_HEADERS },
+    response: { deny: DENIED_HTTP_HEADERS },
   },
   // Empty on purpose (no request or response body is ever collected). Typed as
   // an empty tuple so both Sentry option types accept it without a cast.
   httpBodies: [] as [],
-  urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+  urlQueryParams: { deny: DENIED_HTTP_HEADERS },
   genAI: { inputs: false, outputs: false },
   databaseQueryData: false,
   queues: false,
@@ -76,10 +108,20 @@ export function redactSentryEvent<T extends SentryEventLike>(
     event.breadcrumbs = event.breadcrumbs.map((breadcrumb) => ({
       ...breadcrumb,
       data: Object.fromEntries(
-        Object.entries(breadcrumb.data ?? {}).filter(
-          ([key]) =>
-            !/secret|password|token|authorization|cookie|credit|card/i.test(key)
-        )
+        Object.entries(breadcrumb.data ?? {})
+          .filter(
+            ([key]) =>
+              !/secret|password|token|authorization|cookie|credit|card/i.test(
+                key
+              )
+          )
+          // URL values carry credentials in the query string even when the
+          // key name is benign (navigation `to`, fetch `url`), so every
+          // string value goes through the same query scrubber as request.url.
+          .map(([key, value]) => [
+            key,
+            typeof value === "string" ? scrubUrl(value) : value,
+          ])
       ),
     }));
   }
@@ -96,8 +138,11 @@ export function redactSentryEvent<T extends SentryEventLike>(
   }
 
   if (event.request?.headers) {
-    delete event.request.headers["Authorization"];
-    delete event.request.headers["Cookie"];
+    for (const key of Object.keys(event.request.headers)) {
+      if (REDACTED_REQUEST_HEADERS.has(key.toLowerCase())) {
+        delete event.request.headers[key];
+      }
+    }
   }
 
   if (event.request?.url) {
