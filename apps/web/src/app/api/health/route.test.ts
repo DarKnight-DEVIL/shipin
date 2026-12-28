@@ -13,6 +13,7 @@ import {
   recordAlertDeliveryFailure,
   resetErrorTrackingForTests,
 } from "@/lib/errorTracking";
+import { clearHealthResponseCacheForTests } from "@/lib/healthResponseCache";
 
 const state = vi.hoisted(() => ({
   isProduction: false,
@@ -192,6 +193,7 @@ vi.mock("@/lib/redisRateLimiter", () => ({
 import { GET } from "./route";
 
 beforeEach(() => {
+  clearHealthResponseCacheForTests();
   state.isProduction = false;
   state.url = "";
   state.token = "";
@@ -680,5 +682,24 @@ describe("GET /api/health", () => {
 
     expect(JSON.stringify(body)).not.toContain("203.0.113.5");
     expect(body.redisErrorDetails).toBeUndefined();
+  });
+});
+
+describe("GET /api/health short cache", () => {
+  it("serves the cached body instead of re-gathering within the TTL", async () => {
+    const first = await GET();
+    const firstBody = await first.json();
+    expect(firstBody.status).toBe("healthy");
+
+    // The next gather would be degraded (production with no shared store).
+    state.isProduction = true;
+    const second = await GET();
+    const secondBody = await second.json();
+    expect(secondBody.status).toBe("healthy");
+    expect(secondBody.checkedAt).toBe(firstBody.checkedAt);
+
+    clearHealthResponseCacheForTests();
+    const fresh = await GET();
+    expect((await fresh.json()).status).toBe("degraded");
   });
 });

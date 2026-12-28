@@ -47,6 +47,11 @@ import {
 } from "@/lib/errorTracking";
 import { readCronFreshness } from "@/lib/cronHeartbeat";
 import { isDeploymentDegraded } from "@/lib/deploymentStatus";
+import {
+  getCachedHealthResponse,
+  HEALTH_CACHE_TTL_MS,
+  setCachedHealthResponse,
+} from "@/lib/healthResponseCache";
 import { mfaDenylistStatus } from "@/lib/mfaDenylist";
 import {
   apiRateLimiter,
@@ -72,6 +77,18 @@ import {
 } from "@/lib/outboundMetrics";
 
 export async function GET() {
+  // A short in-memory cache keeps uptime-monitor polling and traffic spikes
+  // from each spending Upstash commands (four limiter error scans plus more)
+  // and a Firestore heartbeat read. 15 s is well under a monitor interval, so
+  // a state change is still visible almost at once.
+  const cached = getCachedHealthResponse();
+  if (cached) {
+    return new NextResponse(cached, {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   // One derivation, shared with the limiter that enforces the limits. The
   // variables being set is not the same as the store working: a URL that is not
   // https never produces a Ratelimit instance, so every `record()` call returns
@@ -216,152 +233,156 @@ export async function GET() {
   });
   const status = degraded ? "degraded" : "healthy";
 
-  return NextResponse.json(
-    {
-      status,
-      checkedAt: new Date().toISOString(),
-      redis: {
-        configured: redisConfigured,
-        status: redisConfigured
-          ? "connected"
-          : isProduction
-            ? "missing"
-            : "fallback (in-memory, development only)",
-      },
-      errors: {
-        trackedLast10Min: errorCounts.recent,
-        byCategory: errorCounts.byCategory,
-        bySeverity: errorCounts.bySeverity,
-        alertWebhookConfigured: Boolean(resolveErrorAlertWebhook()),
-      },
-      appCheck: {
-        configured: appCheckConfigured,
-        enforced: appCheckEnforced,
-        status: appCheckStatus,
-        rejectionsLast10Min: appCheckRejections.recentRejections,
-        rejectionsMissingToken: appCheckRejections.missing,
-        rejectionsInvalidToken: appCheckRejections.invalid,
-        invalidTokenReasons: appCheckRejections.invalidReasons,
-        ...(appCheckSpike
-          ? {
-              warning:
-                "Clients cannot mint App Check tokens - reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: disable App Check enforcement and redeploy.",
-            }
-          : {}),
-        ...(appCheckBroken
-          ? {
-              warning:
-                "App Check enforcement is on but no site key is configured: clients cannot mint an App Check token, so API requests are rejected with APP_CHECK_FAILED.",
-            }
-          : {}),
-      },
-      ...(alerted ? { appCheckSpikeAlerted: true } : {}),
-      outbound: {
-        rejectionsLast10Min: outboundRejections.rejectionsLast10Min,
-        byChannel: outboundRejections.byChannel,
-        spike: outboundRejections.spike,
-        ...(outboundRejections.spike
-          ? {
-              warning:
-                "Outbound sends are being rate-limited faster than the buckets refill - a recipient is being flooded. Find the caller by its OUTBOUND_RATE_LIMITED errors; the buckets refill on their own.",
-            }
-          : {}),
-      },
-      ...(outboundAlerted ? { outboundSpikeAlerted: true } : {}),
-      alerting: {
-        webhook: alertTarget.source,
-        recentDeliveryFailures: alertDelivery.recentFailures,
-        ...(alertDelivery.recentFailures > 0
-          ? {
-              warning:
-                "Alert deliveries to the operator webhook failed recently - check the webhook URL and the sink's status; incidents in this window were logged but may not have paged anyone.",
-            }
-          : {}),
-        ...(isProduction && !alertTarget.configured
-          ? {
-              warning:
-                "No alert webhook is configured, so an App Check quota outage would be reported only by this probe. Set one to a Discord webhook URL or alert on status != healthy.",
-            }
-          : {}),
-      },
-      rateLimits: {
-        windowMs: "5m",
-        errors: redisErrors,
-        totalRecentErrors: redisErrors.reduce(
-          (sum, e) => sum + e.recentErrors,
-          0
-        ),
-        ...(isProduction && isRateLimitingDisabled()
-          ? {
-              disabled: true,
-              warning:
-                "Rate limiting is disabled on a production deployment, so no rate limit is enforced anywhere. This is the E2E switch; turn it off.",
-            }
-          : {}),
-        ...(isProduction && hasRecentErrors
-          ? {
-              warning:
-                "The shared rate-limit store is failing; rate limits are not being enforced reliably. Per-client detail stays in the server logs.",
-            }
-          : {}),
-      },
-      /*
-       * Boolean by contract. An unauthenticated probe may report that
-       * revocations are not being enforced, but not the breaker's mode, its
-       * failure count or how long the fail-open window has left.
-       */
-      mfaDenylist: { degraded: mfaDenylist.degraded },
-      /*
-       * Boolean by contract, like `mfaDenylist`: an unauthenticated probe may say
-       * that scheduled work is overdue, but not which job, its cadence or how old
-       * its last run is. Those stay in the heartbeat document and the alerting,
-       * where an operator can act on them.
-       */
-      crons: { degraded: cronsDegraded },
-      tracking: {
-        configured: indiaPostConfigured,
-        status: indiaPostConfigured
-          ? "india-post"
-          : isProduction
-            ? "placeholder"
-            : "placeholder (development only)",
-      },
-      whatsapp: whatsappStatus,
-      sentry: {
-        configured: Boolean(serverEnv.SENTRY_DSN),
-        release:
-          process.env.SENTRY_RELEASE?.trim() ||
-          process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
-          process.env.VERCEL_GIT_COMMIT_SHA?.trim() ||
-          "local",
-        // Build-time fingerprint only. The auth token is never a Worker
-        // secret or variable, so reading `process.env.SENTRY_AUTH_TOKEN` here
-        // would always report false on Workers. `next.config.ts` inlines this
-        // `NEXT_PUBLIC_*` flag at build when the token was present.
-        sourceMapsEnabled:
-          process.env.NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED === "1",
-
-        // Boot diagnostics: `booted` distinguishes "the init module never ran"
-        // from "ran with a wrong DSN", and `dsnFingerprint` lets the operator
-        // compare the deployed DSN against the known-good value without this
-        // endpoint ever exposing the DSN itself.
-        booted:
-          (globalThis as { __SHIPIN_SENTRY_BOOT__?: { initialized: boolean } })
-            .__SHIPIN_SENTRY_BOOT__?.initialized ?? false,
-      },
-      ...(missingSharedStore
+  const payload = {
+    status,
+    checkedAt: new Date().toISOString(),
+    redis: {
+      configured: redisConfigured,
+      status: redisConfigured
+        ? "connected"
+        : isProduction
+          ? "missing"
+          : "fallback (in-memory, development only)",
+    },
+    errors: {
+      trackedLast10Min: errorCounts.recent,
+      byCategory: errorCounts.byCategory,
+      bySeverity: errorCounts.bySeverity,
+      alertWebhookConfigured: Boolean(resolveErrorAlertWebhook()),
+    },
+    appCheck: {
+      configured: appCheckConfigured,
+      enforced: appCheckEnforced,
+      status: appCheckStatus,
+      rejectionsLast10Min: appCheckRejections.recentRejections,
+      rejectionsMissingToken: appCheckRejections.missing,
+      rejectionsInvalidToken: appCheckRejections.invalid,
+      invalidTokenReasons: appCheckRejections.invalidReasons,
+      ...(appCheckSpike
         ? {
             warning:
-              "The shared rate-limit store is not configured in production; rate limits are per-instance.",
+              "Clients cannot mint App Check tokens - reCAPTCHA quota exhausted or attestation broken. Sign-in still works; every API call is rejected. Emergency fix: disable App Check enforcement and redeploy.",
           }
         : {}),
-      ...(trackingPlaceholder
+      ...(appCheckBroken
         ? {
-            trackingWarning:
-              "The carrier tracking feed is not fully configured in production; customer tracking serves the placeholder feed.",
+            warning:
+              "App Check enforcement is on but no site key is configured: clients cannot mint an App Check token, so API requests are rejected with APP_CHECK_FAILED.",
           }
         : {}),
     },
-    { status: 200 }
-  );
+    ...(alerted ? { appCheckSpikeAlerted: true } : {}),
+    outbound: {
+      rejectionsLast10Min: outboundRejections.rejectionsLast10Min,
+      byChannel: outboundRejections.byChannel,
+      spike: outboundRejections.spike,
+      ...(outboundRejections.spike
+        ? {
+            warning:
+              "Outbound sends are being rate-limited faster than the buckets refill - a recipient is being flooded. Find the caller by its OUTBOUND_RATE_LIMITED errors; the buckets refill on their own.",
+          }
+        : {}),
+    },
+    ...(outboundAlerted ? { outboundSpikeAlerted: true } : {}),
+    alerting: {
+      webhook: alertTarget.source,
+      recentDeliveryFailures: alertDelivery.recentFailures,
+      ...(alertDelivery.recentFailures > 0
+        ? {
+            warning:
+              "Alert deliveries to the operator webhook failed recently - check the webhook URL and the sink's status; incidents in this window were logged but may not have paged anyone.",
+          }
+        : {}),
+      ...(isProduction && !alertTarget.configured
+        ? {
+            warning:
+              "No alert webhook is configured, so an App Check quota outage would be reported only by this probe. Set one to a Discord webhook URL or alert on status != healthy.",
+          }
+        : {}),
+    },
+    rateLimits: {
+      windowMs: "5m",
+      errors: redisErrors,
+      totalRecentErrors: redisErrors.reduce(
+        (sum, e) => sum + e.recentErrors,
+        0
+      ),
+      ...(isProduction && isRateLimitingDisabled()
+        ? {
+            disabled: true,
+            warning:
+              "Rate limiting is disabled on a production deployment, so no rate limit is enforced anywhere. This is the E2E switch; turn it off.",
+          }
+        : {}),
+      ...(isProduction && hasRecentErrors
+        ? {
+            warning:
+              "The shared rate-limit store is failing; rate limits are not being enforced reliably. Per-client detail stays in the server logs.",
+          }
+        : {}),
+    },
+    /*
+     * Boolean by contract. An unauthenticated probe may report that
+     * revocations are not being enforced, but not the breaker's mode, its
+     * failure count or how long the fail-open window has left.
+     */
+    mfaDenylist: { degraded: mfaDenylist.degraded },
+    /*
+     * Boolean by contract, like `mfaDenylist`: an unauthenticated probe may say
+     * that scheduled work is overdue, but not which job, its cadence or how old
+     * its last run is. Those stay in the heartbeat document and the alerting,
+     * where an operator can act on them.
+     */
+    crons: { degraded: cronsDegraded },
+    tracking: {
+      configured: indiaPostConfigured,
+      status: indiaPostConfigured
+        ? "india-post"
+        : isProduction
+          ? "placeholder"
+          : "placeholder (development only)",
+    },
+    whatsapp: whatsappStatus,
+    sentry: {
+      configured: Boolean(serverEnv.SENTRY_DSN),
+      release:
+        process.env.SENTRY_RELEASE?.trim() ||
+        process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
+        process.env.VERCEL_GIT_COMMIT_SHA?.trim() ||
+        "local",
+      // Build-time fingerprint only. The auth token is never a Worker
+      // secret or variable, so reading `process.env.SENTRY_AUTH_TOKEN` here
+      // would always report false on Workers. `next.config.ts` inlines this
+      // `NEXT_PUBLIC_*` flag at build when the token was present.
+      sourceMapsEnabled:
+        process.env.NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED === "1",
+
+      // Boot diagnostics: `booted` distinguishes "the init module never ran"
+      // from "ran with a wrong DSN", and `dsnFingerprint` lets the operator
+      // compare the deployed DSN against the known-good value without this
+      // endpoint ever exposing the DSN itself.
+      booted:
+        (globalThis as { __SHIPIN_SENTRY_BOOT__?: { initialized: boolean } })
+          .__SHIPIN_SENTRY_BOOT__?.initialized ?? false,
+    },
+    ...(missingSharedStore
+      ? {
+          warning:
+            "The shared rate-limit store is not configured in production; rate limits are per-instance.",
+        }
+      : {}),
+    ...(trackingPlaceholder
+      ? {
+          trackingWarning:
+            "The carrier tracking feed is not fully configured in production; customer tracking serves the placeholder feed.",
+        }
+      : {}),
+  };
+
+  const body = JSON.stringify(payload);
+  setCachedHealthResponse(body, HEALTH_CACHE_TTL_MS);
+  return new NextResponse(body, {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }

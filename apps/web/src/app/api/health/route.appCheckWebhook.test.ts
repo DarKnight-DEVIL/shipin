@@ -68,12 +68,14 @@ import {
   resetAppCheckMetricsForTests,
   APP_CHECK_SPIKE_THRESHOLD,
 } from "@/lib/appCheckMetrics";
+import { clearHealthResponseCacheForTests } from "@/lib/healthResponseCache";
 
 const WEBHOOK = "https://discord.test/hook";
 
 const originalEnv = { ...process.env };
 
 beforeEach(() => {
+  clearHealthResponseCacheForTests();
   state.isProduction = true;
   resetAppCheckMetricsForTests();
   process.env.APP_CHECK_ALERT_WEBHOOK_URL = WEBHOOK;
