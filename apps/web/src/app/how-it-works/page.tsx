@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
+
+import { HOW_IT_WORKS_FAQS, HOW_TO_STEPS } from "@/config/faqs";
 
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import LegalDocument from "@/components/legal/LegalDocument";
-import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
+import {
+  breadcrumbSchema,
+  faqPageSchema,
+  howToSchema,
+  webPageSchema,
+} from "@/lib/seo/structuredData";
 
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/how-it-works") },
@@ -24,11 +32,20 @@ export default function HowItWorksPage() {
             name: "How ShipIN Works",
             description:
               "Every step from sending a product link to delivery: quoting, buying, inspection, consolidation, duties and tracking.",
+            dateModified: "2026-12-04",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
             { name: "How it works", path: "/how-it-works" },
           ]),
+          howToSchema({
+            path: "/how-it-works",
+            name: "How ShipIN Works: From Product Link to Your Doorstep",
+            description:
+              "The eight steps from sending product links to tracked delivery, with inspection and consolidation at the Mumbai hub and duties quoted before dispatch.",
+            steps: HOW_TO_STEPS,
+          }),
+          faqPageSchema("/how-it-works", HOW_IT_WORKS_FAQS),
         ]}
       />
       <LegalDocument
@@ -176,8 +193,18 @@ export default function HowItWorksPage() {
           </ul>
         </section>
 
+        <section id="faq" className="mb-12">
+          <h2>4. Questions we actually get</h2>
+          {HOW_IT_WORKS_FAQS.map((faq) => (
+            <Fragment key={faq.question}>
+              <h3>{faq.question}</h3>
+              <p>{faq.answer}</p>
+            </Fragment>
+          ))}
+        </section>
+
         <section id="next" className="mb-12">
-          <h2>4. Start</h2>
+          <h2>5. Start</h2>
           <p>
             Send your first links from the{" "}
             <Link href="/" className="underline underline-offset-2">

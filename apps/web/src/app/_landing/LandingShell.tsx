@@ -682,17 +682,17 @@ export default function Home() {
                 </span>
               </Link>
               <p>
-                Procurement, warehousing and freight from India, run by one team
-                in Mumbai.
+                Procurement, warehousing and freight from India, registered in
+                Visakhapatnam with the consolidation hub in Mumbai.
               </p>
               <address className="footer__address">
-                ShipIN, 4th Floor, Trade Center, Andheri East,
+                ShipIN, Visakhapatnam, Andhra Pradesh
                 <br />
-                Mumbai 400069, India
+                India
                 <br />
                 Mon to Sat, 09:00 to 19:00 IST
                 <br />
-                <a href="tel:+912268234567">+91 22 6823 4567</a>
+                <a href="tel:+919356609154">+91 9356609154</a>
                 {" · "}
                 <a href={`mailto:${siteConfig.contact.email}`}>
                   {siteConfig.contact.email}
@@ -759,7 +759,10 @@ export default function Home() {
               <span className="status__dot" aria-hidden="true" />
               All corridors operational
             </span>
-            <span>Designed and run in Mumbai</span>
+            <span>Registered in Visakhapatnam &middot; Hub in Mumbai</span>
+            <a href="/about" className="footer__link">
+              About
+            </a>
             <a href="/privacy-policy" className="footer__link">
               Privacy Policy
             </a>

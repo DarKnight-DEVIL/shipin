@@ -64,7 +64,7 @@ Manage which emails we send in your
 &middot;
 <a href="${EMAIL_BASE_URL}/privacy-policy" style="color:#6b7280;text-decoration:underline">Privacy Policy</a>
 <br />
-ShipIN &middot; 4th Floor, Trade Center, Andheri East, Mumbai 400069, India
+ShipIN &middot; Visakhapatnam, Andhra Pradesh, India
 </div>
 
 </div>

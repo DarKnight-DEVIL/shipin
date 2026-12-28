@@ -19,7 +19,7 @@ describe("email compliance footer", () => {
     // path to change what we send. The per-user unsubscribe lives on the
     // notification path (notificationService); these admin-triggered
     // transactional templates point at the settings page instead.
-    expect(html).toContain("Mumbai 400069, India");
+    expect(html).toContain("Visakhapatnam, Andhra Pradesh, India");
     expect(html).toContain("/settings");
     expect(html).toContain("/privacy-policy");
     // Links are absolute — mail clients have no base URL — and must not

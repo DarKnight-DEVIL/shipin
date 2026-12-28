@@ -31,7 +31,12 @@ export default function ComparisonPage({
     <>
       <JsonLd
         data={[
-          webPageSchema({ path, name: title, description }),
+          webPageSchema({
+            path,
+            name: title,
+            description,
+            dateModified: COMPETITORS_CHECKED_ON,
+          }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
             { name: `${profile.name} alternative`, path },

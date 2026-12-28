@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
+
+import { CUSTOMS_FAQS } from "@/config/faqs";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import LegalDocument from "@/components/legal/LegalDocument";
-import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
+import {
+  breadcrumbSchema,
+  faqPageSchema,
+  webPageSchema,
+} from "@/lib/seo/structuredData";
 
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/customs-duties") },
@@ -23,11 +30,13 @@ export default function CustomsDutiesPage() {
             name: "Customs & Duties When Shipping From India",
             description:
               "The 2025 changes to US import rules for Indian parcels, how India Post's duty-paid model works, and how ShipIN quotes and pays duties on your request.",
+            dateModified: "2026-12-04",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
             { name: "Customs & Duties", path: "/customs-duties" },
           ]),
+          faqPageSchema("/customs-duties", CUSTOMS_FAQS),
         ]}
       />
       <LegalDocument
@@ -132,34 +141,12 @@ export default function CustomsDutiesPage() {
 
         <section id="faq" className="mb-12">
           <h2>5. Questions we actually get</h2>
-          <h3>Will I pay duty on every shipment?</h3>
-          <p>
-            On shipments to the USA, yes - there is no duty-free floor any more.
-            Other corridors have their own thresholds and rates, which are part
-            of the quote you approve.
-          </p>
-          <h3>Who pays the duty - me or the sender?</h3>
-          <p>
-            On a ShipIN request, you do, inside the quote you approve - that is
-            what DDP means here. Nothing is collected from you again on
-            delivery.
-          </p>
-          <h3>Can I reduce duty by declaring less?</h3>
-          <p>
-            No. We declare what was actually paid. An understated declaration
-            exposes your shipment to seizure and penalties, and we will not do
-            it.
-          </p>
-          <h3>Where do these rules come from?</h3>
-          <p>
-            Import duty rates are set by the destination country&rsquo;s customs
-            authority; the 2025 US changes came through Executive Order 14324
-            and the CBP rules that followed it. India Post&rsquo;s DDP
-            resumption was announced by India&rsquo;s Department of Posts. Both
-            sides have changed the details more than once - treat any fixed
-            number you read (including on this page) as needing confirmation at
-            booking time.
-          </p>
+          {CUSTOMS_FAQS.map((faq) => (
+            <Fragment key={faq.question}>
+              <h3>{faq.question}</h3>
+              <p>{faq.answer}</p>
+            </Fragment>
+          ))}
         </section>
 
         <section id="next" className="mb-12">

@@ -38,6 +38,7 @@ export default function CalculatorPage() {
         ]}
       />
       <MarketingShell
+        updated="December 28, 2026"
         title="What ShipIN charges, before you order"
         description="Enter the value of the products you want to buy in India. The estimate covers our service fee, inspection and warehouse storage - the charges we set. International freight and import duty are quoted per destination, before dispatch."
       >

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import FaqBlock from "@/components/marketing/FaqBlock";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import JsonLd from "@/components/seo/JsonLd";
+import { PRICING_FAQS } from "@/config/faqs";
 import { PRICING } from "@/config/pricing";
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import { formatUsd, SERVICE_BANDS } from "@/config/serviceBands";
@@ -10,7 +12,11 @@ import {
   getStorageParams,
   STORAGE_DAILY_FINE_USD,
 } from "@/features/requests/services/warehousePolicy";
-import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
+import {
+  breadcrumbSchema,
+  faqPageSchema,
+  webPageSchema,
+} from "@/lib/seo/structuredData";
 
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/pricing") },
@@ -41,14 +47,17 @@ export default function PricingPage() {
             name: "Pricing",
             description:
               "ShipIN's service fee bands, inspection tiers, storage terms and what every quote includes. No subscription.",
+            dateModified: "2026-12-28",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
             { name: "Pricing", path: "/pricing" },
           ]),
+          faqPageSchema("/pricing", PRICING_FAQS),
         ]}
       />
       <MarketingShell
+        updated="December 28, 2026"
         title="Pricing that follows the work"
         description="ShipIN charges one service fee per request, plus any inspection or hold you choose. There is no subscription and nothing auto-renews. Freight and duties are itemised in the quote for your actual order."
       >
@@ -276,6 +285,8 @@ export default function PricingPage() {
             </Link>
           </div>
         </section>
+
+        <FaqBlock faqs={PRICING_FAQS} />
       </MarketingShell>
     </>
   );

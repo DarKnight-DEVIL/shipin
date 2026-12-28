@@ -16,6 +16,14 @@ describe("buildLlmsTxt", () => {
     }
   });
 
+  it("includes key entity facts and points at the full guide", () => {
+    expect(txt).toContain("Visakhapatnam");
+    expect(txt).toContain("Mumbai");
+    expect(txt).toContain("Service fee: free up to $10");
+    expect(txt).toContain(canonicalUrl("/llms-full.txt"));
+    expect(txt).toContain("/about");
+  });
+
   it("never advertises a private route", () => {
     expect(txt).not.toMatch(/\]\(https?:\/\/[^)]*\/dashboard/);
     expect(txt).not.toMatch(/\]\(https?:\/\/[^)]*\/admin/);

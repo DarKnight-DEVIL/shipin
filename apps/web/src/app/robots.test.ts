@@ -28,4 +28,16 @@ describe("robots.txt", () => {
     expect(JSON.stringify(output.rules)).toContain('"allow":"/"');
     expect(output.sitemap).toContain("/sitemap.xml");
   });
+
+  it("explicitly allows the major AI crawlers and keeps /api/ out", () => {
+    const rules = (
+      Array.isArray(robots().rules) ? robots().rules : [robots().rules]
+    ) as Array<{ userAgent?: unknown }>;
+    for (const agent of ["GPTBot", "ClaudeBot", "PerplexityBot"]) {
+      const rule = rules.find((r) => r.userAgent === agent);
+      expect(rule, agent).toBeTruthy();
+      expect(JSON.stringify(rule)).toContain('"allow":"/"');
+      expect(JSON.stringify(rule)).toContain('"/api/"');
+    }
+  });
 });

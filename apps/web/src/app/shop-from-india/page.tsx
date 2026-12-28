@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
+
+import { SHOP_FROM_INDIA_FAQS } from "@/config/faqs";
 
 import { INDEX_ROBOTS, canonicalUrl } from "@/config/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import LegalDocument from "@/components/legal/LegalDocument";
-import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
+import {
+  breadcrumbSchema,
+  faqPageSchema,
+  webPageSchema,
+} from "@/lib/seo/structuredData";
 
 export const metadata: Metadata = {
   alternates: { canonical: canonicalUrl("/shop-from-india") },
@@ -24,6 +31,7 @@ export default function ShopFromIndiaPage() {
             name: "How to Order From Indian Stores That Don't Ship Abroad",
             description:
               "Why most Indian marketplaces don't deliver internationally, and the practical ways to buy from them and ship the order to your door.",
+            dateModified: "2026-12-04",
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
@@ -32,6 +40,7 @@ export default function ShopFromIndiaPage() {
               path: "/shop-from-india",
             },
           ]),
+          faqPageSchema("/shop-from-india", SHOP_FROM_INDIA_FAQS),
         ]}
       />
       <LegalDocument
@@ -160,30 +169,12 @@ export default function ShopFromIndiaPage() {
 
         <section id="faq" className="mb-12">
           <h2>5. Questions we actually get</h2>
-          <h3>Can you order from any Indian website?</h3>
-          <p>
-            Any Indian retailer whose items can be legally exported. If a seller
-            will not ship domestically, we arrange pickup from their store.
-            Restricted and prohibited items are declined.
-          </p>
-          <h3>Do I need an Indian card or an Indian account?</h3>
-          <p>
-            No. That is the point of the buying service - ShipIN pays the seller
-            in INR and you settle with us in your billing currency, once,
-            against the itemised quote.
-          </p>
-          <h3>Can I combine orders from different stores?</h3>
-          <p>
-            Yes. Orders that reach the hub inside the free storage window ship
-            as one manifest - several stores, one parcel, one international base
-            charge.
-          </p>
-          <h3>What if the item that arrives is wrong?</h3>
-          <p>
-            Nothing leaves the hub without a photo set. If an item is wrong or
-            damaged on arrival, we hold the shipment, send you the images, and
-            replace or refund it before dispatch.
-          </p>
+          {SHOP_FROM_INDIA_FAQS.map((faq) => (
+            <Fragment key={faq.question}>
+              <h3>{faq.question}</h3>
+              <p>{faq.answer}</p>
+            </Fragment>
+          ))}
         </section>
 
         <section id="next" className="mb-12">
