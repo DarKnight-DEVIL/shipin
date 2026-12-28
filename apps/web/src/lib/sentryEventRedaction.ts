@@ -74,6 +74,7 @@ export interface SentryEventLike {
     cookies?: Record<string, string>;
     headers?: Record<string, string>;
     url?: string;
+    query_string?: unknown;
   };
   message?: unknown;
   exception?: { values?: Array<{ value?: string }> };
@@ -147,6 +148,11 @@ export function redactSentryEvent<T extends SentryEventLike>(
 
   if (event.request?.url) {
     event.request.url = scrubUrl(event.request.url);
+  }
+
+  if (typeof event.request?.query_string === "string") {
+    const queryString = event.request.query_string;
+    event.request.query_string = scrubUrl(`/x?${queryString}`).slice(3);
   }
 
   if (event.message) {

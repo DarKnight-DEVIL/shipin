@@ -85,7 +85,10 @@ export async function GET() {
   if (cached) {
     return new NextResponse(cached, {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
     });
   }
 
@@ -383,6 +386,9 @@ export async function GET() {
   setCachedHealthResponse(body, HEALTH_CACHE_TTL_MS);
   return new NextResponse(body, {
     status: 200,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 }

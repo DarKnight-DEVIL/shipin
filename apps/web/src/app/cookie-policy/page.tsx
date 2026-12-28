@@ -233,8 +233,10 @@ export default function CookiePolicyPage() {
                   <td className="px-4 py-3">Error monitoring</td>
                   <td className="px-4 py-3">
                     Error stack traces and technical request context (URL,
-                    route, browser); request bodies, cookies, auth headers and
-                    replay payloads are redacted and never sent
+                    route, browser). Request bodies, cookies and auth headers
+                    are redacted and never sent. Session replays are masked
+                    (text and inputs hidden) and network payload capture is
+                    disabled
                   </td>
                 </tr>
                 <tr>

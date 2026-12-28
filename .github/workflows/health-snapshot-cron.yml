@@ -47,6 +47,8 @@ jobs:
           esac
 
       - name: Call the snapshot endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           RESPONSE_FILE="$RUNNER_TEMP/health-snapshot-response.json"
           echo "SNAPSHOT_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"

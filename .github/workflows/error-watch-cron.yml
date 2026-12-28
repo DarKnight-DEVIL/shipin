@@ -50,6 +50,8 @@ jobs:
           esac
 
       - name: Call error watch endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           RESPONSE_FILE="$RUNNER_TEMP/error-watch-response.json"
           echo "WATCH_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"

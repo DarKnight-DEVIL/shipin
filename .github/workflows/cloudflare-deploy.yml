@@ -49,10 +49,18 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy the worker
-    # Only a successful CI run on main may deploy; a manual dispatch is
-    # restricted to main so a feature branch cannot be pushed to production.
+    # Only a successful push-triggered CI run from this repository on main may
+    # deploy; a manual dispatch is restricted to main. The event and
+    # head_repository checks are load-bearing: workflow_run's `branches` filter
+    # matches the upstream run's head branch, which for a fork PR can literally
+    # be named "main" - without these the job would check out fork code and
+    # run it with production secrets.
     if: |
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 40

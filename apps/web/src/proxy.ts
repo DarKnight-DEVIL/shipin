@@ -116,13 +116,14 @@ export default async function proxy(request: NextRequest) {
   if (isApi) {
     const declaredRaw = request.headers.get("content-length");
     // Digits only: `Number("1e999")` is Infinity and silently skipped the cap.
-    const declaredLength =
-      declaredRaw && /^\d+$/.test(declaredRaw.trim())
-        ? Number(declaredRaw.trim())
-        : NaN;
+    // A very long digit string also parses to Infinity — that is over the cap,
+    // not absent, so non-finite digit-only values are refused too.
+    const declaredTrimmed = declaredRaw?.trim() ?? "";
+    const declaredIsDigits = /^\d+$/.test(declaredTrimmed);
+    const declaredLength = declaredIsDigits ? Number(declaredTrimmed) : NaN;
     if (
-      Number.isFinite(declaredLength) &&
-      declaredLength > MAX_API_BODY_BYTES
+      declaredIsDigits &&
+      (!Number.isFinite(declaredLength) || declaredLength > MAX_API_BODY_BYTES)
     ) {
       return NextResponse.json(
         {

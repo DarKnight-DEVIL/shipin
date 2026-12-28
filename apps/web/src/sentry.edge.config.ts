@@ -25,8 +25,32 @@ if (dsn) {
       userInfo: false,
       cookies: false,
       httpHeaders: {
-        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+        request: {
+          deny: [
+            "forwarded",
+            "-ip",
+            "remote-",
+            "via",
+            "-user",
+            "cookie",
+            "authorization",
+            "x-cron-",
+            "appcheck",
+          ],
+        },
+        response: {
+          deny: [
+            "forwarded",
+            "-ip",
+            "remote-",
+            "via",
+            "-user",
+            "cookie",
+            "authorization",
+            "x-cron-",
+            "appcheck",
+          ],
+        },
       },
       httpBodies: [],
       urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
@@ -71,6 +95,14 @@ if (dsn) {
       // routes can carry signed tokens in the query string.
       if (event.request?.url) {
         event.request.url = scrubUrl(event.request.url);
+      }
+      const queryString = (
+        event.request as { query_string?: unknown } | undefined
+      )?.query_string;
+      if (typeof queryString === "string") {
+        (event.request as { query_string?: string }).query_string = scrubUrl(
+          "/x?" + queryString
+        ).slice(3);
       }
 
       // Header names arrive lowercase from Fetch; match on the lowercased

@@ -91,9 +91,9 @@ if (!dsn) {
     // Do not include the full request payload — the server-side handler already
     // sends enough context through captureServerError. Only id / user / path.
     beforeSend(event) {
-      if (!event || !event.exception) return event;
+      if (!event) return event;
 
-      const values = event.exception.values ?? [];
+      const values = event.exception?.values ?? [];
       const message = event.message?.slice(0, 500) ?? "";
 
       // Strip anything key-shaped from every frame's raw stack, and from the
@@ -122,6 +122,7 @@ if (!dsn) {
         delete event.request.headers["Cookie"];
         delete event.request.headers["authorization"];
         delete event.request.headers["cookie"];
+        delete event.request.headers["set-cookie"];
       }
 
       // Pages like /verify-email carry live credentials in the query string
@@ -130,6 +131,14 @@ if (!dsn) {
       // replayable by anyone who reads the issue.
       if (event.request?.url) {
         event.request.url = scrubUrl(event.request.url);
+      }
+      const queryString = (
+        event.request as { query_string?: unknown } | undefined
+      )?.query_string;
+      if (typeof queryString === "string") {
+        (event.request as { query_string?: string }).query_string = scrubUrl(
+          "/x?" + queryString
+        ).slice(3);
       }
       if (event.breadcrumbs) {
         for (const crumb of event.breadcrumbs) {
@@ -153,7 +162,7 @@ if (!dsn) {
       return {
         ...event,
         message: redact(message),
-        exception: { values: cleanedException },
+        ...(event.exception ? { exception: { values: cleanedException } } : {}),
         tags: {
           ...(event.tags ?? {}),
           environment: event.environment ?? "unknown",

@@ -77,6 +77,8 @@ jobs:
           esac
 
       - name: Call PayPal reconciliation endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           RESPONSE_FILE="$RUNNER_TEMP/reconcile-response.json"
           echo "RECONCILE_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"

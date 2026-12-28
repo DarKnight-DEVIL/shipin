@@ -290,6 +290,12 @@ export function redactMessageForAlert(message: string): string {
         "[token]"
       )
       .replace(/\bBearer\s+\S+/gi, "Bearer [token]")
+      // A URL echoed in an error message carries live credentials in its query
+      // (Firebase oobCode, the unsubscribe token, API keys).
+      .replace(
+        /([?&](?:oobcode|token|uid|api_key|apikey|id_token|secret|password)=)[^&\s"']*/gi,
+        "$1[redacted]"
+      )
   );
 }
 

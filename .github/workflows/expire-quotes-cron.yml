@@ -43,6 +43,8 @@ jobs:
 
       - name: Call Next.js Expire Quotes Endpoint
         id: cron
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           TIMESTAMP=$(date +%s%3N)  # milliseconds since epoch
           PAYLOAD=""  # empty body for this endpoint

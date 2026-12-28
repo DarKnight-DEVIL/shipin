@@ -39,6 +39,8 @@ jobs:
           esac
 
       - name: Call retention purge endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           TIMESTAMP=$(date +%s%3N)
           PAYLOAD=""

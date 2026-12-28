@@ -151,6 +151,22 @@ describe("what leaves the process", () => {
     );
   });
 
+  it("redacts credential-bearing query params in messages and context", () => {
+    const event = buildErrorEvent(new Error("fetch failed"), {
+      category: "unhandled",
+      context: {
+        detail:
+          "request to /verify-email?oobCode=live-code&mode=verify and /unsubscribe?uid=u1&token=tok123 failed",
+      },
+    });
+    // The message is built from the Error above; assert the redaction helper
+    // itself on a URL-bearing text.
+    expect(String(event.context.detail)).not.toContain("live-code");
+    expect(String(event.context.detail)).toContain("oobCode=[redacted]");
+    expect(String(event.context.detail)).toContain("mode=verify");
+    expect(String(event.context.detail)).not.toContain("tok123");
+  });
+
   it("caps the number of context keys", () => {
     const context = Object.fromEntries(
       Array.from({ length: 30 }, (_, index) => [`key${index}`, index])

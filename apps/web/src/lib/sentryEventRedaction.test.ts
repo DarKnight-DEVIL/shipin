@@ -185,4 +185,16 @@ describe("sentryEventRedaction", () => {
     expect(data.method).toBe("GET");
     expect(data.status).toBe(200);
   });
+
+  it("scrubs query_string on the request as well as the URL", () => {
+    const event: SentryEventLike = {
+      request: { query_string: "oobCode=live-code&mode=verify" },
+    };
+
+    const out = redactSentryEvent(event);
+
+    expect(out.request?.query_string).toBe(
+      "oobCode=%5Bredacted%5D&mode=verify"
+    );
+  });
 });

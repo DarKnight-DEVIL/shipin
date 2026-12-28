@@ -256,6 +256,16 @@ describe("proxy: infrastructure failures fall through", () => {
       })
     );
     expect(oversized.status).not.toBe(413);
+
+    const hugeDigits = await proxy(
+      new NextRequest("https://shipin.test/api/requests", {
+        method: "POST",
+        headers: { "content-length": "9".repeat(400) },
+      })
+    );
+    // A digit-only value that overflows Number to Infinity is over the cap,
+    // not absent.
+    expect(hugeDigits.status).toBe(413);
   });
 
   it("does not apply the size ceiling to requests without a body", async () => {

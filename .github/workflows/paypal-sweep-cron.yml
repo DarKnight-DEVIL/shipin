@@ -54,6 +54,8 @@ jobs:
           esac
 
       - name: Call the sweep
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           RESPONSE_FILE="$RUNNER_TEMP/paypal-sweep-response.json"
           echo "SWEEP_RESPONSE_FILE=$RESPONSE_FILE" >> "$GITHUB_ENV"
