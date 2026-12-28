@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { canonicalUrl } from "@/config/seo";
+import { siteConfig } from "@/config/site";
 import {
+  aboutPageSchema,
   breadcrumbSchema,
+  faqPageSchema,
+  howToSchema,
   organizationSchema,
   serializeJsonLd,
   serviceSchema,
@@ -35,6 +39,35 @@ describe("structured data nodes", () => {
     expect(
       webPageSchema({ path: "/track", name: "x", description: "y" }).isPartOf
     ).toEqual({ "@id": `${canonicalUrl("/")}/#website` });
+  });
+
+  it("lists the organisation's social profiles in sameAs", () => {
+    const node = organizationSchema();
+
+    expect(node.sameAs).toEqual([
+      siteConfig.social.twitter,
+      siteConfig.social.github,
+    ]);
+    // A handle that is not maintained is worse than none, so pin the values.
+    expect(node.sameAs).toContain("https://twitter.com/shipin");
+    expect(node.sameAs).toContain("https://github.com/shipin");
+  });
+
+  it("emits dateCreated on a web page only when provided", () => {
+    const withDate = webPageSchema({
+      path: "/faq",
+      name: "FAQ",
+      description: "answers",
+      dateCreated: "2026-12-28",
+    });
+    const withoutDate = webPageSchema({
+      path: "/faq",
+      name: "FAQ",
+      description: "answers",
+    });
+
+    expect(withDate.dateCreated).toBe("2026-12-28");
+    expect(withoutDate).not.toHaveProperty("dateCreated");
   });
 
   it("normalises trailing slashes into one canonical page URL", () => {
@@ -112,5 +145,53 @@ describe("serializeJsonLd", () => {
     expect(parse(json).description).toBe(
       "Forwarding <script>alert(1)</script> parcels"
     );
+  });
+});
+
+describe("answer-engine schema builders", () => {
+  it("builds FAQPage questions from the same list the page renders", () => {
+    const node = faqPageSchema("/pricing", [
+      { question: "Is there a subscription?", answer: "No." },
+    ]);
+
+    expect(node["@type"]).toBe("FAQPage");
+    expect(node["@id"]).toBe(`${canonicalUrl("/pricing")}#faq`);
+    expect(node.mainEntity).toEqual([
+      {
+        "@type": "Question",
+        name: "Is there a subscription?",
+        acceptedAnswer: { "@type": "Answer", text: "No." },
+      },
+    ]);
+  });
+
+  it("numbers HowTo steps in order", () => {
+    const node = howToSchema({
+      path: "/how-it-works",
+      name: "How it works",
+      description: "Steps",
+      steps: [
+        { name: "One", text: "First" },
+        { name: "Two", text: "Second" },
+      ],
+    });
+
+    const steps = node.step as Array<Record<string, unknown>>;
+    expect(node["@type"]).toBe("HowTo");
+    expect(steps.map((step) => step.position)).toEqual([1, 2]);
+    expect(steps[1]).toMatchObject({ name: "Two", text: "Second" });
+  });
+
+  it("marks the about page as AboutPage about the organisation", () => {
+    const node = aboutPageSchema({
+      path: "/about",
+      name: "About ShipIN",
+      description: "Who we are",
+      dateModified: "2026-12-28",
+    });
+
+    expect(node["@type"]).toBe("AboutPage");
+    expect(node.mainEntity).toEqual({ "@id": organizationSchema()["@id"] });
+    expect(node.dateModified).toBe("2026-12-28");
   });
 });

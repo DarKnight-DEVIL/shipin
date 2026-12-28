@@ -34,6 +34,10 @@ export function organizationSchema(): JsonLdNode {
     description: siteConfig.description,
     email: siteConfig.contact.email,
     telephone: siteConfig.contact.phone,
+    // Official social profiles. `sameAs` is what ties this organisation to the
+    // profiles answer engines and users search for; a dead handle is worse than
+    // none, so only profiles that are actually maintained belong here.
+    sameAs: [siteConfig.social.twitter, siteConfig.social.github],
     address: {
       "@type": "PostalAddress",
       // Registered business address. The consolidation hub is in Mumbai; the
@@ -52,6 +56,16 @@ export function organizationSchema(): JsonLdNode {
         availableLanguage: ["en"],
       },
     ],
+    // Entity signals for search and answer engines: what this organisation is
+    // an authority on, phrased as topics not slogans.
+    knowsAbout: [
+      "Parcel forwarding from India",
+      "International shipping from India",
+      "Package inspection and consolidation",
+      "Import customs and duties",
+      "Cross-border shopping",
+    ],
+    areaServed: [{ "@type": "Place", name: "Worldwide" }],
   };
 }
 
@@ -95,10 +109,14 @@ export function webPageSchema({
   path,
   name,
   description,
+  dateModified,
+  dateCreated,
 }: {
   path: string;
   name: string;
   description: string;
+  dateModified?: string;
+  dateCreated?: string;
 }): JsonLdNode {
   const url = canonicalUrl(path);
 
@@ -111,6 +129,70 @@ export function webPageSchema({
     inLanguage: "en",
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": ORGANIZATION_ID },
+    publisher: { "@id": ORGANIZATION_ID },
+    ...(dateModified ? { dateModified } : {}),
+    ...(dateCreated ? { dateCreated } : {}),
+  };
+}
+
+/** The trust/about page, tied to the organisation it describes. */
+export function aboutPageSchema({
+  path,
+  name,
+  description,
+  dateModified,
+}: {
+  path: string;
+  name: string;
+  description: string;
+  dateModified?: string;
+}): JsonLdNode {
+  return {
+    ...webPageSchema({ path, name, description, dateModified }),
+    "@type": "AboutPage",
+    mainEntity: { "@id": ORGANIZATION_ID },
+  };
+}
+
+/** Question/answer markup; must mirror the visible FAQ on the same page. */
+export function faqPageSchema(
+  path: string,
+  faqs: readonly { question: string; answer: string }[]
+): JsonLdNode {
+  return {
+    "@type": "FAQPage",
+    "@id": `${canonicalUrl(path)}#faq`,
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+    })),
+  };
+}
+
+/** Step-by-step markup for the how-it-works page. */
+export function howToSchema({
+  path,
+  name,
+  description,
+  steps,
+}: {
+  path: string;
+  name: string;
+  description: string;
+  steps: readonly { name: string; text: string }[];
+}): JsonLdNode {
+  return {
+    "@type": "HowTo",
+    "@id": `${canonicalUrl(path)}#howto`,
+    name,
+    description,
+    step: steps.map((step, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      name: step.name,
+      text: step.text,
+    })),
   };
 }
 

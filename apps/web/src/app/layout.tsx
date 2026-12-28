@@ -8,6 +8,8 @@ import AuthRedirectHandler from "@/components/AuthRedirectHandler";
 import CookieBanner from "@/components/CookieBanner";
 import GlobalGuards from "@/components/GlobalGuards";
 import ClientErrorReporter from "@/components/ClientErrorReporter";
+import JsonLd from "@/components/seo/JsonLd";
+import { organizationSchema, websiteSchema } from "@/lib/seo/structuredData";
 import { Toaster } from "sonner";
 import { siteConfig } from "@/config/site";
 import { NOINDEX_ROBOTS } from "@/config/seo";
@@ -147,6 +149,14 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://www.paypal.com" />
       </head>
       <body className="min-h-full flex flex-col">
+        {/*
+         * Brand entity on every page: the Organization and WebSite nodes live in
+         * the root layout so they are present on the landing page, the corridor
+         * guides, the legal pages and the private app alike. A crawler reading
+         * any page resolves the `publisher` / `isPartOf` `@id`s in the page-level
+         * WebPage/FAQPage/HowTo nodes back to this single organization.
+         */}
+        <JsonLd data={[organizationSchema(), websiteSchema()]} />
         <ThemeProvider>
           <Suspense fallback={null}>
             <AuthRedirectHandler />

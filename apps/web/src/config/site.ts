@@ -24,10 +24,15 @@ export const siteConfig = {
   twitterHandle: "@shipin",
   contact: {
     email: SITE_CONFIG.supportEmail,
-    address:
-      "ShipIN, 4th Floor, Trade Center, Andheri East, Mumbai 400069, India",
-    phone: "+91 22 6823 4567",
+    // Registered contact address, matching the policy pages; the consolidation
+    // hub is in Mumbai and is referred to as the hub, not the registered office.
+    address: "ShipIN, Visakhapatnam, Andhra Pradesh, India",
+    phone: "+91 9356609154",
   },
+  // Social profiles used by the Organization JSON-LD (`sameAs`). Values come
+  // from @shipin/config so the app and shared workspace cannot drift; a profile
+  // that is dead or unused should be removed here, not left pointing nowhere.
+  social: SITE_CONFIG.social,
 } as const;
 
 export type SiteConfig = typeof siteConfig;

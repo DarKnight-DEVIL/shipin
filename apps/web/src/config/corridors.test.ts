@@ -65,4 +65,18 @@ describe("corridor data", () => {
       expect(String(metadata.description)).toContain(corridor.transit);
     }
   });
+
+  it("cites an official source for every lane", () => {
+    // The corridor pages point readers to the authority behind their duty
+    // figures; a lane with no live source citation would present numbers with
+    // no provenance.
+    for (const corridor of CORRIDORS) {
+      expect(corridor.customsSources.length, corridor.slug).toBeGreaterThan(0);
+      for (const source of corridor.customsSources) {
+        expect(new URL(source.url).protocol, corridor.slug).toBe("https:");
+        expect(source.name.length, corridor.slug).toBeGreaterThan(0);
+        expect(source.what.length, corridor.slug).toBeGreaterThan(0);
+      }
+    }
+  });
 });

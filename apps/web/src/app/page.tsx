@@ -53,18 +53,18 @@ export const metadata: Metadata = {
 };
 
 import JsonLd from "@/components/seo/JsonLd";
-import {
-  organizationSchema,
-  serviceSchema,
-  websiteSchema,
-} from "@/lib/seo/structuredData";
+import { LANDING_FAQS } from "@/config/faqs";
+import { faqPageSchema, serviceSchema } from "@/lib/seo/structuredData";
 import LandingShell from "./_landing/LandingShell";
 
 export default function HomePage() {
   return (
     <>
-      {/* Organization + WebSite + Service, as one @graph. */}
-      <JsonLd data={[organizationSchema(), websiteSchema(), serviceSchema()]} />
+      {/*
+       * Organization + WebSite are emitted by the root layout on every page; the
+       * landing page adds the Service it sells and the visible FAQ.
+       */}
+      <JsonLd data={[serviceSchema(), faqPageSchema("/", LANDING_FAQS)]} />
       <LandingShell />
     </>
   );

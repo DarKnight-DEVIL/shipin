@@ -59,9 +59,17 @@ it publishes, including from an automated agent.
 - Policy answers come from static pages with an owner and a revision date
   (`/refund-policy`, `/terms`, `/policies`-linked pages), not from generated
   text.
+- **AEO/GEO/AI-search optimisation is done at the content layer, not by
+  generating answers.** Structured data (Organization, WebSite, Service,
+  FAQPage, HowTo, Breadcrumb), the `llms.txt` guide, and the crawl surface
+  (`robots.txt`, `sitemap.xml`, `INDEXABLE_ROUTES`) are the optimisation.
+  Visibility is measured monthly in `docs/AEO-TRACKING.md` with a fixed set of
+  buyer prompts - we never write text "solely for bots" and never stuff
+  keywords, per the AI-optimisation rules below.
 
 **Before you add any conversational or generated-answer surface.** All of the
 following, in the same PR, or the surface does not ship:
+
 1. Every answer is grounded in a stored, human-owned source (a policy document,
    a Firestore record) and cites it, with a link.
 2. The UI carries a visible line that it is automated and that the linked

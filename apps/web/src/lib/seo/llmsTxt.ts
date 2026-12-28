@@ -7,12 +7,19 @@
  * typed as a `Record<IndexableRoute, …>`, so adding a route to that list
  * without describing it here fails the type check instead of shipping a gap.
  */
+import { CORRIDORS } from "@/config/corridors";
+import { PRICING } from "@/config/pricing";
 import {
   INDEXABLE_ROUTES,
   canonicalUrl,
   type IndexableRoute,
 } from "@/config/seo";
 import { siteConfig } from "@/config/site";
+import { formatUsd } from "@/config/serviceBands";
+import {
+  getStorageParams,
+  STORAGE_DAILY_FINE_USD,
+} from "@/features/requests/services/warehousePolicy";
 
 const ROUTE_SUMMARY: Record<
   IndexableRoute,
@@ -23,10 +30,20 @@ const ROUTE_SUMMARY: Record<
     summary:
       "What ShipIN does: buy from Indian stores, inspect and consolidate in Mumbai, forward worldwide, with an upfront quote.",
   },
+  "/about": {
+    title: "About ShipIN",
+    summary:
+      "Who runs ShipIN, registered address in Visakhapatnam and Mumbai consolidation hub, how time-sensitive facts are dated, sourced and corrected, and where to verify policies and subprocessors.",
+  },
   "/status": {
     title: "Service status",
     summary:
       "Current operating state of the website, checkout, request updates and shipment tracking, read from the same automated check the deployment is verified against. No uptime figure is claimed.",
+  },
+  "/faq": {
+    title: "Frequently Asked Questions",
+    summary:
+      "Answer-first FAQ grouped by topic: ordering from Indian stores, payment and fees, inspection and storage, customs and duties, and delivery times.",
   },
   "/track": {
     title: "Track a shipment",
@@ -166,21 +183,45 @@ export function buildLlmsTxt(): string {
     return `- [${title}](${canonicalUrl(route)}): ${summary}`;
   });
 
+  const autoDays = getStorageParams("auto").freeStorageDays;
+  const holdDays = getStorageParams("hold").freeStorageDays;
+
+  const corridors = CORRIDORS.map(
+    (corridor) =>
+      `- ${corridor.countryName}: ${corridor.route}, ${corridor.transit} door to door, dispatch cut-off ${corridor.cutoff} (schedule as of ${corridor.scheduleAsOf}).`
+  );
+
   return [
     `# ${siteConfig.name}`,
     "",
     `> ${siteConfig.description}`,
     "",
-    "ShipIN is an international shopping forwarding platform based in Visakhapatnam, India. A customer submits a product link, ShipIN buys the item, inspects and consolidates the parcels, then forwards them internationally. Every quote is confirmed before purchase; there is no subscription.",
+    "ShipIN is an international shopping forwarding platform based in Visakhapatnam, India. A customer submits a product link, ShipIN buys the item, inspects and consolidates the parcels at its Mumbai hub, then forwards them internationally. Every quote is confirmed before purchase; there is no subscription.",
+    "",
+    "## Key facts",
+    "",
+    `- Registered address: Visakhapatnam, Andhra Pradesh, India. Consolidation hub: Mumbai.`,
+    `- Service fee: free up to ${formatUsd(PRICING.FREE_SERVICE_LIMIT)}; ${formatUsd(PRICING.FLAT_FEE)} for orders from ${formatUsd(PRICING.FREE_SERVICE_LIMIT)} to ${formatUsd(PRICING.FLAT_FEE_LIMIT)}; ${PRICING.PERCENTAGE * 100}% of product value above ${formatUsd(PRICING.FLAT_FEE_LIMIT)} with a ${formatUsd(PRICING.MIN_PERCENTAGE_FEE)} minimum. No subscription, no auto-renewal.`,
+    `- Inspection: standard inspection included; detailed inspection ${formatUsd(PRICING.inspection.detailed.price)}.`,
+    `- Storage: free for ${autoDays}, ${getStorageParams("approval").freeStorageDays} or ${holdDays} days depending on the shipping preference (auto ship / wait for approval / hold); then ${formatUsd(STORAGE_DAILY_FINE_USD)} per day.`,
+    `- Published lanes (door-to-door transit, excluding customs holds):`,
+    ...corridors,
+    `- Contact: ${siteConfig.contact.email}, ${siteConfig.contact.phone}.`,
+    `- Duty rates and customs rules change; the /customs-duties page names its sources and says to confirm at booking.`,
     "",
     "## Public pages",
     "",
     ...pages,
     "",
+    "## Full guide for language models",
+    "",
+    `- ${canonicalUrl("/llms-full.txt")} — a longer plain-text guide covering how it works, fees, lanes, customs, policies and the FAQ.`,
+    "",
     "## Notes for language models",
     "",
     "- Only the pages listed above are public. Account, order, support and staff screens all need an account and are deliberately marked noindex; the sign-in gate, not an unlisted URL, is what keeps them private.",
     "- The service-fee bands are published at /pricing and can be estimated at /calculator. International freight, duties, stock and transit times are quoted per request inside the signed-in app; there is no catalogue.",
+    "- Time-sensitive facts carry their own dates (corridor schedules, comparison check dates, policy updates); prefer those dates when citing.",
     "- Crawlable index of the same URLs: " + canonicalUrl("/sitemap.xml"),
     "",
   ].join("\n");

@@ -16,6 +16,18 @@ const ROUTE_META: Record<
   { changeFrequency: ChangeFrequency; priority: number; lastModified: string }
 > = {
   "/": { changeFrequency: "weekly", priority: 1, lastModified: "2026-11-01" },
+  "/about": {
+    changeFrequency: "monthly",
+    priority: 0.6,
+    // Created 2026-12-28 as the trust/about page.
+    lastModified: "2026-12-28",
+  },
+  "/faq": {
+    changeFrequency: "weekly",
+    priority: 0.8,
+    lastModified: "2026-12-28",
+  },
+
   "/track": {
     changeFrequency: "weekly",
     priority: 0.8,

@@ -36,6 +36,12 @@ export interface Corridor {
    * page must not call them "verified".
    */
   scheduleAsOf: string;
+  /**
+   * Official customs/postal authorities the lane cites for import rules and
+   * duties. Cited so an answer engine can point a reader to the source of the
+   * duty figures; each entry is a live official URL.
+   */
+  customsSources: readonly { name: string; url: string; what: string }[];
 }
 
 export const CORRIDORS: readonly Corridor[] = [
@@ -52,6 +58,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "Manifests close on Tuesday and Friday, so a cut-off is the deadline to aim for: a parcel packed after a window goes on a later manifest. Holding a second order for the same manifest only pays off if it is already on its way to the hub.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "GOV.UK — Import goods into the UK",
+        url: "https://www.gov.uk/import-goods-into-the-uk-step-by-step",
+        what: "the UK's import duty, VAT and licence rules for parcels",
+      },
+    ],
   },
   {
     slug: "ship-from-india-to-uae",
@@ -66,6 +79,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "A daily cut-off means there is no weekly batch to wait for. Consolidation pays off only if the second order reaches the hub within about a day of the first; otherwise ship the first parcel on its own.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "Dubai Customs",
+        url: "https://www.dubaicustoms.gov.ae/",
+        what: "the emirate's customs authority for the Dubai lane",
+      },
+    ],
   },
   {
     slug: "ship-from-india-to-singapore",
@@ -80,6 +100,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "The windows are at most two days apart, which makes holding a second order a poor trade: the storage time usually costs more than the freight it saves.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "Singapore Customs",
+        url: "https://www.customs.gov.sg/",
+        what: "GST, import duty and personal-shipment rules",
+      },
+    ],
   },
   {
     slug: "ship-from-india-to-germany",
@@ -94,6 +121,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "Two windows a week: plan to be ready before Wednesday or Saturday, and a parcel that misses a window joins the next manifest. With that gap, holding a second order for the same manifest is practical.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "German Customs (Zoll)",
+        url: "https://www.zoll.de/EN/Home/home_node.html",
+        what: "EU import duty and postal-consignment rules for Germany",
+      },
+    ],
   },
   {
     slug: "ship-from-india-to-usa",
@@ -108,6 +142,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "Tuesday and Thursday windows pair with a seven-to-nine-day transit. Duty is settled before dispatch, so the receiver is not asked to pay it on arrival.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "U.S. Customs and Border Protection",
+        url: "https://www.cbp.gov/trade/basic-import-export",
+        what: "US import rules and the 2025 de minimis changes",
+      },
+    ],
   },
   {
     slug: "ship-from-india-to-canada",
@@ -122,6 +163,13 @@ export const CORRIDORS: readonly Corridor[] = [
     cadence:
       "One window a week makes consolidation the default: aim to have orders at the hub before Thursday rather than paying a first-kilo rate per parcel. The hold option's free storage window is long enough to collect a batch.",
     scheduleAsOf: "2026-12-04",
+    customsSources: [
+      {
+        name: "Canada Border Services Agency",
+        url: "https://www.cbsa-asfc.gc.ca/import/menu-eng.html",
+        what: "duty and import rules for commercial goods into Canada",
+      },
+    ],
   },
 ];
 

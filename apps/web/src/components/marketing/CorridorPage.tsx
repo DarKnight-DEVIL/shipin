@@ -26,6 +26,7 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
             path,
             name: title,
             description: `ShipIN's ${corridor.route} lane: ${corridor.transit} door to door, dispatch cut-offs ${corridor.cutoff}, duties quoted before dispatch.`,
+            dateModified: corridor.scheduleAsOf,
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
@@ -121,6 +122,45 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
             International freight to {corridor.city} is quoted per consolidated
             manifest.
           </p>
+
+          <div className="mt-6 space-y-3">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Where the rules come from
+            </h3>
+            <ul className="list-disc space-y-2 pl-5 text-gray-700 dark:text-gray-300">
+              {corridor.customsSources.map((source) => (
+                <li key={source.url}>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    {source.name}
+                  </a>{" "}
+                  - {source.what}.
+                </li>
+              ))}
+            </ul>
+            <p className="text-gray-700 dark:text-gray-300">
+              Prohibited and restricted items are listed in the{" "}
+              <Link
+                href="/acceptable-use"
+                className="font-medium underline underline-offset-2"
+              >
+                Acceptable Use Policy
+              </Link>
+              , and the{" "}
+              <Link
+                href="/customs-duties"
+                className="font-medium underline underline-offset-2"
+              >
+                Customs &amp; Duties guide
+              </Link>{" "}
+              explains the DDP model and the 2025 US change. Rates and lists
+              change - confirm against the authority above at booking time.
+            </p>
+          </div>
         </section>
 
         <section className="mt-12 rounded-2xl border border-purple-200 bg-purple-50 p-6 dark:border-purple-900 dark:bg-purple-950/40">

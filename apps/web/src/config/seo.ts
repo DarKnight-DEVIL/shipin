@@ -22,9 +22,12 @@ import { siteConfig } from "@/config/site";
 /** Public routes a crawler may index, and the sitemap may advertise. */
 export const INDEXABLE_ROUTES = [
   "/",
+  "/about",
   // Public status page: indexable, because a customer searching "ShipIN status"
   // during an incident should land on it rather than on a stale forum post.
   "/status",
+  "/faq",
+
   "/track",
   "/privacy-policy",
   "/terms",

@@ -51,6 +51,8 @@ export default function LegalDocument({
           >
             {[
               { href: "/", label: "Home" },
+              { href: "/about", label: "About" },
+              { href: "/faq", label: "FAQ" },
               { href: "/pricing", label: "Pricing" },
               { href: "/calculator", label: "Cost calculator" },
               { href: "/track", label: "Track a shipment" },

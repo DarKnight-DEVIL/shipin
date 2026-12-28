@@ -13,6 +13,8 @@ import { CORRIDORS, corridorHref } from "@/config/corridors";
  */
 const FOOTER_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/about", label: "About" },
+  { href: "/faq", label: "FAQ" },
   { href: "/pricing", label: "Pricing" },
   { href: "/calculator", label: "Cost calculator" },
   { href: "/shoppre-alternative", label: "ShoppRe comparison" },
