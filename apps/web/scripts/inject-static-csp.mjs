@@ -82,9 +82,9 @@ const PAYPAL_ROUTES = [
  * Maps a built HTML file to the route it serves.
  *
  * The route is whatever follows the last directory that anchors the page tree, and
- * there are two of them: Next writes `.next/server/app/...` locally, and Vercel's own
- * builder writes `.next/output/...`. Reading only `app` produced
- * `/output/wallet/topup` for the Vercel layout, so the PayPal exemption missed and
+ * there are two of them: Next writes `.next/server/app/...` locally, and the
+ * Cloudflare/OpenNext builder writes `.next/output/...`. Reading only `app` produced
+ * `/output/wallet/topup` for the OpenNext layout, so the PayPal exemption missed and
  * that page was served the strict policy - which blocks the SDK's inline bootstrap.
  * Both anchors are therefore tried and the deeper one wins.
  */
@@ -134,11 +134,11 @@ export function strictScriptSrc(hashes) {
  * Every prerendered HTML file in the build output.
  *
  * Deliberately not a fixed path. Locally Next writes them to
- * the `.next/server/app` tree, and a Vercel build reported that directory as present
- * but empty - Vercel's own builder applies a config change this script cannot see,
- * and it laid the static output out differently. Searching the whole tree finds them
- * wherever they land; `cache` is skipped because it holds stale copies that are never
- * served.
+ * the `.next/server/app` tree, and a Cloudflare/OpenNext build reported that
+ * directory as present but empty - the builder applies a config change this script
+ * cannot see, and it laid the static output out differently. Searching the whole
+ * tree finds them wherever they land; `cache` is skipped because it holds stale
+ * copies that are never served.
  */
 function pages(dir, found = []) {
   for (const entry of readdirSync(dir)) {
