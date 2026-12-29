@@ -72,8 +72,8 @@ export function ensureAdminApp(): App {
 /**
  * Cloudflare Workers detection (the check Cloudflare itself recommends).
  * Under workerd only the REST transport works; on Node the default gRPC
- * transport stays exactly as it is, so the Vercel deployment - including the
- * money paths - keeps its transport across the migration.
+ * transport stays exactly as it is, so the Node deployment - including the
+ * money paths - keeps its transport.
  *
  * Re-exported from `lib/runtime.ts` so existing imports keep working.
  */

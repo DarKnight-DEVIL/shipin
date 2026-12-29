@@ -220,7 +220,7 @@ const summary = `${routes.length} route(s)${routes.length ? ` (${routes.join(", 
  * The other two are facts about THIS machine's build output. `PRERENDERED_APP_ROUTES`
  * follows whatever Next decided to prerender here, and the hashes are of bytes this
  * build emitted. CI and a laptop legitimately disagree, and failing on that - which
- * is what this gate did on the first Vercel deploy - blocks every deploy for a
+ * is what this gate did on the first deploy - blocks every deploy for a
  * difference that does not change behaviour.
  */
 const previousRoutes = readArray(previous, "DYNAMIC_APP_ROUTES");

@@ -159,7 +159,7 @@ const env = {
   // production, so without this every elevation is rejected and the cookie
   // authorizes nothing. E2E only — never set on a deployment.
   MFA_DENYLIST_OPTIONAL: "1",
-  // E2E: tell Next.js the base URL so sitemap.xml uses localhost instead of Vercel.
+  // E2E: tell Next.js the base URL so sitemap.xml uses localhost instead of the local build.
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
 };
 
@@ -216,7 +216,7 @@ if (signedIn) {
     E2E_SEED_MFA_PASSWORD: refundAdminPassword,
     E2E_REFUND_ADMIN_EMAIL: refundAdminEmail,
     E2E_REFUND_ADMIN_PASSWORD: refundAdminPassword,
-    // `.env.local` points APP_URL at the Vercel deployment. This run serves its
+    // `.env.local` points APP_URL at the local build. This run serves its
     // own build on localhost, so it claims that origin - which is also what the
     // password-reset and verification links are minted against.
     APP_URL: "http://localhost:3000",
@@ -288,6 +288,8 @@ const specs = [
   ...(signedIn
     ? [
         "tests/signed-in-smoke.spec.ts",
+        // First-visit dashboard tour, saved as seen, and replay from Shortcuts.
+        "tests/dashboard-tour.spec.ts",
         // Full refund chain: the only check that drives the real endpoints end
         // to end. It skips itself unless the fixture and TOTP above are set.
         "tests/admin-refund.spec.ts",

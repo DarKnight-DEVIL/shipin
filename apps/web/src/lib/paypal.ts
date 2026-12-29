@@ -190,7 +190,7 @@ export async function verifyPayPalWebhook(
     // That opt-in is ignored in production, deliberately. The flag exists to
     // make `next dev` usable, and the environment it protects against is the
     // one where a forged `PAYMENT.CAPTURE.COMPLETED` marks a request paid. One
-    // copied variable — from a local `.env` into a Vercel project, a Docker
+    // copied variable — from a local `.env` into a host, a Docker
     // `--env-file`, or a CI secrets paste — is all it would take, and nothing
     // in the request path would look wrong afterwards.
     const allowUnverified =

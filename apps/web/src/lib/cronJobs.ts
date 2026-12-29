@@ -120,7 +120,7 @@ export const CI_ONLY_SCHEDULES = {
     staleAfterMs: 48 * 60 * MINUTE,
   },
   // "synthetic-checkout-cron.yml" is deliberately absent: the workflow is
-  // manual-only since the Vercel staging deployment was retired. It would be
+  // manual-only since the staging deployment was retired. It would be
   // stale forever here, and the watchdog would re-dispatch it every run against
   // an environment that no longer exists. Add the entry back with its schedule.
   "perf-budget.yml": {

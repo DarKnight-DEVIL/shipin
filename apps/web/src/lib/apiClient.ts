@@ -85,7 +85,7 @@ const APP_CHECK_FAILED_CODE = "APP_CHECK_FAILED";
  * Statuses worth replaying once.
  *
  * 502/503/504 mean a gateway or upstream gave up before the handler ran, which
- * is the classic transient failure on Vercel. A 500 is deliberately excluded:
+ * is the classic transient failure on a serverless host. A 500 is deliberately excluded:
  * the handler ran and threw, so a replay would repeat the same bug.
  */
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);

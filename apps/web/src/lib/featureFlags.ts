@@ -4,9 +4,9 @@ import { getSharedRedisClient } from "./redisRateLimiter";
  * Runtime feature flags with an emergency kill switch.
  *
  * The gap this closes: every behaviour change was a deploy. A broken
- * notification channel or a mistyped broadcast audience needed a Vercel
- * rollback; now an admin turns the surface off in seconds and back on after
- * the fix, without shipping anything.
+ * notification channel or a mistyped broadcast audience needed a rollback;
+ * now an admin turns the surface off in seconds and back on after the fix,
+ * without shipping anything.
  *
  * Two layers, most specific wins:
  *   1. runtime switch  - Redis key `featureflags:<name>`; set by the admin

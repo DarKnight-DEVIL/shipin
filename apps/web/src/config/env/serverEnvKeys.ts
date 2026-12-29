@@ -5,7 +5,7 @@
  * is mocked wholesale in tests, so a test that needs the NAME LIST cannot import it
  * from there. Keeping the lists here means one definition, read by both the runtime
  * schema and `turboEnv.test.ts` - which exists because Turbo strips any variable it
- * is not told about, and the first Vercel build of the CSP work warned about exactly
+ * is not told about, and the first hosted build of the CSP work warned about exactly
  * that while still going green.
  */
 
