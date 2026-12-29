@@ -318,11 +318,9 @@ export function getAppCheckAlertTarget(): {
   return { configured: false, source: "none" };
 }
 
-/** The deployment name Discord should show; Vercel sets VERCEL_ENV. */
+/** The deployment name Discord should show. */
 function deploymentEnvironment(): string {
-  return (
-    process.env.VERCEL_ENV?.trim() || process.env.NODE_ENV?.trim() || "unknown"
-  );
+  return process.env.NODE_ENV?.trim() || "unknown";
 }
 
 export function buildAppCheckAlertPayload(

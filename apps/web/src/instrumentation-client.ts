@@ -36,22 +36,14 @@ if (!dsn) {
   Sentry.init({
     dsn,
     environment:
-      process.env.NEXT_PUBLIC_VERCEL_ENV === "production"
-        ? "production"
-        : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
-          ? "staging"
-          : "development",
+      process.env.NODE_ENV === "production" ? "production" : "development",
     // An empty-string variable counts as unset: `??` alone would ship "" as
-    // the release and split events across phantom releases. Vercel's injected
-    // commit SHA gives per-deploy grouping without operator config.
-    release:
-      process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
-      process.env.VERCEL_GIT_COMMIT_SHA ||
-      "local",
+    // the release and split events across phantom releases. CI inlines the
+    // commit SHA into NEXT_PUBLIC_SENTRY_RELEASE at build time.
+    release: process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() || "local",
     // Sample every trace locally (Sentry's own guidance: verify locally at
-    // 1.0) and start low in deployed environments.
-    tracesSampleRate:
-      process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? 0.1 : 1.0,
+    // 1.0) and start low in production.
+    tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
     attachStacktrace: true,
     // Session Replay: records the DOM so an error can be replayed as a video-
     // like session. Sentry's defaults keep this privacy-safe — all text and

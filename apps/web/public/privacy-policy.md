@@ -144,7 +144,6 @@ situations described afterwards.
 | **PayPal**                             | Payment processing (independent controller)        | Order IDs, amounts, the email you use to pay                                                                            |
 | **Meta** (WhatsApp Business API)       | Order status updates (opt-in only)                 | Phone number, message content                                                                                           |
 | **Cloudflare, Inc.**                   | Object storage (R2) and backups                    | Inspection photos and videos, shipment documents, nightly Firestore snapshots                                           |
-| **Vercel**                             | Hosting and analytics                              | Pages requested, request metadata (IP, user agent), aggregated analytics                                                |
 | **Sentry**                             | Error monitoring and privacy-masked session replay | Technical error data (message, stack trace, page URL, browser type); text, form inputs and media are masked or blocked  |
 | **Upstash Inc.**                       | Rate limiting and login-abuse protection           | Short-lived, hashed rate-limit counters keyed by IP address                                                             |
 | **Delivery carriers**                  | Shipping labels and delivery                       | Recipient name, address, phone - what the parcel must carry to reach you                                                |
@@ -196,11 +195,9 @@ Google API Services User Data Policy, including the Limited Use requirements.
 
 ## 8. Analytics and Session Replay
 
-We use **Vercel Analytics** and **Vercel Speed Insights** to understand how
-our service is used. These services collect anonymous, aggregated data such as
-page views, device type, country (derived from IP), and performance metrics.
-No personally identifiable information is shared with these services, and we
-do not export or independently store what they collect.
+We do not use third-party analytics. We may review aggregated, anonymised
+request counts from our hosting provider's logs, but no analytics service
+receives your browsing data.
 
 **Session replay.** To diagnose and fix errors, we use the session-replay
 feature of our error-monitoring provider (Sentry). A replay is a screen-like
@@ -261,7 +258,7 @@ service can run on, and what we hold is protected as described above.
 ## 11. International Data Transfers
 
 ShipIN is established in India and processes data there, on Google Cloud
-(Firestore) infrastructure. PayPal, Google, Meta, Cloudflare, Vercel, Sentry
+(Firestore) infrastructure. PayPal, Google, Meta, Cloudflare, Sentry
 and Upstash process payment, email, storage, hosting and monitoring data in
 their own regions under their own terms (see the Subprocessors page for each
 provider's data location and governing terms). If you are in the EEA or the UK

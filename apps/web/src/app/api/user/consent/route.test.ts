@@ -54,7 +54,7 @@ const request = (init?: { body?: unknown; headers?: Record<string, string> }) =>
 
 beforeEach(() => {
   // Forwarded metadata is recorded only in a declared proxy deployment.
-  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("TRUST_PROXY", "1");
   mocks.auth.mockReset().mockResolvedValue({ profile: { uid: "user-1" } });
   mocks.getUserConsentState.mockReset().mockResolvedValue({});
   mocks.getConsentLog.mockReset().mockResolvedValue([]);
@@ -197,12 +197,12 @@ describe("POST /api/user/consent", () => {
     });
   });
 
-  it("ignores a spoofed forwarded address when the platform supplies one", async () => {
+  it("ignores a spoofed forwarded address when the proxy supplies one", async () => {
     await POST(
       request({
         body: valid,
         headers: {
-          "x-vercel-forwarded-for": "198.51.100.9",
+          "x-real-ip": "198.51.100.9",
           "x-forwarded-for": "1.2.3.4",
           "cf-connecting-ip": "8.8.8.8",
         },

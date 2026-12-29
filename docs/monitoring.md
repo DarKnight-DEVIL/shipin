@@ -47,9 +47,9 @@ until the budget recovers.
 
 - `/api/health` — always 200; read the body (`status`, `crons.stale`,
   `mfaDenylist`, `rateLimiter`, Sentry boot diagnostics).
-- Sentry — issues per release (`VERCEL_GIT_COMMIT_SHA`), traces for latency.
+- Sentry — issues per release (`SENTRY_RELEASE`), traces for latency.
 - GitHub Actions run history + job summaries — cron outcomes.
-- Vercel Analytics / Speed Insights — audience and Core Web Vitals.
+- First-party request counters — page-level usage without third-party analytics.
 
 ## Log retention
 
@@ -57,7 +57,7 @@ What is kept, where, and for how long — reviewed whenever a log sink changes:
 
 | Sink | What it holds | Retention | Controlled by |
 | --- | --- | --- | --- |
-| Vercel runtime logs | Request logs, `console.*` output | Provider default (recent logs only; not queryable long-term) | Vercel plan |
+| Cloudflare Workers Logs | Request logs, `console.*` output | Short-lived by default; use Logpush for retention | Workers plan |
 | Sentry | Errors, traces, session replay off | 90 days (team default) — check the org settings when the plan changes | Sentry org |
 | Firestore `adminAuditLog` | Admin actions, immutable by rules | Indefinite — audit records are the accountability record, deletion is a compliance decision, not a storage one | This repo's rules |
 | Firestore `system/cronHeartbeats` | One doc per cron run | Indefinite (small); the watchdog reads freshness | This repo |

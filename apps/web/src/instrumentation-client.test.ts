@@ -28,7 +28,6 @@ describe("sentry.client.config", () => {
     mocks.sentry.init.mockReset();
     delete (globalThis as Record<string, unknown>)["__SENTRY_DISABLED__"];
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
-    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "");
     vi.stubEnv("NODE_ENV", "test");
   });
@@ -42,9 +41,9 @@ describe("sentry.client.config", () => {
     );
   });
 
-  it("calls init with production environment when VERCEL_ENV=production", async () => {
+  it("calls init with production environment when NODE_ENV=production", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
-    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
 
     await import("@/instrumentation-client");
 
@@ -69,7 +68,7 @@ describe("sentry.client.config", () => {
 
   it("adds Session Replay recording every session during validation", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.io/1");
-    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
 
     await import("@/instrumentation-client");
 

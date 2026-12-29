@@ -75,11 +75,11 @@ afterEach(() => {
   for (const key of [
     "APP_CHECK_ALERT_WEBHOOK_URL",
     "BREACH_ALERT_WEBHOOK_URL",
-    "VERCEL_ENV",
   ]) {
     if (originalEnv[key] === undefined) delete process.env[key];
     else process.env[key] = originalEnv[key];
   }
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -312,8 +312,8 @@ describe("buildAppCheckAlertPayload", () => {
     });
   });
 
-  it("names the deployment environment from VERCEL_ENV when present", () => {
-    process.env.VERCEL_ENV = "production";
+  it("names the deployment environment from NODE_ENV", () => {
+    vi.stubEnv("NODE_ENV", "production");
     const payload = buildAppCheckAlertPayload(
       {
         recentRejections: 30,

@@ -124,5 +124,5 @@ purge is cursor-based so a bad run cannot loop. Migrations refuse `--down`.
   compensating controls are the strict CSP (no attacker-controlled script) and
   HttpOnly cookies for the sessions that matter.
 - **WAF, service mesh, message queues, microservices** — one Next.js app on
-  Vercel has no fleet to protect and no queue workload; adding them would be
+  Cloudflare Workers has no fleet to protect and no queue workload; adding them would be
   architecture tourism (`PERFORMANCE.md` records the reasoning).

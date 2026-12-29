@@ -351,7 +351,6 @@ export async function GET() {
       release:
         process.env.SENTRY_RELEASE?.trim() ||
         process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||
-        process.env.VERCEL_GIT_COMMIT_SHA?.trim() ||
         "local",
       // Build-time fingerprint only. The auth token is never a Worker
       // secret or variable, so reading `process.env.SENTRY_AUTH_TOKEN` here

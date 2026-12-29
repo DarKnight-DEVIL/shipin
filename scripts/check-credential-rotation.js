@@ -15,29 +15,30 @@ function format(date) {
 const CREDENTIALS = [
   {
     name: "PAYPAL_CLIENT_SECRET",
-    usedBy: "Vercel production; PayPal REST OAuth and captures",
+    usedBy: "Cloudflare Workers production; PayPal REST OAuth and captures",
     cadenceDays: 90,
   },
   {
     name: "R2_ACCESS_KEY_ID",
-    usedBy: "Vercel production; uploads and presigned reads",
+    usedBy: "Cloudflare Workers production; uploads and presigned reads",
     cadenceDays: 90,
   },
   {
     name: "R2_SECRET_ACCESS_KEY",
-    usedBy: "Vercel production; uploads and presigned reads",
+    usedBy: "Cloudflare Workers production; uploads and presigned reads",
     cadenceDays: 90,
   },
   {
     name: "CRON_SECRET",
     usedBy:
-      "Vercel production; cron workflows (quote expiry, PayPal reconcile, retention purge)",
+      "Cloudflare Workers production; cron workflows (quote expiry, PayPal reconcile, retention purge)",
     cadenceDays: 90,
     lastRotated: new Date("2026-11-14"),
   },
   {
     name: "FIREBASE_ADMIN_PRIVATE_KEY",
-    usedBy: "Vercel production; staging E2E_FIREBASE_ADMIN_* secrets",
+    usedBy:
+      "Cloudflare Workers production; staging E2E_FIREBASE_ADMIN_* secrets",
     cadenceDays: 90,
   },
 ];

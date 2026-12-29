@@ -1,5 +1,8 @@
 gho# Runbook: Oracle Cloud migration (staged plan)
 
+> **Superseded**: production runs on Cloudflare Workers (ADR 0014). This
+> runbook is historical.
+
 The Vercel exit path decided in [ADR 0011](../adr/0011-vercel-exit-cloudflare-ruled-out-oracle-path.md),
 refined 2026-12-03: Oracle Cloud free tier (ARM VM), **Cloudflare in front**
 (free TLS/DDoS/WAF/edge cache), systemd + Caddy on Ubuntu 24.04. The app's

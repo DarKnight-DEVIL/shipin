@@ -20,7 +20,7 @@ rather than hand-waved.
 ## Trust boundaries
 
 ```
- Internet ──▶ Vercel edge ──▶ src/proxy.ts ──▶ Route handler ──▶ Firebase Admin / R2 / PayPal
+ Internet ──▶ Cloudflare edge ──▶ src/proxy.ts ──▶ Route handler ──▶ Firebase Admin / R2 / PayPal
                                  │                  │
                           rate limit, CORS,      requireCustomer (lib/auth.ts)
                           security headers,      or requireAdmin (lib/adminAuth.ts)
@@ -51,14 +51,14 @@ Four boundaries matter:
 | 5 | Stolen admin bearer token | Useless without the MFA elevation: TOTP/backup proof or the short-lived HttpOnly session (`src/lib/adminAuth.ts`, `src/lib/mfaSession.ts`) | An attacker with both the token *and* a live TOTP code in the same 30 s window |
 | 6 | Admin account takeover | Mandatory MFA, attempt lockout on TOTP verify, backup codes hashed, MFA secrets server-side only | Phishing the operator is the residual threat; no passkeys by decision |
 | 7 | Insider/mistaken admin action | Every admin state change is audited with actor + reason (`src/lib/adminAudit.ts`); money writes are transactional and idempotent | Single admin means no four-eyes control — accepted, single-operator shop |
-| 8 | Forged cron call (reconcile, sweep, purge) | HMAC over `timestamp + body` with `CRON_SECRET`; unset secret → 500, wrong → 401 (`src/lib/cronAuth.ts`) | Secret lives in GitHub secrets + Vercel env; rotation is operator work |
+| 8 | Forged cron call (reconcile, sweep, purge) | HMAC over `timestamp + body` with `CRON_SECRET`; unset secret → 500, wrong → 401 (`src/lib/cronAuth.ts`) | Secret lives in GitHub secrets + Worker secrets; rotation is operator work |
 | 9 | IDOR on requests, addresses, photos, notifications | Ownership nested under the caller; server-owned request state; per-request R2 authorisation (`src/lib/r2Access.ts`) | — |
 | 10 | Malicious upload (polyglot image, oversized) | Magic-byte signature check, size bounds, server-generated keys, short-lived presigned reads (`r2/upload`, `src/lib/r2UrlPolicy.ts`) | Content is served from R2, not executed; SVG uploads are not accepted |
 | 11 | SSRF via any "fetch this URL" feature | Egress guard: https-only, loopback/private/link-local and metadata refused (`src/lib/http.ts`) | Today every outbound URL is config-owned; the guard is for the day one becomes user-influenced |
 | 12 | Spreadsheet formula injection via CSV export | `=`, `+`, `-`, `@` prefixed on export (`admin/reports/[type]`) | — |
 | 13 | Credential stuffing / password spraying | Strict rate limiter on auth routes; HIBP breach check at signup/change (`password-leak-check`) | Credential rotation and Upstash limits are operator concerns |
 | 14 | Notification/announcement spam (self-inflicted or compromised admin) | Broadcast capped at 400 recipients per call, honours opt-outs, audited (`admin/notifications/broadcast`) | — |
-| 15 | Abuse of anonymous endpoints (`client-errors`, `csp-report`, `login-intent`) | Strict per-IP/subject limits; always-204 error collector bounded by zod | A determined DDoS is a Vercel/edge problem, not an application one |
+| 15 | Abuse of anonymous endpoints (`client-errors`, `csp-report`, `login-intent`) | Strict per-IP/subject limits; always-204 error collector bounded by zod | A determined DDoS is an edge problem, not an application one |
 | 16 | Supply chain (compromised dependency) | Exact version pinning, `dependency-gate.yml`, TruffleHog secret scan, weekly audits workflow | A 0-day in a dependency until patched; `npm audit --omit=dev` clean at last check |
 | 17 | Secret leakage from the deployment artifact | `.env*` excluded from the traced standalone output (`standalone-output-excludes.mjs`) | — |
 | 18 | Data exfiltration via Firestore client SDK | Rules tested per collection (119 emulator tests); legacy direct reads shrinking toward server-owned routes | Any future client-side collection needs rules written *with* the feature |
@@ -67,7 +67,7 @@ Four boundaries matter:
 
 ## What is explicitly out of scope
 
-- **DDoS at the edge** — absorbed by Vercel; application rate limits are for
+- **DDoS at the edge** — absorbed by Cloudflare; application rate limits are for
   abuse, not volumetric attack.
 - **Compromise of the cloud providers themselves** — Firebase, PayPal, R2.
   The mitigation is blast-radius design (least-privilege service account,

@@ -7,7 +7,7 @@ that applies to this codebase rather than in general.
 Three verdicts appear throughout, and the distinction is the useful part:
 
 - **Built** — we wrote it and it is the only implementation.
-- **Delegated** — a platform does it (Vercel, Firebase, Cloudflare). We choose
+- **Delegated** — a platform does it (Cloudflare, Firebase). We choose
   configuration, not mechanism.
 - **Not used** — deliberately absent, with the reason.
 
@@ -16,10 +16,9 @@ Three verdicts appear throughout, and the distinction is the useful part:
 ## 1. Compute, delivery and edge
 
 **Kubernetes — Not used.** Deployment is Cloudflare Workers (OpenNext). `next.config.ts`
-drops `output: "standalone"` when `VERCEL=1` so Vercel's own builder emits one
-function per route instead of running the traced tree as a single process. The
-standalone artefact exists for self-hosting and for `npm start`, and the E2E
-suite drives it (`scripts/e2e-local.mjs`). No cluster, no probes to misconfigure.
+always emits `output: "standalone"`; the standalone artefact is consumed by the
+Worker build, by self-hosting and by `npm start`, and the E2E suite drives it
+(`scripts/e2e-local.mjs`). No cluster, no probes to misconfigure.
 
 **Serverless compute — Delegated (Cloudflare Workers).** Consequences we design
 around rather than fight: no in-memory state survives an invocation, which is

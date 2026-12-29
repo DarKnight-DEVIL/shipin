@@ -54,7 +54,7 @@ The migration function should:
 ### Execution
 
 ```bash
-# On Vercel (or any Node.js environment)
+# Locally or in CI (any Node.js environment)
 npm run migrate
 ```
 

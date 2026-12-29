@@ -1,5 +1,8 @@
 # ShipIN Cloudflare Cutover — Remaining Checklist (as of 2026-12-11)
 
+> **Note**: production now runs on Cloudflare Workers (ADR 0014, deployed 2026-12-29).
+> Vercel references describe the retired cutover path.
+
 ## ✅ Already Done in Code (committed)
 
 | Item | What was changed | Status |

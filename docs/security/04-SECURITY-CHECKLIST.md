@@ -46,7 +46,7 @@ The pre-deployment and recurring checklist. Two kinds of item:
   browser session, never an automated one (`OPERATIONS.md` §4b).
 - [ ] **[operator]** `APP_CHECK_ENFORCEMENT=true` only after the site key is
   confirmed working; enforcement without a key locks every client out.
-- [ ] **[operator]** All secrets set in Vercel **and** GitHub secrets, none in
+- [ ] **[operator]** All secrets set in Worker secrets **and** GitHub secrets, none in
   the repo: Firebase Admin trio, PayPal id/secret/webhook id, R2 quartet,
   Resend key, Upstash pair, `MFA_SESSION_SECRET` (≥32 chars), `CRON_SECRET`
   (non-empty), `TRACKING_TOKEN_SECRET` (or documented fallback).

@@ -2,8 +2,8 @@
  * Shared (cross-instance) rate limiter backed by Upstash Redis.
  *
  * The existing in-memory limiter in rateLimiter.ts only counts requests
- * per Node.js process, so on Vercel (or any multi-instance deployment)
- * a client could spread its requests across many instances and bypass
+ * per Node.js process, so on any multi-instance deployment a client could
+ * spread its requests across many instances and bypass
  * the limit. This module stores counters in Redis so the limit holds
  * globally.
  *
@@ -24,8 +24,8 @@ import { childLogger } from "./logger";
  * Shared (cross-instance) rate limiter backed by Upstash Redis.
  *
  * The existing in-memory limiter in rateLimiter.ts only counts requests
- * per Node.js process, so on Vercel (or any multi-instance deployment)
- * a client could spread its requests across many instances and bypass
+ * per Node.js process, so on any multi-instance deployment a client could
+ * spread its requests across many instances and bypass
  * the limit. This module stores counters in Redis so the limit holds
  * globally.
  *
@@ -170,7 +170,7 @@ function resolveStoreOutageAlertUrl(): string | null {
 }
 
 function deploymentEnvironment(): string {
-  return process.env.VERCEL_ENV || process.env.NODE_ENV || "unknown";
+  return process.env.NODE_ENV || "unknown";
 }
 
 export interface StoreOutageAlertPayload {

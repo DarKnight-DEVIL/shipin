@@ -8,9 +8,6 @@
  * per request. The headers are therefore read only in a deployment that has
  * declared its trust boundary:
  *
- * - `VERCEL=1`: the platform overwrites `x-forwarded-for` and also sets
- *   `x-vercel-forwarded-for` and `x-real-ip`, so all three may be read. That
- *   variable is set by Vercel itself, not by this project.
  * - Under Cloudflare Workers (detected at runtime: workerd's user agent is
  *   `Cloudflare-Workers`), the edge overwrites `cf-connecting-ip` and appends
  *   the caller to `x-forwarded-for`, so both are read. This is the case that
@@ -53,7 +50,6 @@ function lastAddress(header: string | null): string | null {
  * log).
  */
 export function getClientIp(request: Request): string | null {
-  const onVercel = process.env.VERCEL === "1";
   const behindProxy = process.env.TRUST_PROXY === "1";
 
   if (isCloudflareWorkers()) {
@@ -62,19 +58,6 @@ export function getClientIp(request: Request): string | null {
 
     // Cloudflare appends the caller to this chain at its edge, so the nearest
     // hop is the trustworthy one.
-    return lastAddress(request.headers.get("x-forwarded-for"));
-  }
-
-  if (onVercel) {
-    const platformForwarded = firstAddress(
-      request.headers.get("x-vercel-forwarded-for")
-    );
-    if (platformForwarded) return platformForwarded;
-
-    const realIp = firstAddress(request.headers.get("x-real-ip"));
-    if (realIp) return realIp;
-
-    // Vercel overwrites this header at its edge, so the last hop is trustworthy.
     return lastAddress(request.headers.get("x-forwarded-for"));
   }
 
@@ -101,11 +84,10 @@ export function getClientIp(request: Request): string | null {
  * everyone. The symptom is mass 429s that look like an application bug, and no
  * request-path code can tell a human why.
  */
-export type ClientIpTrust = "cloudflare" | "vercel" | "proxy" | "none";
+export type ClientIpTrust = "cloudflare" | "proxy" | "none";
 
 export function getClientIpTrust(): ClientIpTrust {
   if (isCloudflareWorkers()) return "cloudflare";
-  if (process.env.VERCEL === "1") return "vercel";
   if (process.env.TRUST_PROXY === "1") return "proxy";
   return "none";
 }
@@ -125,7 +107,7 @@ export async function reportClientIpTrust(): Promise<ClientIpTrust> {
     // the logger is only needed on this one startup path.
     const { childLogger } = await import("./logger");
     childLogger({ service: "client-ip" }).warn(
-      "[clientIp] not on Cloudflare Workers, and neither VERCEL=1 nor TRUST_PROXY=1 is set, so every caller shares one rate-limit bucket. " +
+      "[clientIp] not on Cloudflare Workers, and TRUST_PROXY=1 is not set, so every caller shares one rate-limit bucket. " +
         "Set TRUST_PROXY=1 when a reverse proxy you control is the only path to this app (see DEPLOYMENT.md)."
     );
   }

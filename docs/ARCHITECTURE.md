@@ -356,7 +356,7 @@ No test count is recorded here on purpose — it changes with every commit. Gree
 
 ## Deployment
 
-Build target: `standalone` (Vercel optimal). Required build-time env vars are validated by `src/config/env/index.ts` — missing required vars fail the build immediately.
+Build target: `standalone` (used by the Worker build, Docker and `npm start`). Required build-time env vars are validated by `src/config/env/index.ts` — missing required vars fail the build immediately.
 
 ```
 

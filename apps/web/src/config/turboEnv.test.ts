@@ -3,7 +3,7 @@
 /**
  * Turbo strips any environment variable a task uses unless it is declared in
  * `turbo.json`. The failure is quiet and it lands on the deployment, not here: the
- * first Vercel build of the CSP work warned that `MONEY_MINOR_ONLY` and
+ * first hosted build of the CSP work warned that `MONEY_MINOR_ONLY` and
  * `APP_CHECK_ENFORCEMENT` "WILL NOT be available to your application" while the
  * build still went green, so the flags the server reads can differ between the build
  * and the run.
@@ -30,18 +30,11 @@ const sourceRoot = path.resolve(__dirname, "..");
  */
 const IGNORED = new Set([
   "NODE_ENV",
-  "VERCEL",
   "PORT",
   "HOSTNAME",
   "CI",
   "NEXT_RUNTIME",
   "npm_lifecycle_event",
-  // Set by the platform in the function environment regardless of this list; the
-  // build does not need them and Turbo must not be asked to pass them through.
-  "VERCEL_BRANCH_URL",
-  "VERCEL_ENV",
-  "VERCEL_PROJECT_PRODUCTION_URL",
-  "VERCEL_URL",
   // Set by the E2E runner, never present in a deployment.
   "FIRESTORE_EMULATOR_HOST",
 ]);

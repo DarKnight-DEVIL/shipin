@@ -49,7 +49,7 @@ export const OPTIONAL_SERVER_ENV: ReadonlySet<string> = new Set([
   // Without it client-side errors only reach logs, not Sentry.
   "NEXT_PUBLIC_SENTRY_DSN",
   // Shared release identifier between server and client events. Defaults to 'local'
-  // when unset; set to a commit SHA or Vercel deployment id in CI for per-release grouping.
+  // when unset; CI sets it to the commit SHA for per-release grouping.
   "NEXT_PUBLIC_SENTRY_RELEASE",
   "SENTRY_RELEASE",
 ]);

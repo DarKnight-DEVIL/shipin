@@ -4,7 +4,7 @@ How to change the data model, recover data, roll back a deploy, and know when
 the platform is unhealthy. Pair this with `DEPLOYMENT.md` (setup) and
 `SECURITY_AUDIT.md` (threat model).
 
-**Current stack:** Next.js 16 on Vercel, Firebase Auth + Firestore
+**Current stack:** Next.js 16 on Cloudflare Workers, Firebase Auth + Firestore
 (`firebase-admin`), Upstash Redis (rate limiting), Cloudflare R2 (files),
 PayPal (payments), Resend/Nodemailer + WhatsApp (notifications), Discord
 webhooks (alerting), Vercel Analytics/Speed Insights.

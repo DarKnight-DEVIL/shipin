@@ -60,11 +60,7 @@ if (dsn) {
       graphQL: { document: false, variables: false },
     },
     environment:
-      process.env.VERCEL_ENV === "production"
-        ? "production"
-        : process.env.VERCEL_ENV === "preview"
-          ? "staging"
-          : "development",
+      process.env.NODE_ENV === "production" ? "production" : "development",
     release: process.env.NEXT_PUBLIC_SENTRY_RELEASE ?? "local",
     // No tracing here yet: the edge runtime cannot reliably support the OpenTelemetry
     // metrics pipeline at 0.1 sample rate without impacting cold starts measurably.

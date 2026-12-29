@@ -32,8 +32,8 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace(/Z$/, "");
 if (!BUCKET) {
   mkdirSync(BACKUP_DIR, { recursive: true });
   /*
-   * A local export dies with the machine: on Cloud Run, Vercel or any
-   * container the filesystem is ephemeral, so this "backup" survives only
+   * A local export dies with the machine: on Cloud Run or any container
+   * the filesystem is ephemeral, so this "backup" survives only
    * until the next restart. Warn loudly, before the work — a cron log reader
    * should see why the export is not where a backup needs to be.
    */

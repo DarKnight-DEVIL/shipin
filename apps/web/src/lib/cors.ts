@@ -85,19 +85,13 @@ function appOrigins(): string[] {
  * browser sends `Origin` even on same-origin POSTs, and sign-in failed with
  * CORS_ORIGIN_NOT_ALLOWED.
  *
- * Vercel injects its hosts as system environment variables, so the exact
- * deployment origin is derived instead of guessed. Cloudflare does not inject
- * one, so a Workers deployment sets `DEPLOYMENT_URL` (see DEPLOYMENT.md).
- * Wildcarding `*.vercel.app` or `*.workers.dev` would accept every unrelated
- * project hosted there, which is not needed to fix preview sign-in.
+ * Cloudflare injects no host variable, so a Workers deployment sets
+ * `DEPLOYMENT_URL` (see DEPLOYMENT.md). Wildcarding `*.workers.dev` would
+ * accept every unrelated project hosted there, which is not needed to fix
+ * preview sign-in.
  */
 function deploymentOrigins(): string[] {
-  const hosts = [
-    process.env.DEPLOYMENT_URL,
-    process.env.VERCEL_URL,
-    process.env.VERCEL_BRANCH_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  ];
+  const hosts = [process.env.DEPLOYMENT_URL];
 
   return hosts
     .filter((host): host is string => Boolean(host))

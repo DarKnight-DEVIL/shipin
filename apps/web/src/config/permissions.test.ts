@@ -307,7 +307,6 @@ describe("authorization matrix", () => {
         new NextRequest(`https://shipin.test${url}`, {
           headers: {
             ...(auth ? { authorization: auth } : {}),
-            "x-vercel-forwarded-for": "203.0.113.7",
           },
         })
       );

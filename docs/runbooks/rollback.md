@@ -14,8 +14,8 @@ wrangler rollback <version-id> --name shipin-web
 Verify: `curl -s https://shipin-web.contact-shipin.workers.dev/api/health`
 returns HTTP 200, sign-in works, a sandbox payment completes.
 
-During the cutover week Vercel is the second rollback step: point DNS back and
-promote the last good Vercel deployment. After that week it is gone.
+The old Vercel deployment was kept only for the cutover week; Worker version
+rollback above is now the rollback path. Do not count on Vercel.
 
 ## Code rollback (when the bad change is also in `main`)
 

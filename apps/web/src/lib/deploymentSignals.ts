@@ -172,8 +172,7 @@ export async function readDeploymentSignals(): Promise<HealthPayload> {
     const boot = (globalThis as { __SHIPIN_SENTRY_BOOT__?: SentryBoot })
       .__SHIPIN_SENTRY_BOOT__;
 
-    // Same fallback chain as the endpoint, minus the Vercel variable this no
-    // longer deploys behind.
+    // Same fallback chain as the /api/health endpoint.
     const release =
       process.env.SENTRY_RELEASE?.trim() ||
       process.env.NEXT_PUBLIC_SENTRY_RELEASE?.trim() ||

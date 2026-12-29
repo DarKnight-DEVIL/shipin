@@ -20,7 +20,7 @@ Firebase-authenticated customer portal and an MFA-protected admin console.
 | Storage | Amazon S3 / Cloudflare R2 (presigned uploads) |
 | Email | Resend with SMTP fallback |
 | Messaging | WhatsApp Cloud API |
-| Observability | `/api/health` probe, Discord webhook alerts, Vercel Analytics / Speed Insights |
+| Observability | `/api/health` probe, Discord webhook alerts, Sentry |
 | Tests | Vitest 5 + Testing Library, Playwright (E2E) |
 
 ## Project layout
@@ -163,7 +163,7 @@ Quality bar for changes: `npx tsc --noEmit`, `npm run lint` (0 errors), `npm tes
 
 ## Deployment
 
-Deployed on Vercel. Set every server variable above in the project environment (plus
-`UPSTASH_REDIS_REST_URL`/`TOKEN`, and `APP_CHECK_ALERT_WEBHOOK_URL` if the App Check
-spike alert should reach a Discord channel). Build with `npm run build`, then start with
-`npm start` — it runs the traced standalone server, and takes its port from `PORT`.
+Deployed on Cloudflare Workers. Set every server variable above as Worker secrets
+(`wrangler secret put <NAME> --name shipin-web` from `apps/web`); see `DEPLOYMENT.md`
+for the exact list and the CI deploy workflow. Build with `npm run build` for the
+standalone Node server (`npm start`), or `npm run cf:deploy` for the Worker.

@@ -180,11 +180,9 @@ export function resolveOutboundAlertWebhookUrl(): string | null {
 const EMBED_COLOR = 0xff6b1a;
 const ALERT_TIMEOUT_MS = 5000;
 
-/** The deployment name Discord should show; Vercel sets VERCEL_ENV. */
+/** The deployment name Discord should show. */
 function deploymentEnvironment(): string {
-  return (
-    process.env.VERCEL_ENV?.trim() || process.env.NODE_ENV?.trim() || "unknown"
-  );
+  return process.env.NODE_ENV?.trim() || "unknown";
 }
 
 export interface OutboundAlertPayload {

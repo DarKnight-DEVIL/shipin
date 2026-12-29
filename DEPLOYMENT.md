@@ -173,7 +173,9 @@ reason it expired.
 ### Pre-deploy checks
 
 These are deliberately not CI steps: each needs production credentials that CI
-does not hold. Run them before promoting a deploy.
+does not hold. The one exception is the authorized-domains check, which gains a
+CI step once the Workload Identity Federation provider below is wired. Run the
+rest before promoting a deploy.
 
 1. **App Check is actually on.** Production must set
    `NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY` and `APP_CHECK_ENFORCEMENT=true`.
@@ -247,15 +249,16 @@ does not hold. Run them before promoting a deploy.
    E2E suite. If the app has really moved, update that constant first; the
    authorized-domains script reads the same line.
 3. **Firebase authorized domains.** Google sign-in only works on hosts listed in
-   Firebase Auth. Run `npm run check:authorized-domains` with the production
-   `FIREBASE_ADMIN_PROJECT_ID` / `FIREBASE_ADMIN_CLIENT_EMAIL` /
-   `FIREBASE_ADMIN_PRIVATE_KEY` and confirm the canonical host appears. The
-   script mints a Google access token from that service account, which is why it
-   is a pre-deploy step rather than a workflow.
-4. **Turbo remote cache (optional, CI speed).** Create a Vercel token scoped
-   to the team (Vercel dashboard -> Settings -> Tokens) and add it as the
-   repository secrets `TURBO_TOKEN` and `TURBO_TEAM`. CI's turbo steps read
-   them; unset secrets leave CI on local caching with no behaviour change.
+   Firebase Auth. Run `npm run check:authorized-domains` and confirm the canonical
+   host (the `SITE_URL_FALLBACK` origin in `packages/config/src/site.ts`, the
+   Cloudflare Workers host) appears. The script gets its token from
+   `FIREBASE_ACCESS_TOKEN`, else `gcloud auth print-access-token`; the project
+   from `FIREBASE_PROJECT_ID` / `GCLOUD_PROJECT`, else the gcloud default. On
+   Windows it calls the `gcloud.cmd` shim. Unset credentials still exit 0 with a
+   "Skipped" line; the CI step closes that gap once the WIF provider below is
+   wired. Vercel is being retired: `shipin-psi.vercel.app` stays authorized only
+   until cutover, then remove it (Console, or the PATCH in "Firebase Auth on
+   preview deployments" below).
 5. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
    configured (Discord, 2026-12-03; delivery verified with a test post): a
    failed scheduled job posts there and writes a job summary. A run with the
@@ -293,6 +296,100 @@ does not hold. Run them before promoting a deploy.
    The rest reuse the staging secrets the refund smoke already uses
    (`E2E_STAGING_URL`, the staging service account triple, the App Check debug
    token, `E2E_FIREBASE_API_KEY`, `E2E_FIREBASE_APP_ID`).
+
+### Activating the CI gate for authorized domains
+
+The `Verify Firebase authorized domains contract` step in `ci.yml` does nothing
+until a Workload Identity Federation (WIF) provider exists. With the repository
+variable below unset, the Google auth step is skipped, the check prints
+`Skipped:` and exits 0, and CI stays green; fork PRs take the same path because
+repository variables do not reach forks. To turn the step into a real gate:
+
+1. In the `shipin-9576a` project, create the WIF pool, the GitHub OIDC provider,
+   the service account and the impersonation binding with the commands in "WIF
+   setup commands" below. The attribute condition limits tokens to this
+   repository only. Do not set `--allowed-audiences`: Google's default audience
+   matches the token audience the auth action sends.
+2. Set the **repository variable** (Settings → Secrets and variables → Actions →
+   Variables) `FIREBASE_WIF_PROVIDER` to
+   `projects/<project-number>/locations/global/workloadIdentityPools/shipin-github/providers/shipin-repo`.
+
+#### WIF setup commands
+
+Run these once in Google Cloud Shell or any shell signed in with `gcloud auth
+login` as a project Owner. The pool and provider IDs are fixed values used by
+`ci.yml`; the service account email
+`firebase-auth-domains-reader@shipin-9576a.iam.gserviceaccount.com` is also
+hard-coded in the auth step.
+
+```sh
+PROJECT_ID="shipin-9576a"
+POOL_ID="shipin-github"
+PROVIDER_ID="shipin-repo"
+SA_EMAIL="firebase-auth-domains-reader@${PROJECT_ID}.iam.gserviceaccount.com"
+REPO="DarKnight-DEVIL/shipin"
+
+PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
+
+# The action uses the Security Token Service and IAM Credentials APIs.
+gcloud services enable sts.googleapis.com iamcredentials.googleapis.com \
+  --project="${PROJECT_ID}"
+
+# 1. Workload Identity pool.
+gcloud iam workload-identity-pools create "${POOL_ID}" \
+  --project="${PROJECT_ID}" \
+  --location="global" \
+  --display-name="GitHub Actions (ShipIN)" \
+  --description="GitHub Actions OIDC for DarKnight-DEVIL/shipin"
+
+# 2. GitHub OIDC provider. Attribute condition: this repository only.
+#    Do not pass --allowed-audiences: Google's default audience matches the
+#    action's default token audience.
+gcloud iam workload-identity-pools providers create-oidc "${PROVIDER_ID}" \
+  --project="${PROJECT_ID}" \
+  --location="global" \
+  --workload-identity-pool="${POOL_ID}" \
+  --display-name="ShipIN repository" \
+  --issuer-uri="https://token.actions.githubusercontent.com/" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == '${REPO}'"
+
+# 3. Dedicated service account for the CI check.
+gcloud iam service-accounts create firebase-auth-domains-reader \
+  --project="${PROJECT_ID}" \
+  --display-name="Firebase authorized domains reader (CI)"
+
+# 4. Read-only access to the Firebase Auth config: roles/firebaseauth.viewer
+#    includes firebaseauth.configs.get, the permission that the Identity
+#    Toolkit method identitytoolkit.projects.getConfig requires.
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="roles/firebaseauth.viewer"
+
+# 5. Let only identities from this repository in the pool impersonate it.
+gcloud iam service-accounts add-iam-policy-binding "${SA_EMAIL}" \
+  --project="${PROJECT_ID}" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/attribute.repository/${REPO}"
+
+# Print the value for the repository variable FIREBASE_WIF_PROVIDER.
+echo "projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}"
+```
+
+Optional hardening: Google recommends numeric IDs in the attribute condition
+(`assertion.repository_id` and `assertion.repository_owner_id`), because a
+renamed repository name can be claimed again. Get them with
+`gh api repos/DarKnight-DEVIL/shipin --jq .id` and
+`gh api users/DarKnight-DEVIL --jq .id`, then change the condition with
+`gcloud iam workload-identity-pools providers update-oidc`. The binding above
+uses `attribute.repository`, so keep `attribute.repository=assertion.repository`
+in the mapping if you switch the condition to IDs.
+
+On the next run the step exchanges the OIDC token for a short-lived access token
+and checks the project's authorized domains against the canonical host read from
+`SITE_URL_FALLBACK`. CI sets no `NEXT_PUBLIC_APP_URL` override, so the host
+checked is always the code fallback, the post-Vercel Workers host. A missing
+host now fails CI instead of printing `Skipped:`.
 
 ### Staging environment
 
@@ -344,10 +441,8 @@ explicit rather than wildcarded:
   with `APP_ALLOWED_ORIGINS` (comma-separated) instead of editing code; the
   variable is optional and unset by default.
 - **Deployment hosts need no code edit.** The allowlist is extended at runtime
-  with `DEPLOYMENT_URL` (set it to the host the build runs on) and, for the
-  rollback week, from the Vercel system variables `VERCEL_URL`,
-  `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`. That is deliberately
-  not a `*.workers.dev` or `*.vercel.app` wildcard, which would trust every
+  with `DEPLOYMENT_URL` (set it to the host the build runs on). That is
+  deliberately not a `*.workers.dev` wildcard, which would trust every
   unrelated project hosted there. Note that `NEXT_PUBLIC_APP_URL` stays the
   canonical domain on a preview, so links in emails sent from it still point at
   production.
@@ -384,18 +479,19 @@ Which flows need the preview host authorized:
 | Email-verification links | No — `NEXT_PUBLIC_APP_URL` stays canonical, so links point at production. Only a preview that overrides `NEXT_PUBLIC_APP_URL` needs its own host, otherwise `sendEmailVerification` fails with `auth/unauthorized-continue-uri` |
 | CORS, rate limiting, the App Check header | No — handled per request |
 
-Every Vercel deployment gets its own host
-(`shipin-psi-<hash>-<team>.vercel.app`), and the authorized-domain list holds
-exact hostnames: **there is no wildcard entry**, and `*.vercel.app` would be
-wrong anyway because it would authorize every unrelated project on that domain.
-Authorizing each commit URL is therefore not practical.
+Every Cloudflare Workers preview deployment gets its own host
+(`shipin-psi-<hash>-<team>.cloudflare-workers.app` or similar, depending on
+the preview setup), and the authorized-domain list holds
+exact hostnames: **there is no wildcard entry**, and `*.workers.dev` would
+be wrong anyway because it would authorize every unrelated project hosted
+there. Authorizing each commit URL is therefore not practical.
 
-**Use the branch alias instead.** Vercel keeps
-`shipin-psi-git-<branch>-<team>.vercel.app` stable across deployments of a
-branch, so it only has to be added once:
+**Use the branch alias instead.** Cloudflare Workers keeps a branch alias
+stable across deployments when the worker hostname is used, so it only has to be
+added once:
 
-1. Vercel → Project → Domains: copy the `git-<branch>` domain for the branch
-   used for auth QA.
+1. Cloudflare dashboard → Project → Domains: copy the preview worker
+   hostname used for auth QA.
 2. Firebase Console → project `shipin-9576a` → Authentication → Settings →
    Authorized domains → **Add domain**.
 3. Enter the **bare hostname**: no scheme, no path, no port.
@@ -541,15 +637,13 @@ The app writes one JSON line per entry to stdout, and `warn`/`error` to stderr
 can never overwrite `level`, `message` or `timestamp`. Nothing needs configuring for
 the app to run; this is only about being able to query those lines afterwards.
 
-**On Vercel (the deployment that exists).** Vercel captures stdout, and its own log
-view is the first place to look. That view is short-lived, so for retention or search
-use a **Vercel Log Drain** (Pro feature) pointed at whichever sink you prefer - Axiom,
-Better Stack, Grafana Cloud Loki. All of them read newline-delimited JSON without a
-parser, which is why the logger emits that rather than free text.
+**On Cloudflare Workers.** Workers Logs capture stdout; use Logpush for retention
+or search (point it at whichever sink you prefer - Axiom, Better Stack, Grafana
+Cloud Loki). All of them read newline-delimited JSON without a parser, which is
+why the logger emits that rather than free text.
 
-There is no self-hosted shipper in this repository: a Vector-plus-Loki stack was tried
-and removed, because nothing here runs in containers and it could never see Vercel's
-function logs anyway. Alerting does not depend on it either - `/api/health` plus the
+There is no self-hosted shipper in this repository: nothing here runs in
+containers. Alerting does not depend on it either - `/api/health` plus the
 mandatory alert webhook (`docs/OPERATIONS.md` §4) is the path that reaches a human.
 
 **If you ever containerise.** Add a shipper back at that point, not before: point it at

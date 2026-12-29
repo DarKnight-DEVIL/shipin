@@ -13,7 +13,6 @@ policy's sharing table is a disclosure gap — the three move together.
 
 | Vendor | Relationship | DPA status | Action needed |
 |---|---|---|---|
-| Vercel | Processor (rollback host, being removed) | DPA published, **plan-gated** | Gone when the project is deleted (ADR 0014) |
 | Google (Firebase/GCP) | Processor (auth, DB, App Check, SMTP) | **Incorporated** into GCP terms | None — applies by use |
 | PayPal | **Independent controller** | N/A — own privacy policy governs | None |
 | Meta (WhatsApp) | Independent controller | Own solution terms | None |
@@ -23,19 +22,12 @@ policy's sharing table is a disclosure gap — the three move together.
 
 ## Per-vendor detail
 
-### Vercel — hosting, edge, analytics
+### Vercel — retired
 
-- DPA: <https://vercel.com/legal/dpa> (checked 2026-12-03).
-- **Applies to Enterprise and Pro plans** and forms part of the Enterprise
-  Terms. On the Hobby (free) plan the DPA does not formally attach.
-- Binding when the customer enters the agreement; SCCs are deemed signed by
-  entering it.
-- Subprocessor changes: list updated at security.vercel.com; change notices
-  only reach subscribers who email privacy@vercel.com.
-- **Action:** leaving rather than upgrading. Production moved to Cloudflare
-  Workers (ADR 0014), whose self-serve DPA covers hosting. Vercel stays only
-  as the rollback host for the cutover week; when the project is deleted this
-  row and the Vercel entry on `/subprocessors` come out together.
+Vercel is no longer a subprocessor. Production runs on Cloudflare Workers
+(ADR 0014); the Vercel project is retained only as a rollback host and will
+be deleted. The DPA and subprocessor entry will be removed once deletion is
+confirmed.
 
 ### Google — Firebase Authentication, Firestore, App Check, Gmail SMTP relay
 

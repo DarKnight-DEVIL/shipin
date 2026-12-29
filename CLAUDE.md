@@ -16,8 +16,8 @@ Before non-trivial work, also read `AGENTS.md` and `docs/PLAYBOOK.md`. The playb
 - **Email**: Firebase Admin SDK (server-side) + Resend (for customer emails)
 - **PDF Generation**: react-pdf/renderer and jspdf (client-side)
 - **3D/Animations**: three.js (dashboard globe, dynamically imported), Framer Motion (page transitions), Motion
-- **UI Components**: Lucide React (icons), Sonner (toasts), yet-another-react-lightbox (gallery)
-- **Analytics**: none in-app (Vercel Analytics was removed with the host; Cloudflare Web Analytics is the option if page views are wanted)
+- **UI Components**: Lucide React (icons), Sonner (toasts), yet-another-react-lightbox (gallery), driver.js (first-visit dashboard tour)
+- **Analytics**: none in-app (Cloudflare Web Analytics is the option if page views are wanted)
 
 ## Development Commands
 

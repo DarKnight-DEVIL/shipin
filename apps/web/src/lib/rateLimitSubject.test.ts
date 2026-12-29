@@ -40,8 +40,8 @@ afterEach(() => {
 
 describe("rateLimitSubject", () => {
   it("keys an anonymous request by the trusted client address", () => {
-    vi.stubEnv("VERCEL", "1");
-    const request = requestWith({ "x-vercel-forwarded-for": "203.0.113.9" });
+    vi.stubEnv("TRUST_PROXY", "1");
+    const request = requestWith({ "x-real-ip": "203.0.113.9" });
 
     expect(rateLimitSubject(request)).toEqual({
       key: "203.0.113.9",
@@ -60,8 +60,8 @@ describe("rateLimitSubject", () => {
   });
 
   it("gives each verified account its own bucket", async () => {
-    vi.stubEnv("VERCEL", "1");
-    const shared = { "x-vercel-forwarded-for": "203.0.113.9" };
+    vi.stubEnv("TRUST_PROXY", "1");
+    const shared = { "x-real-ip": "203.0.113.9" };
     // A token is base64url, so the sub is read the way a verifier would.
     const verify = async (token: string) => {
       const [, payload] = token.split(".");
@@ -105,7 +105,7 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
   });
 
   it("meters each account separately behind one shared address", async () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     setBearerVerifierForTests(async (token) => {
       const [, payload] = token.split(".");
       const decoded = JSON.parse(
@@ -119,7 +119,7 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
     const limiter = new InMemoryRateLimiter(policy(2));
     const as = (sub: string) =>
       requestWith({
-        "x-vercel-forwarded-for": "203.0.113.9",
+        "x-real-ip": "203.0.113.9",
         authorization: `Bearer ${fakeToken({ sub })}`,
       });
 
@@ -133,14 +133,14 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
   });
 
   it("gives an unverifiable token the address budget, not a budget of its own", async () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     // The verifier refuses every token, as Firebase would for a forged one.
     setBearerVerifierForTests(async () => null);
 
     const limiter = new InMemoryRateLimiter(policy(1));
     const rotating = (index: number) =>
       requestWith({
-        "x-vercel-forwarded-for": "203.0.113.9",
+        "x-real-ip": "203.0.113.9",
         authorization: `Bearer ${fakeToken({ sub: `forged${index}` })}`,
       });
 
@@ -155,13 +155,13 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
   });
 
   it("does not let a verified account reset its budget by changing address", async () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     setBearerVerifierForTests(async () => "userOne");
 
     const limiter = new InMemoryRateLimiter(policy(2));
     const fromAddress = (address: string) =>
       requestWith({
-        "x-vercel-forwarded-for": address,
+        "x-real-ip": address,
         authorization: `Bearer ${fakeToken({ sub: "userOne" })}`,
       });
 
@@ -173,13 +173,13 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
   });
 
   it("verifies a token once, then reuses the identity", async () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     const verify = vi.fn(async () => "userOne");
     resetRateLimitSubjectCacheForTests();
 
     const request = () =>
       requestWith({
-        "x-vercel-forwarded-for": "203.0.113.9",
+        "x-real-ip": "203.0.113.9",
         authorization: `Bearer ${fakeToken({ sub: "userOne" })}`,
       });
 
@@ -192,7 +192,7 @@ describe("InMemoryRateLimiter with authenticated subjects", () => {
   });
 
   it("evicts one old entry at capacity instead of clearing every cached identity", async () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     resetRateLimitSubjectCacheForTests();
 
     const verify = vi.fn(async (token: string) =>

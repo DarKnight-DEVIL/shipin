@@ -10,8 +10,8 @@ const ANALYZE = process.env.ANALYZE === "true";
 
 // Firebase's auth helper (the /__/auth handler and iframe that complete
 // popup and redirect sign-ins) lives on <project>.firebaseapp.com. Hosted
-// anywhere else — Vercel included — the browser partitions that third-party
-// storage, the helper's result never reaches the page, and sign-in returns
+// anywhere else, the browser partitions that third-party storage, the
+// helper's result never reaches the page, and sign-in returns
 // to the app silently signed out (getRedirectResult resolves null). Proxying
 // /__/auth through this app makes the helper same-origin, which is Firebase's
 // documented fix for apps not served by Firebase Hosting:
@@ -21,10 +21,11 @@ const FIREBASE_PROJECT =
 
 /**
  * The project declared in `.firebaserc` — the same default `firebase deploy`
- * and the emulator scripts use. Consulted only for a production build outside
- * Vercel: a check build (turbo task in a sandbox) carries no deployment
- * environment, while a Vercel deployment must supply its own. `next build` runs
- * with cwd = apps/web, so the repo root is two levels up.
+ * and the emulator scripts use. Consulted only when a production build has no
+ * `NEXT_PUBLIC_FIREBASE_PROJECT_ID`: a check build (turbo task in a sandbox)
+ * carries no deployment environment, while a real deployment supplies its
+ * own. `next build` runs with cwd = apps/web, so the repo root is two levels
+ * up.
  */
 function repoFirebaseProject(): string | null {
   try {
@@ -44,13 +45,11 @@ function repoFirebaseProject(): string | null {
 
 // A production build without any project id would silently proxy the auth
 // helper to a hardcoded project — sign-in would fail, or complete against the
-// wrong project, with nothing visibly wrong until a customer tried it. A Vercel
-// deployment missing the variable is a configuration error and must fail here;
-// only an env-less check build may fall back to the repo's declared project.
+// wrong project, with nothing visibly wrong until a customer tried it. An
+// env-less check build may fall back to the repo's declared project (and warn);
+// a real deployment must set `NEXT_PUBLIC_FIREBASE_PROJECT_ID`.
 const REPO_FIREBASE_PROJECT =
-  process.env.NODE_ENV === "production" &&
-  !FIREBASE_PROJECT &&
-  !process.env.VERCEL
+  process.env.NODE_ENV === "production" && !FIREBASE_PROJECT
     ? repoFirebaseProject()
     : null;
 
@@ -85,14 +84,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SENTRY_SOURCE_MAPS_ENABLED:
       process.env.SENTRY_AUTH_TOKEN?.trim() ? "1" : "",
   },
-  // Vercel builds Next.js itself and runs one function per route, so it must
-  // not get standalone output. Standalone is for the targets that run a single
-  // traced Node server — the Docker image and `npm start` — and emitting it for
-  // Vercel too made the deployment one generic `index` function executing the
-  // traced tree, which crashed on a runtime `require()` of jose's ESM entry
-  // (jwks-rsa, pulled in by firebase-admin). Vercel sets VERCEL=1 in its build
-  // environment; see scripts/prepare-standalone.mjs, which skips itself there.
-  output: process.env.VERCEL ? undefined : "standalone",
+  // Every target — the OpenNext Worker build, the Docker image and `npm start`
+  // — runs the traced standalone tree, so it is always emitted; see
+  // scripts/prepare-standalone.mjs, which makes that tree serveable.
+  output: "standalone",
   // The tracer follows filesystem reads in server code, so local run artefacts
   // end up in the standalone tree (coverage/ alone is 13 MB) and from there in
   // anything built out of it. Keys are route globs and '*' matches every route.

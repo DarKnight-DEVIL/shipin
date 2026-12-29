@@ -5,11 +5,8 @@ const originalEnv = process.env.APP_ALLOWED_ORIGINS;
 const originalAppUrl = process.env.APP_URL;
 const originalPublicAppUrl = process.env.NEXT_PUBLIC_APP_URL;
 const originalFirebaseProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-const originalVercelEnv = {
-  VERCEL_URL: process.env.VERCEL_URL,
-  VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
-  VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
-};
+const originalDeploymentUrl = process.env.DEPLOYMENT_URL;
+const HOST = "https://shipin-web.contact-shipin.workers.dev";
 
 function restoreEnv(key: string, value: string | undefined) {
   if (value === undefined) {
@@ -21,9 +18,9 @@ function restoreEnv(key: string, value: string | undefined) {
 
 // The deployment origin is configuration, not code. These tests set APP_URL the
 // way a deployment does, which is also the regression test for the old
-// hard-coded `shipin-psi.vercel.app` entry.
+// hard-coded production host entry.
 beforeEach(() => {
-  process.env.APP_URL = "https://shipin-psi.vercel.app";
+  process.env.APP_URL = HOST;
   process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = "shipin-9576a";
   delete process.env.NEXT_PUBLIC_APP_URL;
 });
@@ -33,21 +30,19 @@ afterEach(() => {
   restoreEnv("APP_URL", originalAppUrl);
   restoreEnv("NEXT_PUBLIC_APP_URL", originalPublicAppUrl);
   restoreEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", originalFirebaseProjectId);
-  for (const [key, value] of Object.entries(originalVercelEnv)) {
-    restoreEnv(key, value);
-  }
+  restoreEnv("DEPLOYMENT_URL", originalDeploymentUrl);
 });
 
 describe("isAllowedOrigin", () => {
   it("allows the origin configured in APP_URL", () => {
-    expect(isAllowedOrigin("https://shipin-psi.vercel.app")).toBe(true);
+    expect(isAllowedOrigin(HOST)).toBe(true);
   });
 
   it("follows a domain move without a code change", () => {
     process.env.APP_URL = "https://shipin.example.com";
 
     expect(isAllowedOrigin("https://shipin.example.com")).toBe(true);
-    expect(isAllowedOrigin("https://shipin-psi.vercel.app")).toBe(false);
+    expect(isAllowedOrigin(HOST)).toBe(false);
   });
 
   it("also honours NEXT_PUBLIC_APP_URL", () => {
@@ -156,74 +151,6 @@ describe("explicit subdomain wildcard", () => {
   });
 });
 
-describe("Vercel preview deployments", () => {
-  beforeEach(() => {
-    delete process.env.VERCEL_URL;
-    delete process.env.VERCEL_BRANCH_URL;
-    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  });
-
-  it("allows the origin of the deployment the process runs on", () => {
-    // Generated per preview build; the browser sends it as Origin on
-    // same-origin POSTs, so without this every preview sign-in is 403.
-    process.env.VERCEL_URL = "shipin-psi-k3j9x2-darkn.vercel.app";
-
-    expect(isAllowedOrigin("https://shipin-psi-k3j9x2-darkn.vercel.app")).toBe(
-      true
-    );
-  });
-
-  it("allows the branch alias of the deployment", () => {
-    process.env.VERCEL_BRANCH_URL =
-      "shipin-psi-git-feat-login-darkn.vercel.app";
-
-    expect(
-      isAllowedOrigin("https://shipin-psi-git-feat-login-darkn.vercel.app")
-    ).toBe(true);
-  });
-
-  it("allows the production domain Vercel reports", () => {
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "shipin-preview.example.com";
-
-    expect(isAllowedOrigin("https://shipin-preview.example.com")).toBe(true);
-  });
-
-  it("normalises a host that arrives with a protocol or trailing slash", () => {
-    process.env.VERCEL_URL = "https://Shipin-Psi-AbC12-darkn.vercel.app/";
-
-    expect(isAllowedOrigin("https://shipin-psi-abc12-darkn.vercel.app")).toBe(
-      true
-    );
-  });
-
-  it("still rejects other Vercel projects when nothing is configured", () => {
-    // Deliberately not a `*.vercel.app` wildcard: any project deployed there
-    // would otherwise be trusted by the API.
-    expect(isAllowedOrigin("https://some-other-app-abc123.vercel.app")).toBe(
-      false
-    );
-  });
-
-  it("does not accept a lookalike suffix for the deployment host", () => {
-    process.env.VERCEL_URL = "shipin-psi-k3j9x2-darkn.vercel.app";
-
-    expect(
-      isAllowedOrigin("https://shipin-psi-k3j9x2-darkn.vercel.app.evil.com")
-    ).toBe(false);
-  });
-
-  it("echoes the deployment origin in CORS headers", () => {
-    process.env.VERCEL_URL = "shipin-psi-k3j9x2-darkn.vercel.app";
-    const headers = getCorsHeaders(
-      "https://shipin-psi-k3j9x2-darkn.vercel.app"
-    );
-
-    expect(headers["Access-Control-Allow-Origin"]).toBe(
-      "https://shipin-psi-k3j9x2-darkn.vercel.app"
-    );
-  });
-});
-
 describe("Cloudflare deployment host", () => {
   beforeEach(() => {
     delete process.env.DEPLOYMENT_URL;
@@ -244,6 +171,37 @@ describe("Cloudflare deployment host", () => {
 
     expect(isAllowedOrigin("https://shipin-web.example.workers.dev")).toBe(
       true
+    );
+  });
+
+  it("normalises a host that arrives with a protocol or trailing slash", () => {
+    process.env.DEPLOYMENT_URL = "https://Shipin-Web-Example.workers.dev/";
+
+    expect(isAllowedOrigin("https://shipin-web-example.workers.dev")).toBe(
+      true
+    );
+  });
+
+  it("still rejects other workers.dev hosts", () => {
+    // Deliberately not a `*.workers.dev` wildcard: any other Worker would
+    // otherwise be trusted by the API.
+    expect(isAllowedOrigin("https://some-other-app.workers.dev")).toBe(false);
+  });
+
+  it("does not accept a lookalike suffix for the deployment host", () => {
+    process.env.DEPLOYMENT_URL = "shipin-web.example.workers.dev";
+
+    expect(
+      isAllowedOrigin("https://shipin-web.example.workers.dev.evil.com")
+    ).toBe(false);
+  });
+
+  it("echoes the deployment origin in CORS headers", () => {
+    process.env.DEPLOYMENT_URL = "shipin-web.example.workers.dev";
+    const headers = getCorsHeaders("https://shipin-web.example.workers.dev");
+
+    expect(headers["Access-Control-Allow-Origin"]).toBe(
+      "https://shipin-web.example.workers.dev"
     );
   });
 });

@@ -23,7 +23,6 @@ describe("getClientIp", () => {
     expect(
       getClientIp(
         requestWith({
-          "x-vercel-forwarded-for": "203.0.113.7",
           "x-real-ip": "198.51.100.7",
           "x-forwarded-for": "1.2.3.4, 10.0.0.2",
         })
@@ -31,29 +30,8 @@ describe("getClientIp", () => {
     ).toBeNull();
   });
 
-  it("uses the platform header on Vercel, which a client cannot forge", () => {
-    vi.stubEnv("VERCEL", "1");
-
-    expect(
-      getClientIp(
-        requestWith({
-          "x-vercel-forwarded-for": "203.0.113.7",
-          "x-forwarded-for": "198.51.100.1",
-        })
-      )
-    ).toBe("203.0.113.7");
-  });
-
-  it("falls back to x-real-ip on Vercel", () => {
-    vi.stubEnv("VERCEL", "1");
-
-    expect(getClientIp(requestWith({ "x-real-ip": "198.51.100.7" }))).toBe(
-      "198.51.100.7"
-    );
-  });
-
   it("takes the last hop of x-forwarded-for, never the client-supplied first one", () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
 
     expect(
       getClientIp(
@@ -81,8 +59,7 @@ describe("getClientIp", () => {
 
   it("uses cf-connecting-ip on Cloudflare Workers", () => {
     // Production runs on Workers. Without this branch every request shared a
-    // single rate-limit bucket, because no Vercel or proxy variable is set
-    // there.
+    // single rate-limit bucket, because no proxy variable is set there.
     onWorkers();
 
     expect(
@@ -124,25 +101,25 @@ describe("getClientIp", () => {
     ).toBe("10.0.0.2");
   });
 
-  it("ignores an empty platform header and keeps looking", () => {
-    vi.stubEnv("VERCEL", "1");
+  it("ignores an empty x-real-ip and falls back to x-forwarded-for", () => {
+    vi.stubEnv("TRUST_PROXY", "1");
 
     expect(
       getClientIp(
         requestWith({
-          "x-vercel-forwarded-for": "   ",
-          "x-real-ip": "198.51.100.7",
+          "x-real-ip": "   ",
+          "x-forwarded-for": "198.51.100.1, 198.51.100.7",
         })
       )
     ).toBe("198.51.100.7");
   });
 
   it("trims whitespace around the address", () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
 
-    expect(
-      getClientIp(requestWith({ "x-vercel-forwarded-for": " 203.0.113.7 " }))
-    ).toBe("203.0.113.7");
+    expect(getClientIp(requestWith({ "x-real-ip": " 198.51.100.7 " }))).toBe(
+      "198.51.100.7"
+    );
   });
 
   it("returns null when no address header is present", () => {
@@ -151,12 +128,6 @@ describe("getClientIp", () => {
 });
 
 describe("client IP trust", () => {
-  it("names Vercel as the trust boundary when the platform sets VERCEL", () => {
-    vi.stubEnv("VERCEL", "1");
-
-    expect(getClientIpTrust()).toBe("vercel");
-  });
-
   it("names Cloudflare Workers as the trust boundary", () => {
     onWorkers();
 
