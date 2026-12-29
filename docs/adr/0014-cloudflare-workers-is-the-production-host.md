@@ -22,15 +22,15 @@ host. Vercel has been retired; the repository no longer references it.
 
 Repo-side effects:
 
-- `@vercel/analytics` and `@vercel/speed-insights` are removed. They posted to
-  `/_vercel/*` endpoints that do not exist on Workers — dead requests with no
-  data behind them.
+- Third-party analytics (`@vercel/analytics`, `@vercel/speed-insights`) were
+  removed. They posted to endpoints that do not exist on Workers — dead
+  requests with no data behind them.
 - `src/lib/cors.ts` accepts `DEPLOYMENT_URL`. Cloudflare injects no host
   variable, so the worker names its own origin.
 - `SITE_URL_FALLBACK` (`@shipin/config`) points at the Worker host, so a build
   without `NEXT_PUBLIC_APP_URL` does not emit canonicals and a sitemap on a
   host that is about to be deleted.
-- `apps/web/vercel.json` is deleted.
+
 - `.github/workflows/cloudflare-deploy.yml` deploys `main` to Workers. Deploys
   were manual `wrangler deploy` runs before this; a host with no pipeline is
   not a migration.
@@ -61,7 +61,8 @@ These do not block a code deploy.
   dropping it when upstream fixes protobufjs.
 - The CPU cap on the free plan is 10 ms per request. The React-PDF invoice
   routes are the ones that compute; measure them before relying on free tier.
-- Rollback is a DNS move back plus `vercel promote`, valid for one week.
+- Rollback is a DNS move back plus a Worker version promotion, valid for one
+  week.
 
 ## Related
 

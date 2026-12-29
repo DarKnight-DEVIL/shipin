@@ -74,7 +74,9 @@ The report count is lower than the original 13 reports from a single landing-pag
 
 2. **Our own sink (`JsonLd.tsx`)**: `dangerouslySetInnerHTML` with hand-built string needs a named policy (`trusted-types shipin-jsonld`) and `createHTML()`.
 
-3. **Third-party SDKs**: PayPal, reCAPTCHA, Firebase Auth and Vercel Analytics are outside our control. Each would need its own policy name allowlisted with `'allow-duplicates'`, or an accepted exception.
+3. **Third-party SDKs**: PayPal, reCAPTCHA, Firebase Auth
+   are outside our control. Each would need its own policy name
+   allowlisted with `'allow-duplicates'`, or an accepted exception.
 
 4. **A `trusted-types` allowlist**: Naming exactly those policies, plus the decision about `'allow-duplicates'`.
 
