@@ -596,9 +596,9 @@ instruments nothing, when a page has no `<head>`, or when a page's own inline sc
 is not covered by a hash — that last one is checked by re-reading the file, because a
 gap there shows up as one blocked script on one page in one browser and nowhere else.
 
-Both copies of the HTML are instrumented: `.next/server/app` (what Vercel serves) and
-the traced standalone tree (what `npm start` serves). Measured: instrumenting only the
-first left the standalone path on the permissive policy.
+Both copies of the HTML are instrumented: `.next/server/app` (what the Node server
+serves) and the traced standalone tree (what `npm start` serves). Measured: instrumenting
+only the first left the standalone path on the permissive policy.
 
 **Pages that load the PayPal SDK are the exception, and it is a real weakening.**
 `/payment/[id]`, `/requests/[id]` and `/requests/[id]/invoice`
