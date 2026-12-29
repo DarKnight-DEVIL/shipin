@@ -41,6 +41,7 @@ export const metadata: Metadata = {
 import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
 import TrackShell from "./TrackShell";
+import PublicChrome from "@/components/marketing/PublicChrome";
 
 export default function TrackPage() {
   return (
@@ -59,7 +60,12 @@ export default function TrackPage() {
           ]),
         ]}
       />
-      <TrackShell />
+      <PublicChrome
+        title="Track your shipment"
+        description="Enter the ShipIN tracking ID from your confirmation email to see the latest status and checkpoints. You can paste the whole tracking link if you have it."
+      >
+        <TrackShell />
+      </PublicChrome>
     </>
   );
 }

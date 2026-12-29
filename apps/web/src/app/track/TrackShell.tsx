@@ -29,43 +29,36 @@ export default function TrackShell() {
   }
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-6 py-16">
-      <div className="w-full max-w-xl">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-white">Track Your Shipment</h1>
-
-          <p className="mt-3 text-slate-400">
-            Enter your ShipIN Tracking ID to view the latest shipment status.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleTrack}
-          className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-        >
-          <label className="block text-sm font-medium text-slate-300 mb-2">
-            ShipIN Tracking ID
-          </label>
-
-          <input
-            // A stable name, so the field is addressable by autofill, screen
-            // readers and the E2E suite (`input[name="trackingId"]`).
-            name="trackingId"
-            autoComplete="off"
-            value={trackingId}
-            onChange={(e) => setTrackingId(e.target.value)}
-            placeholder="SHP-XXXXXXXXXXXXXXXX"
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-4 font-mono text-white outline-none focus:border-purple-500"
-          />
-
-          <button
-            type="submit"
-            className="mt-4 w-full rounded-xl bg-purple-600 px-5 py-4 font-semibold text-white transition hover:bg-purple-700"
-          >
-            Track Shipment
-          </button>
-        </form>
+    <form
+      onSubmit={handleTrack}
+      className="mkt-track__form"
+      aria-label="Track a shipment"
+    >
+      <div className="mkt-field">
+        <label htmlFor="tracking-id" className="mkt-label">
+          ShipIN Tracking ID
+        </label>
+        <p id="tracking-id-hint" className="mkt-hint">
+          Find it in your order confirmation or tracking email. You can paste
+          the whole tracking link if you have it.
+        </p>
+        <input
+          // A stable name, so the field is addressable by autofill, screen
+          // readers and the E2E suite (`input[name="trackingId"]`).
+          id="tracking-id"
+          name="trackingId"
+          autoComplete="off"
+          aria-describedby="tracking-id-hint"
+          value={trackingId}
+          onChange={(e) => setTrackingId(e.target.value)}
+          placeholder="SHP-XXXXXXXXXXXXXXXX"
+          className="mkt-input mkt-track__input"
+        />
       </div>
-    </div>
+
+      <button type="submit" className="mkt-btn mkt-btn--primary">
+        Track Shipment
+      </button>
+    </form>
   );
 }

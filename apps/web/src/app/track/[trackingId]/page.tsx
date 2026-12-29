@@ -36,6 +36,7 @@ export const metadata: Metadata = {
 };
 
 import TrackingShell from "./TrackingShell";
+import PublicChrome from "@/components/marketing/PublicChrome";
 
 /**
  * Tracking result page.
@@ -44,5 +45,12 @@ import TrackingShell from "./TrackingShell";
  */
 
 export default function TrackingResultPage() {
-  return <TrackingShell />;
+  return (
+    <PublicChrome
+      title="Shipment tracking"
+      description="Live status, milestones and carrier updates for this parcel."
+    >
+      <TrackingShell />
+    </PublicChrome>
+  );
 }
