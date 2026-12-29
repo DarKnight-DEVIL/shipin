@@ -53,6 +53,12 @@ const ShipmentCard = dynamic(
   }
 );
 
+const DashboardTour = dynamic(
+  () => import("@/components/dashboard/DashboardTour"),
+  { ssr: false }
+);
+
+import { replayDashboardTour } from "@/components/dashboard/dashboard-tour-events";
 import { SHORTCUTS } from "@/components/dashboard/helpers";
 import GettingStarted from "@/components/dashboard/GettingStarted";
 import { useDashboardOverview } from "@/features/users/hooks/useDashboardOverview";
@@ -129,6 +135,7 @@ export default function DashboardPage() {
 
   return (
     <div className="app-page">
+      <DashboardTour />
       <header
         className="dash-in mb-7 flex flex-wrap items-end justify-between gap-4"
         style={{ "--i": 0 } as CSSProperties}
@@ -143,13 +150,11 @@ export default function DashboardPage() {
 
         <Link
           href="/requests/new"
+          data-tour="new-request"
           className="app-btn app-btn-primary app-btn-lg"
         >
           <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
-          <span className="roll">
-            <span>New request</span>
-            <span aria-hidden="true">New request</span>
-          </span>
+          <span>New request</span>
         </Link>
       </header>
 
@@ -181,7 +186,10 @@ export default function DashboardPage() {
         </section>
       )}
 
-      <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div
+        className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4"
+        data-tour="metrics"
+      >
         {visibleMetrics.map((metric, i) => (
           <MetricCard
             key={metric.id}
@@ -205,6 +213,7 @@ export default function DashboardPage() {
         <section
           className="dash-in min-w-0 lg:col-span-2"
           style={{ "--i": 6 } as CSSProperties}
+          data-tour="recent-requests"
         >
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="app-section-title">Recent requests</h2>
@@ -283,8 +292,17 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <section>
-            <h2 className="app-section-title mb-3">Shortcuts</h2>
+          <section data-tour="shortcuts">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 className="app-section-title">Shortcuts</h2>
+              <button
+                type="button"
+                onClick={replayDashboardTour}
+                className="-mr-2.5 inline-flex items-center gap-1 px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--accent)]"
+              >
+                Replay tour
+              </button>
+            </div>
             <div className="dash-card p-1.5">
               {SHORTCUTS.map((item) => (
                 <Link

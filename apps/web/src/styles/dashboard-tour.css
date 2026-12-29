@@ -1,0 +1,140 @@
+/*
+ * driver.js popover styling for the dashboard tour.
+ *
+ * driver.js renders its popover as a sibling of the app root, outside
+ * `.shipin-app`, so the app tokens are not in scope. The colour custom
+ * properties below mirror app-theme.css for the default (light) theme, and
+ * `.dark` holds the dark theme values.
+ */
+
+.driver-popover.shipin-tour {
+  --tour-bg: #ffffff;
+  --tour-border: #d6ccbc;
+  --tour-text: #1c1814;
+  --tour-muted: #6b6358;
+  --tour-hover-border: #b9ab96;
+  --tour-hover-bg: #f1ece3;
+  --tour-next-hover: #ea580c;
+  max-width: 340px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--tour-border);
+  border-radius: 16px;
+  background: var(--tour-bg);
+  color: var(--tour-text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 24px 64px rgba(28, 24, 20, 0.22);
+}
+
+.dark .driver-popover.shipin-tour {
+  --tour-bg: #141211;
+  --tour-border: #3d362d;
+  --tour-text: #f6f0e6;
+  --tour-muted: #b3a999;
+  --tour-hover-border: #5a5145;
+  --tour-hover-bg: rgba(246, 240, 230, 0.08);
+  --tour-next-hover: #ff8a3d;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.driver-popover.shipin-tour .driver-popover-title {
+  font-family:
+    var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--tour-text);
+}
+
+.driver-popover.shipin-tour .driver-popover-description {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--tour-muted);
+}
+
+.driver-popover.shipin-tour .driver-popover-close-btn {
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--tour-muted);
+  font-size: 20px;
+}
+
+.driver-popover.shipin-tour .driver-popover-close-btn:hover,
+.driver-popover.shipin-tour .driver-popover-close-btn:focus-visible {
+  color: var(--tour-text);
+}
+
+.driver-popover.shipin-tour .driver-popover-footer {
+  margin-top: 16px;
+  gap: 10px;
+}
+
+.driver-popover.shipin-tour .driver-popover-progress-text {
+  color: var(--tour-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-popover.shipin-tour .driver-popover-footer-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--tour-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tour-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.driver-popover.shipin-tour .driver-popover-footer-btn:hover,
+.driver-popover.shipin-tour .driver-popover-footer-btn:focus-visible {
+  border-color: var(--tour-hover-border);
+  background: var(--tour-hover-bg);
+}
+
+.driver-popover.shipin-tour .driver-popover-next-btn {
+  border-color: #ff6b1a;
+  background: #ff6b1a;
+  color: #1a0b02;
+}
+
+.driver-popover.shipin-tour .driver-popover-next-btn:hover,
+.driver-popover.shipin-tour .driver-popover-next-btn:focus-visible {
+  border-color: var(--tour-next-hover);
+  background: var(--tour-next-hover);
+  color: #1a0b02;
+}
+
+.driver-popover.shipin-tour .driver-popover-footer-btn:focus-visible,
+.driver-popover.shipin-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid #ff6b1a;
+  outline-offset: 2px;
+}
+
+/* driver.js paints the arrow white; match the popover surface in each theme.
+   Each side class keeps three borders transparent, so only the solid edge is
+   recoloured. */
+.driver-popover.shipin-tour .driver-popover-arrow-side-top {
+  border-top-color: var(--tour-bg);
+}
+.driver-popover.shipin-tour .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--tour-bg);
+}
+.driver-popover.shipin-tour .driver-popover-arrow-side-left {
+  border-left-color: var(--tour-bg);
+}
+.driver-popover.shipin-tour .driver-popover-arrow-side-right {
+  border-right-color: var(--tour-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.shipin-tour,
+  .driver-popover.shipin-tour * {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
