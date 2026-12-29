@@ -137,10 +137,9 @@ export const PROCESSING_REGISTER: Record<
     lawfulBasis: LAWFUL_BASES.LEGITIMATE_INTERESTS,
     purposes: ["Service improvement", "Error diagnosis and reliability"],
     // No third-party analytics product is loaded: there is no page-view or
-    // performance tracker in the app (no @vercel/analytics, no Speed Insights).
-    // What observes the service is error monitoring (Sentry) and the hosting
-    // platform's aggregate request logs, so there is no analytics profile to
-    // retain.
+    // performance tracker in the app. What observes the service is error
+    // monitoring (Sentry) and the hosting platform's aggregate request logs,
+    // so there is no analytics profile to retain.
     retentionPeriod: "No analytics profile is retained",
     retentionDays: 0,
     thirdParties: [

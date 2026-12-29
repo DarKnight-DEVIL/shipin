@@ -7,7 +7,7 @@ the platform is unhealthy. Pair this with `DEPLOYMENT.md` (setup) and
 **Current stack:** Next.js 16 on Cloudflare Workers, Firebase Auth + Firestore
 (`firebase-admin`), Upstash Redis (rate limiting), Cloudflare R2 (files),
 PayPal (payments), Resend/Nodemailer + WhatsApp (notifications), Discord
-webhooks (alerting), Vercel Analytics/Speed Insights.
+webhooks (alerting).
 
 ---
 
@@ -243,7 +243,7 @@ record the run in the incident log with the exact script version and commit.
 | Firebase Auth users | included in Firestore exports of the Auth tenant; configure Auth export in console | infra |
 | Cloudflare R2 objects | R2 versioning / lifecycle replication | infra |
 | Code | GitHub (`main` is always deployable) | dev |
-| Secrets | Vercel environment variables + password manager | infra |
+| Secrets | Worker secrets + password manager | infra |
 | Upstash Redis | **not backed up by design** — ephemeral counters only | — |
 
 PayPal remains the source of truth for captured payments; Firestore only
@@ -341,16 +341,17 @@ is not a backup.
 
 ## 3. Rollback
 
-**Code deploys are the cheap case.** Vercel keeps every immutable build, so a
+**Code deploys are the cheap case.** Cloudflare keeps every deployed version, so a
 rollback is a promotion, not a rebuild — typically under a minute and with no
 DNS change.
 
 ### Application rollback (fastest)
 
 ```bash
-vercel rollback                     # promote the previous production deployment
-vercel ls shipin                    # or pick a specific deployment
-vercel promote <deployment-url>     # promote an older one explicitly
+wrangler rollback --name shipin-web          # back to the previous version
+wrangler deployments list --name shipin-web  # see what shipped, newest first
+wrangler versions list --name shipin-web     # pick an older version
+wrangler rollback <version-id> --name shipin-web
 ```
 
 Verify afterwards: `curl -s https://shipin-web.contact-shipin.workers.dev/api/health` returns
@@ -382,8 +383,7 @@ run against rules that reject its writes.
 `firestore.indexes.json` is the only place a composite index is declared.
 `npm run check:firestore-indexes` fails CI when a query needs an index that is
 not declared there, and rejects entries Firestore would refuse at deploy time
-(a one-field "composite" index, an index nothing queries). The declarations are
-not shipped by the app deploy: Vercel builds the Next.js app and never touches
+(a one-field "composite" index, an index nothing queries). The declarations are not shipped by the app deploy: Cloudflare builds the Next.js app and never touches
 the Firebase project.
 
 A query whose index is missing does not degrade — Firestore rejects it with
@@ -399,9 +399,9 @@ not instant, so run this ahead of the deployment window rather than during it.
 
 ### Environment variables
 
-Changing a Vercel env var requires a redeploy to take effect. Record the
-previous values before changing them (Vercel shows history per variable), and
-prefer adding a new variable over mutating a live one.
+Changing a Worker secret requires a redeploy to take effect. Record the
+previous values before changing them, and prefer adding a new variable over
+mutating a live one.
 
 ### Data migrations are not rolled back
 
@@ -416,10 +416,10 @@ A code rollback does **not** undo a backfill. Therefore:
 
 | Symptom | Action |
 |---|---|
-| Errors after deploy, data intact | `vercel rollback`, then fix forward |
+| Errors after deploy, data intact | `wrangler rollback`, then fix forward |
 | New code wrote bad data | Rollback + restore the latest snapshot (Spark has no PITR) |
 | Health `degraded` | Read the response body: recent limiter errors, a store-less production boot (`RATE_LIMIT_STORE_OPTIONAL=1`), or App Check enforced without a site key. Requests are still served — the limiter fails **open** — so check the Upstash status page and the Discord alerts, and fix the configuration |
-| `/api/health` does not answer 200 | The deployment itself is unavailable (boot crash or platform outage): `vercel logs shipin --since 30m`, then `vercel rollback`. There is no `unhealthy` body state to look for — see §4 |
+| `/api/health` does not answer 200 | The deployment itself is unavailable (boot crash or platform outage): `wrangler tail --name shipin-web`, then `wrangler rollback`. There is no `unhealthy` body state to look for — see §4 |
 | Rules reject legitimate writes | Roll back `firestore.rules` alone |
 
 ---
@@ -626,7 +626,7 @@ on degradation. Configure the UptimeRobot monitor as type **Keyword**,
 keyword `healthy`, alert when the keyword does **not** exist: the healthy body
 contains `"status":"healthy"`, and every degraded or failed response omits it.
 
-Point it at the canonical Vercel host (§ `DEPLOYMENT.md` → Domains and
+Point it at the canonical host (§ `DEPLOYMENT.md` → Domains and
 origins), not the Firebase aliases.
 
 ### Alerts still missing (backlog)
@@ -707,7 +707,7 @@ These are the gaps that the Discord alert alone will not catch. Add in this orde
    construction: the approval only ever happens on the sandbox domain, which a
    live order cannot be approved on.
 
-   It is **manual dispatch only** now. It used to run nightly against the Vercel
+   It is **manual dispatch only** now. It used to run nightly against the
    staging deployment, which was retired with the move to Cloudflare: the product
    has no customers, so a second full stack protected no data while writing real
    sandbox orders and Firestore fixtures — and it silently went stale, so the

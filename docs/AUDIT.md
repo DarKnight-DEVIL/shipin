@@ -101,7 +101,7 @@ needed: the script merges its own env over the job env, so the job-level
 
 (The one failing spec in my dev run was `sitemap-check.spec.ts` asserting
 `<loc>http://localhost:3000/</loc>`. That is not a bug: I invoked Playwright directly, so
-`NEXT_PUBLIC_APP_URL` still pointed at Vercel. Under `test:e2e:local` the origin is
+`NEXT_PUBLIC_APP_URL` still pointed at the old host. Under `test:e2e:local` the origin is
 rewritten correctly — once §2.2 is fixed.)
 
 ### 2.3 P1 — admin list endpoints read whole collections, with no pagination anywhere
