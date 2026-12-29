@@ -27,9 +27,16 @@ if ! (cd "$root" && npm run lint 2>&1 | tail -5); then
 fi
 
 # --- Static CSP ---
-echo "pre-push: running check:static-csp..." >&2
-if ! (cd "$root/apps/web" && npm run check:static-csp 2>&1 | tail -5); then
-  fail "check:static-csp failed"
+# check:static-csp verifies the CSP injection in the build output. On a fresh
+# checkout without a prior build, .next/server does not exist, so skip the
+# check and warn instead of failing.
+if [ -d "$root/apps/web/.next/server" ]; then
+  echo "pre-push: running check:static-csp..." >&2
+  if ! (cd "$root/apps/web" && npm run check:static-csp 2>&1 | tail -5); then
+    fail "check:static-csp failed"
+  fi
+else
+  echo "pre-push: skipping check:static-csp (no .next/server build output; run 'npm run build' to enable)" >&2
 fi
 
 exit 0
