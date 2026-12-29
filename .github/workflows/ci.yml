@@ -48,12 +48,12 @@ jobs:
   lint-and-typecheck:
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
-    # Turbo remote cache: unset secrets render as empty strings and turbo
-    # falls back to local caching, so this is inert until the operator
-    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+    # `id-token: write` lets the job request a GitHub OIDC token for Workload
+    # Identity Federation. It is unused until FIREBASE_WIF_PROVIDER is set
+    # (DEPLOYMENT.md -> Activating the CI gate for authorized domains).
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -86,8 +86,25 @@ jobs:
       - name: Test the pre-commit hook
         run: sh scripts/test-pre-commit-hook.sh
 
+      # Firebase sign-in fails on hosts missing from the authorized-domains list.
+      # The check needs a Google token from Workload Identity Federation; while
+      # FIREBASE_WIF_PROVIDER is unset the auth step is skipped and the check
+      # prints "Skipped:" and exits 0, so forks stay green. Setup: DEPLOYMENT.md.
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        id: gcp-auth
+        if: vars.FIREBASE_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          token_format: access_token
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: firebase-auth-domains-reader@shipin-9576a.iam.gserviceaccount.com
+
       - name: Verify Firebase authorized domains contract
         run: npm run check:authorized-domains
+        env:
+          # Empty when the auth step did not run, so the check skips and exits 0.
+          FIREBASE_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          FIREBASE_PROJECT_ID: shipin-9576a
 
       - name: TypeScript check
         run: npm run typecheck
@@ -150,13 +167,6 @@ jobs:
   build-and-budget:
     name: Build & Bundle Budget
     runs-on: ubuntu-latest
-    # Turbo remote cache: unset secrets render as empty strings and turbo
-    # falls back to local caching, so this is inert until the operator
-    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
-
     needs: lint-and-typecheck
     steps:
       - name: Checkout
@@ -339,15 +349,10 @@ jobs:
     name: E2E Smoke Tests
     runs-on: ubuntu-latest
     needs: [lint-and-typecheck]
-    # Turbo remote cache: unset secrets render as empty strings and turbo
-    # falls back to local caching, so this is inert until the operator
-    # creates a Vercel token scoped to the team (see DEPLOYMENT.md).
     env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
       # Optional: point E2E at a live staging environment by setting the
       # E2E_STAGING_URL repository secret. There is no staging environment today
-      # (the Vercel one was retired); see DEPLOYMENT.md → Staging environment for
+      # (the old staging deployment was retired); see DEPLOYMENT.md → Staging environment for
       # what setting one back up takes. Unset, the staging steps below skip.
       E2E_STAGING_URL: ${{ secrets.E2E_STAGING_URL }}
       # Only non-credential control values stay at job level: step `if:`

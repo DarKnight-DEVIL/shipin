@@ -4,7 +4,7 @@ name: Deploy to Cloudflare Workers
 #
 # Until this workflow existed, production was whatever someone typed into
 # `wrangler deploy` on their machine - no record of the commit that shipped.
-# Now `main` deploys the same way Vercel used to: after CI, from a commit.
+# Now `main` deploys after CI, from a commit.
 #
 # Needs repository secrets:
 #   CLOUDFLARE_API_TOKEN           Workers Scripts:Edit + R2 Edit for the account
