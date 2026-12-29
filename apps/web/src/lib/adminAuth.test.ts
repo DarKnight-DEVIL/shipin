@@ -94,7 +94,10 @@ let requireAdmin: typeof import("./adminAuth").requireAdmin;
 const UID = "admin-1";
 
 function request(headers: Record<string, string> = {}): Request {
-  return new Request("https://shipin-psi.vercel.app/api/admin/x", { headers });
+  return new Request(
+    "https://shipin-web.contact-shipin.workers.dev/api/admin/x",
+    { headers }
+  );
 }
 
 function bearer(headers: Record<string, string> = {}): Request {

@@ -28,7 +28,7 @@ describe("InMemoryRateLimiter", () => {
 
   beforeEach(() => {
     // Forwarded headers are read only in a declared proxy deployment.
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("TRUST_PROXY", "1");
     limiter = new InMemoryRateLimiter({
       maxRequests: 5,
       windowMs: 60_000,
@@ -50,7 +50,7 @@ describe("InMemoryRateLimiter", () => {
         windowMs: 60_000,
         message: "x",
       });
-      await idle.record(createRequest({ "x-vercel-forwarded-for": "9.9.9.9" }));
+      await idle.record(createRequest({ "x-real-ip": "9.9.9.9" }));
 
       expect(idle.trackedBuckets).toBe(1);
 
@@ -63,7 +63,7 @@ describe("InMemoryRateLimiter", () => {
 
       // `record()` prunes every bucket, so the dead one goes as soon as any
       // request reaches the limiter — a quiet process never accumulates them.
-      await idle.record(createRequest({ "x-vercel-forwarded-for": "8.8.8.8" }));
+      await idle.record(createRequest({ "x-real-ip": "8.8.8.8" }));
 
       expect(idle.trackedBuckets).toBe(1);
     } finally {
@@ -72,7 +72,7 @@ describe("InMemoryRateLimiter", () => {
   });
 
   it("allows requests under the limit", async () => {
-    const req = createRequest({ "x-vercel-forwarded-for": "1.2.3.4" });
+    const req = createRequest({ "x-real-ip": "1.2.3.4" });
     for (let i = 0; i < 5; i++) {
       const result = await limiter.record(req);
       expect(result.ok).toBe(true);
@@ -82,7 +82,7 @@ describe("InMemoryRateLimiter", () => {
   });
 
   it("rejects the 6th request from the same IP", async () => {
-    const req = createRequest({ "x-vercel-forwarded-for": "1.2.3.4" });
+    const req = createRequest({ "x-real-ip": "1.2.3.4" });
     for (let i = 0; i < 5; i++) await limiter.record(req);
     const result = await limiter.record(req);
     expect(result.ok).toBe(false);
@@ -90,8 +90,8 @@ describe("InMemoryRateLimiter", () => {
   });
 
   it("tracks different IPs independently", async () => {
-    const req1 = createRequest({ "x-vercel-forwarded-for": "1.2.3.4" });
-    const req2 = createRequest({ "x-vercel-forwarded-for": "5.6.7.8" });
+    const req1 = createRequest({ "x-real-ip": "1.2.3.4" });
+    const req2 = createRequest({ "x-real-ip": "5.6.7.8" });
     for (let i = 0; i < 5; i++) await limiter.record(req1);
     const result = await limiter.record(req2);
     expect(result.ok).toBe(true);
@@ -127,7 +127,7 @@ describe("InMemoryRateLimiter", () => {
 
   it("keys on the platform address even when the client sends its own", async () => {
     const spoofed = createRequest({
-      "x-vercel-forwarded-for": "203.0.113.7",
+      "x-real-ip": "203.0.113.7",
       "x-forwarded-for": "9.9.9.9",
       "cf-connecting-ip": "8.8.8.8",
     });
@@ -135,11 +135,7 @@ describe("InMemoryRateLimiter", () => {
 
     // The same platform address, with no client headers, is the same bucket.
     expect(
-      (
-        await limiter.record(
-          createRequest({ "x-vercel-forwarded-for": "203.0.113.7" })
-        )
-      ).ok
+      (await limiter.record(createRequest({ "x-real-ip": "203.0.113.7" }))).ok
     ).toBe(false);
   });
 
@@ -151,7 +147,7 @@ describe("InMemoryRateLimiter", () => {
         windowMs: 1000,
         message: "Test",
       });
-      const req = createRequest({ "x-vercel-forwarded-for": "1.2.3.4" });
+      const req = createRequest({ "x-real-ip": "1.2.3.4" });
       await windowLimiter.record(req);
       expect((await windowLimiter.record(req)).ok).toBe(false);
       await vi.advanceTimersByTimeAsync(1100);

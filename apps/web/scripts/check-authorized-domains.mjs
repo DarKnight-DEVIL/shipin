@@ -26,11 +26,11 @@
  *
  * Environment:
  *   FIREBASE_ACCESS_TOKEN        token with the cloud-platform scope
- *   FIREBASE_PROJECT_ID          defaults to GCLOUD_PROJECT / NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ *   FIREBASE_PROJECT_ID          defaults to GCLOUD_PROJECT / NEXT_PUBLIC_FIREBASE_PROJECT_ID / `gcloud config get-value project`
  *   NEXT_PUBLIC_APP_URL          canonical origin; defaults to siteConfig.url
  *   IDENTITY_TOOLKIT_BASE_URL    override for tests/emulators
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,12 +67,41 @@ function resolveCanonicalHost() {
 }
 
 function resolveProjectId() {
-  return (
+  const fromEnv =
     process.env.FIREBASE_PROJECT_ID ||
     process.env.GCLOUD_PROJECT ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
-    null
-  );
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+
+  if (fromEnv) return fromEnv;
+
+  // A signed-in gcloud developer is the most common "zero-config" case, so
+  // the configured project is the last fallback.
+  try {
+    return runGcloud(["config", "get-value", "project"]).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Run a gcloud subcommand and return its stdout.
+ *
+ * The gcloud args are fixed literals — no user input ever reaches this path —
+ * so on Windows the command is joined into one shell string: a bare
+ * `execFileSync("gcloud", …)` fails there, because the SDK installs
+ * `gcloud.cmd`/`gcloud.ps1` shims that Node refuses to spawn without a shell,
+ * and `shell: true` with an args array triggers the DEP0190 deprecation.
+ * `execSync` with a plain string resolves the shim via PATH and keeps the
+ * POSIX `execFileSync` no-shell path intact.
+ */
+function runGcloud(args) {
+  const options = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] };
+
+  if (process.platform === "win32") {
+    return execSync(`gcloud ${args.join(" ")}`, options);
+  }
+
+  return execFileSync("gcloud", args, options);
 }
 
 /**
@@ -86,10 +115,7 @@ function resolveAccessToken() {
     return process.env.FIREBASE_ACCESS_TOKEN;
 
   try {
-    return execFileSync("gcloud", ["auth", "print-access-token"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    return runGcloud(["auth", "print-access-token"]).trim();
   } catch {
     return null;
   }
