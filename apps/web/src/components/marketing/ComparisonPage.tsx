@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import MarketingShell from "@/components/marketing/MarketingShell";
+import PublicChrome from "@/components/marketing/PublicChrome";
 import JsonLd from "@/components/seo/JsonLd";
 import {
   COMPETITORS_CHECKED_ON,
@@ -43,7 +43,7 @@ export default function ComparisonPage({
           ]),
         ]}
       />
-      <MarketingShell
+      <PublicChrome
         title={title}
         description={profile.headline}
         updated={COMPETITORS_CHECKED_ON}
@@ -166,7 +166,7 @@ export default function ComparisonPage({
             Start a request
           </Link>
         </section>
-      </MarketingShell>
+      </PublicChrome>
     </>
   );
 }

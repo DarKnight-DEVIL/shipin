@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import FaqBlock from "@/components/marketing/FaqBlock";
-import MarketingShell from "@/components/marketing/MarketingShell";
+import PublicChrome from "@/components/marketing/PublicChrome";
 import JsonLd from "@/components/seo/JsonLd";
 import { PRICING_FAQS } from "@/config/faqs";
 import { PRICING } from "@/config/pricing";
@@ -56,7 +56,7 @@ export default function PricingPage() {
           faqPageSchema("/pricing", PRICING_FAQS),
         ]}
       />
-      <MarketingShell
+      <PublicChrome
         updated="December 28, 2026"
         title="Pricing that follows the work"
         description="ShipIN charges one service fee per request, plus any inspection or hold you choose. There is no subscription and nothing auto-renews. Freight and duties are itemised in the quote for your actual order."
@@ -287,7 +287,7 @@ export default function PricingPage() {
         </section>
 
         <FaqBlock faqs={PRICING_FAQS} />
-      </MarketingShell>
+      </PublicChrome>
     </>
   );
 }

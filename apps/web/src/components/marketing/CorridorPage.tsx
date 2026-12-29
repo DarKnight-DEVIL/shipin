@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import MarketingShell from "@/components/marketing/MarketingShell";
+import PublicChrome from "@/components/marketing/PublicChrome";
 import JsonLd from "@/components/seo/JsonLd";
 import { corridorHref, type Corridor } from "@/config/corridors";
 import { breadcrumbSchema, webPageSchema } from "@/lib/seo/structuredData";
@@ -34,7 +34,7 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
           ]),
         ]}
       />
-      <MarketingShell
+      <PublicChrome
         title={title}
         description={`Buy from Indian stores and ship to ${corridor.city} on a published lane: ${corridor.transit} door to door, dispatch cut-offs ${corridor.cutoff}.`}
         updated={corridor.scheduleAsOf}
@@ -179,7 +179,7 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
             Start a request
           </Link>
         </section>
-      </MarketingShell>
+      </PublicChrome>
     </>
   );
 }

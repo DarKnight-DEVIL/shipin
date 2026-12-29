@@ -302,8 +302,7 @@ h3 {
   color: var(--primary);
 }
 
-.brand--light,
-.brand--light .brand__mark {
+.brand--light {
   color: var(--fg);
 }
 
@@ -2143,9 +2142,6 @@ h3 {
   max-width: 580px;
   margin-top: 8px;
   font-size: clamp(1rem, 1.5vw, 1.2rem);
-}
-.shipin .hero__more {
-  margin-top: 20px;
 }
 .shipin .hero__note {
   border-top: 0;

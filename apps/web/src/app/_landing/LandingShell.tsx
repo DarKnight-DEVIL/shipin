@@ -2,11 +2,15 @@
 import Link from "next/link";
 
 import { siteConfig } from "@/config/site";
+import { CORRIDORS, corridorHref } from "@/config/corridors";
+import {
+  PUBLIC_FOOTER_EXPLORE,
+  PUBLIC_FOOTER_GUIDES,
+  PUBLIC_FOOTER_LEGAL,
+} from "@/config/publicFooter";
 
-import StickyMobileCTA from "@/components/StickyMobileCTA";
 import CookieSettingsButton from "@/components/CookieSettingsButton";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bricolage_Grotesque } from "next/font/google";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import type { ServiceBand } from "@/config/serviceBands";
@@ -40,12 +44,6 @@ const GlobeDashboard = dynamic(
     loading: () => <div className="globe-panel__loading" aria-hidden="true" />,
   }
 );
-
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
 
 const marketTicker = [
   "London",
@@ -323,7 +321,7 @@ export default function Home() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className={`shipin ${display.variable}`}>
+    <div className="shipin">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -348,7 +346,7 @@ export default function Home() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                <circle cx="7" cy="9" r="1.5" fill="var(--rust)" />
+                <circle cx="7" cy="9" r="1.5" fill="#ffc23d" />
               </svg>
             </span>
             <span className="brand__name">
@@ -441,7 +439,6 @@ export default function Home() {
       )}
 
       <main id="main">
-        <StickyMobileCTA />
         <section className="hero">
           <div className="scene" aria-hidden="true">
             <span className="scene__ring" />
@@ -532,39 +529,15 @@ export default function Home() {
                   your address. You send a link. We handle the rest.
                 </p>
 
-                <div
-                  className="hero__cta-group"
-                  style={{
-                    display: "flex",
-                    gap: "12px",
-                    marginTop: "16px",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <Link
-                    href={startHref}
-                    className="btn btn--primary btn--lg"
-                    style={{ minWidth: "200px" }}
-                  >
+                <div className="hero__cta-group">
+                  <Link href={startHref} className="btn btn--primary btn--lg">
                     <span>Start a request</span>
-                    <ArrowUpRight className="ml-2" />
+                    <ArrowUpRight />
                   </Link>
-                  <Link
-                    href="#platform"
-                    className="btn btn--ghost btn--lg"
-                    style={{ minWidth: "180px" }}
-                  >
+                  <Link href="#platform" className="btn btn--ghost btn--lg">
                     See how it works
                   </Link>
                 </div>
-
-                <a
-                  href="#platform"
-                  className="text-link text-link--arrow hero__more"
-                >
-                  See how the pipeline runs
-                  <span aria-hidden="true">↓</span>
-                </a>
 
                 <p className="mono-note hero__note">
                   No account needed for a quote · Average reply in 1 business
@@ -611,7 +584,7 @@ export default function Home() {
              * copy choice. One source of truth: the `metrics` array.
              */}
             <dl className="hero__stats">
-              {metrics.slice(0, 3).map((metric) => (
+              {metrics.map((metric) => (
                 <div className="stat" key={metric.label}>
                   <dt className="stat__label">{metric.label}</dt>
                   <dd className="stat__value">{metric.value}</dd>
@@ -669,12 +642,12 @@ export default function Home() {
                     />
                     <path
                       d="M7 14.5h8.5M12 10.5l4 4-4 4"
-                      stroke="var(--ink)"
+                      stroke="#0c0a09"
                       strokeWidth="1.6"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <circle cx="7" cy="9" r="1.5" fill="var(--rust)" />
+                    <circle cx="7" cy="9" r="1.5" fill="#ffc23d" />
                   </svg>
                 </span>
                 <span className="brand__name">
@@ -701,53 +674,50 @@ export default function Home() {
             </div>
 
             <div className="footer__col">
-              <h2>Platform</h2>
+              <h2>Explore</h2>
               <ul>
-                <li>
-                  <a href="#platform">Pipeline</a>
-                </li>
-                <li>
-                  <a href="#network">Network</a>
-                </li>
-                <li>
-                  <a href="#pricing">Pricing</a>
-                </li>
-                <li>
-                  <Link href="/pricing">Full fee list</Link>
-                </li>
-                <li>
-                  <Link href="/calculator">Cost calculator</Link>
-                </li>
-                <li>
-                  <a href="#faq">FAQ</a>
-                </li>
-                <li>
-                  <Link href="/track">Track a shipment</Link>
-                </li>
-                <li>
-                  <Link href="/shoppre-alternative">Compare ShoppRe</Link>
-                </li>
-                <li>
-                  <Link href="/shopindiase-alternative">
-                    Compare ShopIndiaSe
-                  </Link>
-                </li>
+                {PUBLIC_FOOTER_EXPLORE.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div className="footer__col">
-              <h2>Account</h2>
+              <h2>Guides</h2>
               <ul>
+                {PUBLIC_FOOTER_GUIDES.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="footer__col">
+              <h2>Corridors</h2>
+              <ul>
+                {CORRIDORS.map((corridor) => (
+                  <li key={corridor.slug}>
+                    <Link href={corridorHref(corridor)}>
+                      India to {corridor.countryName}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="footer__col">
+              <h2>Legal</h2>
+              <ul>
+                {PUBLIC_FOOTER_LEGAL.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
                 <li>
-                  <Link href={accountHref}>{accountLabel}</Link>
-                </li>
-                <li>
-                  <Link href={startHref}>New request</Link>
-                </li>
-                <li>
-                  <a href={`mailto:${siteConfig.contact.email}`}>
-                    {siteConfig.contact.email}
-                  </a>
+                  <CookieSettingsButton className="footer__link" />
                 </li>
               </ul>
             </div>
@@ -760,49 +730,12 @@ export default function Home() {
               All corridors operational
             </span>
             <span>Registered in Visakhapatnam &middot; Hub in Mumbai</span>
-            <a href="/about" className="footer__link">
-              About
-            </a>
-            <a href="/privacy-policy" className="footer__link">
-              Privacy Policy
-            </a>
-            <a href="/terms" className="footer__link">
-              Terms of Service
-            </a>
-            <a href="/acceptable-use" className="footer__link">
-              Acceptable Use
-            </a>
-            <a href="/refund-policy" className="footer__link">
-              Refund Policy
-            </a>
-            <a href="/cookie-policy" className="footer__link">
-              Cookie Policy
-            </a>
-            <a href="/accessibility" className="footer__link">
-              Accessibility
-            </a>
-            <a href="/licences" className="footer__link">
-              Licences
-            </a>
-            <a href="/dhl-vs-forwarder" className="footer__link">
-              Courier vs Forwarder
-            </a>
-            <a href="/customs-duties" className="footer__link">
-              Customs &amp; Duties
-            </a>
-            <a href="/shop-from-india" className="footer__link">
-              Shop From India
-            </a>
-            <a href="/inspection" className="footer__link">
-              Inspection
-            </a>
-            <a href="/how-it-works" className="footer__link">
-              How It Works
-            </a>
-            <a href="/fees" className="footer__link">
-              Fees
-            </a>
-            <CookieSettingsButton className="footer__link" />
+            <Link href={accountHref} className="footer__link">
+              {accountLabel}
+            </Link>
+            <Link href={startHref} className="footer__link">
+              New request
+            </Link>
           </div>
         </div>
       </footer>

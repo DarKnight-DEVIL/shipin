@@ -31,6 +31,7 @@ const SHIPPING_OPTIONS: { value: ShippingPreference; label: string }[] = [
 
 export default function CalculatorForm() {
   const amountId = useId();
+  const amountHintId = useId();
   const [productsTotal, setProductsTotal] = useState("120");
   const [inspection, setInspection] = useState<InspectionTier>("standard");
   const [shippingPreference, setShippingPreference] =
@@ -42,16 +43,17 @@ export default function CalculatorForm() {
   );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <form className="space-y-6" aria-label="Cost estimate inputs">
-        <div>
-          <label
-            htmlFor={amountId}
-            className="block text-sm font-semibold text-gray-900 dark:text-white"
-          >
+    <div className="mkt-calc">
+      <form
+        className="mkt-calc__form"
+        aria-label="Cost estimate inputs"
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <div className="mkt-field">
+          <label htmlFor={amountId} className="mkt-label">
             Products total in USD
           </label>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <p id={amountHintId} className="mkt-hint">
             What the items cost in the Indian store, before domestic delivery
             inside India.
           </p>
@@ -62,127 +64,93 @@ export default function CalculatorForm() {
             min="0"
             step="0.01"
             value={productsTotal}
+            aria-describedby={amountHintId}
             onChange={(event) => setProductsTotal(event.target.value)}
-            className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-lg text-gray-900 focus:border-purple-600 focus:ring-2 focus:ring-purple-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-purple-900"
+            className="mkt-input"
           />
         </div>
 
-        <fieldset>
-          <legend className="text-sm font-semibold text-gray-900 dark:text-white">
-            Inspection
-          </legend>
-          <div className="mt-2 space-y-2">
+        <fieldset className="mkt-choice-group">
+          <legend className="mkt-label">Inspection</legend>
+          <div className="mkt-choice-list">
             {INSPECTION_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300"
-              >
+              <label key={option.value} className="mkt-choice">
                 <input
                   type="radio"
                   name="inspection"
                   value={option.value}
                   checked={inspection === option.value}
                   onChange={() => setInspection(option.value)}
-                  className="h-4 w-4"
                 />
-                {option.label}
+                <span>{option.label}</span>
               </label>
             ))}
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend className="text-sm font-semibold text-gray-900 dark:text-white">
-            Shipping preference
-          </legend>
-          <div className="mt-2 space-y-2">
+        <fieldset className="mkt-choice-group">
+          <legend className="mkt-label">Shipping preference</legend>
+          <div className="mkt-choice-list">
             {SHIPPING_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300"
-              >
+              <label key={option.value} className="mkt-choice">
                 <input
                   type="radio"
                   name="shippingPreference"
                   value={option.value}
                   checked={shippingPreference === option.value}
                   onChange={() => setShippingPreference(option.value)}
-                  className="h-4 w-4"
                 />
-                {option.label}
+                <span>{option.label}</span>
               </label>
             ))}
           </div>
         </fieldset>
       </form>
 
-      <div aria-live="polite">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          ShipIN&rsquo;s charges
-        </h2>
-        <dl className="mt-4 divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex items-baseline justify-between gap-4 px-4 py-3">
-            <dt className="text-sm text-gray-600 dark:text-gray-300">
+      <div aria-live="polite" className="mkt-calc__result">
+        <h2>ShipIN&rsquo;s charges</h2>
+        <dl className="mkt-summary">
+          <div className="mkt-summary__row">
+            <dt>
               Service fee
-              <span className="block text-xs text-gray-500 dark:text-gray-400">
-                {estimate.serviceRule}
-              </span>
+              <span>{estimate.serviceRule}</span>
             </dt>
-            <dd className="text-lg font-semibold text-gray-900 dark:text-white">
-              {formatUsd(estimate.serviceFee)}
-            </dd>
+            <dd>{formatUsd(estimate.serviceFee)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 px-4 py-3">
-            <dt className="text-sm text-gray-600 dark:text-gray-300">
-              Inspection
-            </dt>
-            <dd className="text-lg font-semibold text-gray-900 dark:text-white">
-              {formatUsd(estimate.inspectionFee)}
-            </dd>
+          <div className="mkt-summary__row">
+            <dt>Inspection</dt>
+            <dd>{formatUsd(estimate.inspectionFee)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 px-4 py-3">
-            <dt className="text-sm text-gray-600 dark:text-gray-300">
-              Hold fee
-            </dt>
-            <dd className="text-lg font-semibold text-gray-900 dark:text-white">
-              {formatUsd(estimate.holdFee)}
-            </dd>
+          <div className="mkt-summary__row">
+            <dt>Hold fee</dt>
+            <dd>{formatUsd(estimate.holdFee)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 px-4 py-4">
-            <dt className="text-sm font-semibold text-gray-900 dark:text-white">
-              Total ShipIN charges
-            </dt>
-            <dd className="text-2xl font-bold text-gray-900 dark:text-white">
-              {formatUsd(estimate.total)}
-            </dd>
+          <div className="mkt-summary__row mkt-summary__row--total">
+            <dt>Total ShipIN charges</dt>
+            <dd>{formatUsd(estimate.total)}</dd>
           </div>
         </dl>
 
-        <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
+        <p>
           Free warehouse storage on this choice:{" "}
           <strong>{estimate.freeStorageDays} days</strong>, then{" "}
           {formatUsd(estimate.dailyFine)} per day.
         </p>
 
         {estimate.manualQuote ? (
-          <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          <p className="mkt-notice">
             Orders above {formatUsd(PRICING.PERCENTAGE_LIMIT)} of products are
             quoted by hand. Send the product links and we will price the whole
             order before you approve anything.
           </p>
         ) : null}
 
-        <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
+        <p>
           International freight and import duties are not estimated here: they
           depend on the destination and the packed weight, and are itemised in
           your quote before dispatch. The{" "}
-          <Link
-            href="/customs-duties"
-            className="font-medium underline underline-offset-2"
-          >
-            customs and duties guide
-          </Link>{" "}
-          explains the duty line.
+          <Link href="/customs-duties">customs and duties guide</Link> explains
+          the duty line.
         </p>
       </div>
     </div>
