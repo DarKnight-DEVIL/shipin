@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Devanagari } from "next/font/google";
+import {
+  Bricolage_Grotesque,
+  Geist,
+  Geist_Mono,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 
@@ -22,6 +27,17 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+/**
+ * Display face shared by the landing page, the public marketing pages and the
+ * signed-in app. Self-hosted at build time by next/font like the other faces,
+ * so it adds no runtime request to Google (docs/COMPLIANCE-WEB.md §1).
+ */
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 /**
@@ -131,7 +147,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable} ${notoDevanagari.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notoDevanagari.variable} ${bricolage.variable} h-full antialiased`}
     >
       <head>
         {/*
