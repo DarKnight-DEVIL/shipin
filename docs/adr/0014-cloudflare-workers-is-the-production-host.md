@@ -11,9 +11,9 @@ The Worker at `https://shipin-web.contact-shipin.workers.dev` then served the
 app, and `/api/health` answered from the edge with Redis, the alert webhook and
 the rate-limit store all connected.
 
-The operator wants off Vercel: Hobby forbids commercial use, Pro costs $20/mo,
+The operator wanted off Vercel: Hobby forbids commercial use, Pro costs $20/mo,
 and the Data Processing Addendum only attaches to paid plans. Cloudflare's free
-tier allows commercial use.
+tier allows commercial use. The migration is complete.
 
 ## Decision
 
@@ -37,21 +37,20 @@ Repo-side effects:
 - Cron workflows already call `secrets.PRODUCTION_URL`, so they follow the
   host without a code change. Repointing that secret is an owner action.
 
-`next.config.ts` still drops standalone output when `VERCEL` is set. That
-conditional stays for the rollback week: emitting standalone output to Vercel
-crashed on a runtime `require()` of jose's ESM entry (see the file's comment).
+Standalone output is now always emitted (`output: "standalone"`); the
+`VERCEL` conditional was removed as part of the Vercel-removal cleanup.
 
 ## Known gaps at acceptance
 
-These do not block a code deploy. They block deleting the Vercel project.
+These do not block a code deploy.
 
 | Gap | Evidence | Fix |
 | --- | --- | --- |
-| App Check not enforced on Workers | `/api/health` on the Worker: `appCheck.enforced: false`; on Vercel: `true` | Add the Worker host to Firebase authorized domains + App Check, then set `APP_CHECK_ENFORCEMENT=true` |
+| App Check not enforced on Workers | `/api/health` on the Worker: `appCheck.enforced: false` | Add the Worker host to Firebase authorized domains + App Check, then set `APP_CHECK_ENFORCEMENT=true` |
 | Sentry does not boot on Workers | `/api/health`: `sentry.booted: false`, empty `dsnFingerprint` | Resolved in code: `worker.ts` wraps the OpenNext handler with `@sentry/nextjs/cloudflare`, sharing the redaction in `src/lib/sentryEventRedaction.ts`. Owner step: set the `SENTRY_DSN` secret |
 | `next/image` optimization | OpenNext needs Cloudflare Images (paid) or a loader | Decided: `images.unoptimized: true` (free, no binding). A Cloudflare Images loader can come after the domain move |
 | SMTP fallback | `nodemailer` needs raw TCP | Workers must run on Resend (`RESEND_API_KEY`) |
-| Crons still point at Vercel | `PRODUCTION_URL` repository secret | Repoint to the Worker origin |
+| Crons still point at the old host | `PRODUCTION_URL` repository secret | Repoint to the Worker origin |
 | PayPal webhook URL | Configured in the PayPal dashboard | Repoint after DNS move |
 
 ## Consequences
