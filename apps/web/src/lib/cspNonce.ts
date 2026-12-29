@@ -117,7 +117,7 @@ export function applyNonceToCsp(
 
   /*
    * The existing host list is kept. `'strict-dynamic'` would discard it, and this app
-   * loads PayPal, reCAPTCHA and the Vercel analytics script from those hosts - the
+   * loads the PayPal and reCAPTCHA scripts from those hosts - the
    * nonce alone is what makes inline scripts acceptable, so nothing is gained by
    * making third-party tags collateral.
    *

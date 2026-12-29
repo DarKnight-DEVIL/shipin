@@ -86,7 +86,7 @@ export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Enforce HTTPS before anything else: an insecure request gets one 308 to the
-  // same path over TLS. Vercel already does this at the edge, so this only
+  // same path over TLS. The edge already does this, so this only
   // fires for a host that terminates TLS in front of the app. Development is
   // untouched (no forwarded header, and loopback has no TLS at all).
   if (

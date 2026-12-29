@@ -171,7 +171,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
 
   /**
    * Forces the browser to always use HTTPS.
-   * (Effective when set via Vercel/CDN; on Netlify use _headers.)
+   * (Effective when set via the CDN / Worker; static hosts can use _headers.)
    */
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
 

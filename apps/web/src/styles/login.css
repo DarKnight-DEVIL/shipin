@@ -5,7 +5,8 @@
 .login {
   --fg: #f6f0e6;
   --fg-soft: #9a9284;
-  --muted: #6f685c;
+  /* 5.2:1 on the card (#1d1a17). */
+  --muted: #948c7e;
   --line: #2c2723;
   --accent: #ff6b1a;
   --accent-soft: #fdba74;
@@ -336,7 +337,9 @@
   padding-right: 46px;
 }
 .login__input::placeholder {
-  color: rgba(154, 146, 132, 0.5);
+  color: var(--muted);
+  /* Firefox dims placeholders by default; 5.5:1 on the input background. */
+  opacity: 1;
 }
 .login__input:focus {
   border-color: var(--accent);
@@ -473,23 +476,21 @@
   }
 }
 /*
- * Staggered reveal for the card's sections. Replaces framer-motion's
- * `fadeUp` variants with a pure-CSS animation: same curve, same per-index
- * delay, none of the ~40 KB gzipped library on the page that greets every
- * visitor. Sections set --reveal-delay to their stagger position.
+ * Staggered slide-in for the card's sections, in pure CSS so the page does
+ * not load an animation library. Sections set --reveal-delay to their stagger
+ * position.
  */
 .login__reveal {
   animation: login-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--reveal-delay, 0.08s);
 }
 
+/* No opacity: faded text fails contrast while the animation runs. */
 @keyframes login-reveal {
   from {
-    opacity: 0;
     transform: translateY(16px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }

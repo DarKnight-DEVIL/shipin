@@ -1,7 +1,7 @@
 /**
  * HTTPS enforcement for the request proxy.
  *
- * Vercel already redirects `http://` to `https://` before the app runs, and
+ * The host already redirects `http://` to `https://` before the app runs, and
  * `Strict-Transport-Security` makes browsers upgrade later visits. Neither
  * covers a host that terminates TLS on its own proxy in front of the app: there
  * an `http` request would be answered with 200, and HSTS only protects the

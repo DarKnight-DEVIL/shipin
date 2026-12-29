@@ -242,7 +242,7 @@ const DEFAULT_SERVER_ENV: Record<string, string> = {
 // (including the https:// URL validation). Import it from there.
 
 // Re-export the stricter production validator from production.ts so both
-// instrumentation (Vercel) and start-preflight (Docker) use the same rules.
+// the standalone Node server and start-preflight (Docker) use the same rules.
 // production.ts avoids importing clientEnv at load time, making it safe here.
 export {
   validateProductionRequiredEnv,
