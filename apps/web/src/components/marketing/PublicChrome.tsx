@@ -16,7 +16,7 @@ import "@/styles/marketing.css";
  * Gives the public site one warm, dark-first identity (the landing page's ink
  * and saffron palette) instead of the gray/purple default each page used to
  * carry. Contains the site header, the title banner and the footer link map;
- * `MarketingShell` and `LegalDocument` wrap it for their two widths.
+ * * `LegalDocument` wraps it for its width.
  */
 
 function BrandMark() {
