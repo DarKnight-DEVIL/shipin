@@ -18,16 +18,15 @@ tier allows commercial use.
 ## Decision
 
 Cloudflare Workers, built with `@opennextjs/cloudflare`, is the production
-host. Vercel is kept only as the rollback path until the cutover week ends; the
-repository no longer treats it as the deploy target.
+host. Vercel has been retired; the repository no longer references it.
 
 Repo-side effects:
 
 - `@vercel/analytics` and `@vercel/speed-insights` are removed. They posted to
   `/_vercel/*` endpoints that do not exist on Workers — dead requests with no
   data behind them.
-- `src/lib/cors.ts` accepts `DEPLOYMENT_URL`. Vercel injected its own host
-  variables; Cloudflare injects none, so the worker names its own origin.
+- `src/lib/cors.ts` accepts `DEPLOYMENT_URL`. Cloudflare injects no host
+  variable, so the worker names its own origin.
 - `SITE_URL_FALLBACK` (`@shipin/config`) points at the Worker host, so a build
   without `NEXT_PUBLIC_APP_URL` does not emit canonicals and a sitemap on a
   host that is about to be deleted.

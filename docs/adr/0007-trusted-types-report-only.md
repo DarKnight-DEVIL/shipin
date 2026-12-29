@@ -61,7 +61,7 @@ Running `npm run test:e2e:signed-in --workspace=@shipin/web` with the report-onl
 - **PayPal SDK** (`@paypal/react-paypal-js`): Produces `script-src-elem` violations with `inline` blockedUri. The PayPal script loader uses `script.src` DOM assignment which triggers the Trusted Types sink check.
 - **reCAPTCHA**: Produces `script-src-elem` violations. The reCAPTCHA badge and verification widget load scripts inline.
 - **Firebase Auth**: Produces violations through the auth redirect handler and session management scripts.
-- **Vercel Analytics**: May also produce violations but was not the focus of this test run.
+
 
 The report count is lower than the original 13 reports from a single landing-page load because:
 - The test navigates through multiple authenticated routes
@@ -105,7 +105,7 @@ logs `source-file`/`line-number`.
 2. **Our own sink.** `src/components/seo/JsonLd.tsx` uses
    `dangerouslySetInnerHTML` with a hand-built string. It needs a named policy
    (`trusted-types shipin-jsonld`) and `createHTML()`.
-3. **The third-party SDKs.** PayPal, reCAPTCHA, Firebase Auth, Vercel Analytics
+3. **The third-party SDKs.** PayPal, reCAPTCHA, Firebase Auth
    are outside our control; each would need its own policy name
    allowlisted with `'allow-duplicates'`, or an accepted exception.
 4. **A `trusted-types` allowlist** naming exactly those policies, plus the

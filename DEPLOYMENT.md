@@ -256,9 +256,9 @@ rest before promoting a deploy.
    from `FIREBASE_PROJECT_ID` / `GCLOUD_PROJECT`, else the gcloud default. On
    Windows it calls the `gcloud.cmd` shim. Unset credentials still exit 0 with a
    "Skipped" line; the CI step closes that gap once the WIF provider below is
-   wired. Vercel is being retired: `shipin-psi.vercel.app` stays authorized only
-   until cutover, then remove it (Console, or the PATCH in "Firebase Auth on
-   preview deployments" below).
+   wired. The Vercel rollback host (`shipin-psi.vercel.app`) is no longer
+   authorized; remove it from the list if it is still present (Console, or the
+   PATCH in "Firebase Auth on preview deployments" below).
 5. **Cron alerting.** The `ALERT_WEBHOOK_URL` repository secret is
    configured (Discord, 2026-12-03; delivery verified with a test post): a
    failed scheduled job posts there and writes a job summary. A run with the
@@ -431,7 +431,7 @@ explicit rather than wildcarded:
 | Host | Role |
 |------|------|
 | `https://shipin-web.contact-shipin.workers.dev` | **Production** — the Worker origin. Use for `NEXT_PUBLIC_APP_URL`, `APP_URL`, `PRODUCTION_URL` and links. Also the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
-| `https://shipin-psi.vercel.app` | **Rollback only** — the old Vercel deployment, kept warm for one week after the DNS move, then deleted |
+
 | `https://shipin.co` | Intended long-term domain, but it answers **410 Gone** today. Do not make it canonical, and do not use it as a fallback, until hosting is live |
 | `https://shipin-9576a.web.app` | Firebase Hosting alias (secondary, API access only) |
 | `https://shipin-9576a.firebaseapp.com` | Firebase Hosting alias (secondary, API access only) |

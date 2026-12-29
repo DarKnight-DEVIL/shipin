@@ -22,13 +22,6 @@ policy's sharing table is a disclosure gap — the three move together.
 
 ## Per-vendor detail
 
-### Vercel — retired
-
-Vercel is no longer a subprocessor. Production runs on Cloudflare Workers
-(ADR 0014); the Vercel project is retained only as a rollback host and will
-be deleted. The DPA and subprocessor entry will be removed once deletion is
-confirmed.
-
 ### Google — Firebase Authentication, Firestore, App Check, Gmail SMTP relay
 
 - Firebase Data Processing and Security Terms:
