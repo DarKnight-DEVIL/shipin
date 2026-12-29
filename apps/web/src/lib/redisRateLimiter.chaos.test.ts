@@ -162,7 +162,7 @@ let resetStoreOutageAlertForTests: typeof import("./redisRateLimiter").resetStor
 
 beforeEach(async () => {
   vi.resetModules();
-  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("TRUST_PROXY", "1");
   state.url = "https://t.upstash.io";
   state.token = "tok";
   state.limit.mockReset();
@@ -200,7 +200,7 @@ const fallback = () => ({ record: vi.fn(async () => fallbackResult) });
 
 function requestFrom(ip: string) {
   return new Request("http://localhost:3000/api/test", {
-    headers: { "x-vercel-forwarded-for": ip },
+    headers: { "x-forwarded-for": ip },
   });
 }
 
