@@ -1,0 +1,35 @@
+#!/bin/sh
+#
+# Pre-push hook: heavier checks before code leaves the machine.
+# Runs typecheck, lint, and static CSP verification.
+# Bypass with `git push --no-verify`.
+
+set -u
+
+fail() {
+  echo "pre-push: $1" >&2
+  echo "pre-push: bypass with --no-verify (checks still run in CI)." >&2
+  exit 1
+}
+
+root=$(git rev-parse --show-toplevel) || exit 1
+
+# --- Typecheck ---
+echo "pre-push: running typecheck..." >&2
+if ! (cd "$root" && npm run typecheck 2>&1 | tail -5); then
+  fail "typecheck failed"
+fi
+
+# --- Lint ---
+echo "pre-push: running lint..." >&2
+if ! (cd "$root" && npm run lint 2>&1 | tail -5); then
+  fail "lint failed"
+fi
+
+# --- Static CSP ---
+echo "pre-push: running check:static-csp..." >&2
+if ! (cd "$root/apps/web" && npm run check:static-csp 2>&1 | tail -5); then
+  fail "check:static-csp failed"
+fi
+
+exit 0
