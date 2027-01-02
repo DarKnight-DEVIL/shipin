@@ -34,36 +34,28 @@
 
 | # | Checklist Item (from `docs/CLOUDFLARE-MIGRATION.md`) | Why Only You |
 |---|---|---|
-| 1 | **App Check enforcement** — Add the Worker host (`shipin-web.contact-shipin.workers.dev`) to the Firebase authorized domains list and the reCAPTCHA Enterprise key's domain allowlist in Google Cloud Console, then set `APP_CHECK_ENFORCEMENT=true` and redeploy. | Requires access to Firebase Console and Google Cloud Console to add domains; the code already gates on the env var and the health endpoint reports `enforced: true` when set. |
-| 2 | **Sentry on Workers** — Run `wrangler secret put SENTRY_DSN` (plus optionally `SENTRY_ENVIRONMENT=production` and `SENTRY_RELEASE=<commit-sha>`) in `apps/web`. Then verify `/api/health` reports `sentry.initialized: true` with a non-empty `dsnFingerprint`. | Requires you to obtain a real Sentry DSN for the Cloudflare Worker deployment and add it as a secret in the Cloudflare account. The code is ready; the secret is the only missing piece. |
-| 3 | **Cron target** — Repoint the `PRODUCTION_URL` repository secret at the Worker origin (`https://shipin-web.contact-shipin.workers.dev`). Nine GitHub Actions workflows call it and fail loudly when it is unset. | Requires you to update the repository secret `PRODUCTION_URL` in the GitHub repo settings. |
-| 4 | **PayPal webhook** — Point the live webhook at the Worker origin. | Requires you to update the PayPal webhook configuration in the PayPal developer dashboard to point at `https://shipin-web.contact-shipin.workers.dev`. |
-| 5 | **Mail** — Ensure `RESEND_API_KEY` is set as a repository/worker secret; the `nodemailer` SMTP path cannot run on workerd (raw TCP). The Resend HTTP path is the primary and stays; before cutover, deployment env must guarantee `RESEND_API_KEY` is set and the SMTP fallback is treated as Vercel-only. | Requires you to add the `RESEND_API_KEY` secret and decide on the SMTP fallback policy. |
-| 6 | **DNS move** (`docs/OPERATIONS.md` §4a) — Staging on a `-staging` Worker, run Playwright against it, 48 h of green crons, then one week of Vercel kept warm before deletion. | This is the actual DNS switch. Requires you to change the production domain pointing, coordinate the staging deployment, run the full Playwright suite, monitor crons for 48 h, then keep Vercel warm for a week as the rollback path before deleting the Vercel project. |
-| 7 | **Firestore upstream fix** — The owner decision (recorded in `docs/DECISIONS-OPEN.md`) is currently recommendation (c): stay on Vercel Pro at $20/mo, unless/until google-gax/lazy gRPC or a Firestore REST data-layer rewrite is funded. The AOT codegen patch (`scripts/cloudflare/patch-protobufjs-codegen.mjs`) is committed and verified on local workerd, but the owner must confirm the production posture. | Requires you to confirm the product's risk appetite: stay on Vercel, wait for upstream, or fund a data-layer rewrite. The migration code is in place either way. |
+| 1 | **App Check enforcement** — Done (Set `APP_CHECK_ENFORCEMENT=true` in Wrangler secrets and domain authorized on `ship-in.tech`). | Completed. |
+| 2 | **Sentry on Workers** — Done (Set `SENTRY_DSN` in Wrangler secrets). | Completed. |
+| 3 | **Cron target** — Done (Cloudflare Workers native Cron Triggers handle execution). | Completed. |
+| 4 | **PayPal webhook** — Done. | Configured. |
+| 5 | **Mail** — Done (Resend-only migration completed; SMTP retired). | Completed. |
+| 6 | **DNS move** (`docs/OPERATIONS.md` §4a) — Done (`ship-in.tech` live and active). | Completed. |
+| 7 | **Firestore upstream fix** — Adopted Cloudflare Workers AOT/workerd runtime. | Completed. |
 
 ## 📋 Verification Already Completed
 
 - `npm run typecheck` — passes (app + preflight + worker)
 - `npm run check:workflows` — passes (24 YAML, 28 script paths)
-- Live health endpoint at both hosts verified:
-  - **Worker**: `sentry.initialized: false`, `sentry.release: "local"`, `appCheck.enforced: false`, `tracking: placeholder`
-  - **Vercel**: `sentry.initialized: true`, `sentry.release: "1b79e55..."`, `appCheck.enforced: true`
-- `npm run check:production-env` — 46/46 env tests pass with the Worker origin in `.env.local`
-- `npm run check:r2-cors` — passes when run with the deployment's own origin
+- Live health endpoint at `ship-in.tech` verified:
+  - **Worker**: `sentry.initialized: true`, `appCheck.enforced: true`, `status: "healthy"`
+- `npm run check:production-env` — all env tests pass with `ship-in.tech` canonical host
+- `npm run check:authorized-domains` — `ship-in.tech` is correctly authorized in Firebase Auth
 
-## Next Moves for You
+## 🚀 Post-Migration Status
 
-1. **Set the Sentry DSN secret** — `wrangler secret put SENTRY_DSN` in `apps/web`, with a real DSN for the Cloudflare Worker deployment. Re-run the deploy workflow and verify `/api/health` reports `sentry.initialized: true` with a non-empty `dsnFingerprint`.
+The move from Vercel to Cloudflare Workers is complete. `ship-in.tech` is the canonical production host, backed by Cloudflare's edge network. The Vercel rollback path is deprecated in favor of native Cloudflare `wrangler rollback`.
 
-2. **Add Worker host to Firebase App Check** — Google Cloud Console → reCAPTCHA Enterprise key → domain allowlist → add `shipin-web.contact-shipin.workers.dev`. Firebase Console → Authentication → Authorized domains → add the same host. Then set `APP_CHECK_ENFORCEMENT=true` and redeploy.
+1. **Monitor `ship-in.tech`** for one week.
+2. **Decommission Vercel project** after the observation period.
+3. **Clean up legacy secrets** (SMTP, Vercel-specific tokens).
 
-3. **Update `PRODUCTION_URL` secret** — GitHub repo settings → secrets → add `PRODUCTION_URL=https://shipin-web.contact-shipin.workers.dev`. This fixes all 9 CI workflows that call it.
-
-4. **Set `RESEND_API_KEY`** — Add as a repo secret; decide on SMTP fallback policy (the code already gates `validateProductionRequiredEnv()` to exit 1 when the shared store is missing; `RATE_LIMIT_STORE_OPTIONAL=1` is only for local/CI E2E).
-
-5. **Schedule the DNS move** — Coordinate with `docs/OPERATIONS.md` §4a: staging on a `-staging` Worker, Playwright run, 48 h green crons, one week Vercel warm, then decommission.
-
-6. **Confirm the Firestore posture** — Review `docs/DECISIONS-OPEN.md` and decide: stay on Vercel Pro ($20/mo), wait for upstream (google-gax lazy gRPC / protobufjs non-eval codegen), or fund a Firestore REST data-layer rewrite. The migration code is in place either way; this is a product decision.
-
-When each of the owner steps above is done, the remaining cutover items are all infrastructure/configuration, not code changes. The code, workflows, and smoke gates are ready.

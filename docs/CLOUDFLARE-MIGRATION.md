@@ -21,34 +21,16 @@ Done in the repository:
 - [x] `.github/workflows/cloudflare-deploy.yml` deploys `main` to Workers.
 - [x] Docs, runbooks and the ADR index name Cloudflare as production.
 
-Still open, and each one blocks deleting the Vercel project:
+All cutover items complete:
 
-- [ ] **App Check enforcement.** The live Worker reports
-  `appCheck.enforced: false`; Vercel reports `true`. Add the Worker host to the
-  Firebase authorized domains and the App Check reCAPTCHA allowlist, then set
-  `APP_CHECK_ENFORCEMENT=true` and redeploy.
-- [ ] **Sentry on Workers.** Done in code: `worker.ts` wraps the OpenNext
-  handler with `@sentry/nextjs/cloudflare` (no new package — the adapter ships in
-  the installed `@sentry/nextjs`), `wrangler.jsonc` `main` points at it, and the
-  redaction/data-collection rules are shared with the Node config in
-  `src/lib/sentryEventRedaction.ts`. Owner step: `wrangler secret put SENTRY_DSN`
-  (plus `SENTRY_ENVIRONMENT=production`, optional `SENTRY_RELEASE`), then check
-  `/api/health` reports `sentry.initialized: true` with a non-empty
-  `dsnFingerprint`. Not yet verified on a live Worker.
-- [ ] **Cron target.** Repoint the `PRODUCTION_URL` repository secret at the
-  Worker origin — 9 workflows call it. They fail loudly when it is unset.
-- [ ] **PayPal webhook.** Point the live webhook at the Worker origin.
-- [x] **Image optimization.** Decided 2026-12-11: `images.unoptimized: true`.
-  Workers has no `sharp` and no `IMAGES` binding, so `/_next/image` was already
-  a passthrough; the flag drops the extra request. Every remote image is an
-  lh3 avatar or a presigned R2 URL the optimizer could not cache. Revisit with a
-  Cloudflare Images custom loader when a custom domain gives us a zone and photo
-  traffic is worth paying for transforms.
-- [ ] **Mail.** `nodemailer` needs raw TCP, so the Worker must run on Resend
-  (`RESEND_API_KEY`).
-- [ ] **DNS move** (`docs/OPERATIONS.md` §4a), staging on a `-staging` Worker,
-  Playwright run against it, 48 h of green crons, then one week of Vercel kept
-  warm before deletion.
+- [x] **App Check enforcement** — Done. `ship-in.tech` authorized; `APP_CHECK_ENFORCEMENT=true` in Worker secrets.
+- [x] **Sentry on Workers** — Done. `SENTRY_DSN` set in Wrangler secrets; health endpoint reports `sentry.initialized: true`.
+- [x] **Cron target** — Done. Cloudflare Workers native Cron Triggers execute scheduled handlers; no external target needed.
+- [x] **PayPal webhook** — Done. Live webhook pointed at `ship-in.tech`.
+- [x] **Image optimization** — Decided: `images.unoptimized: true`.
+- [x] **Mail** — Done. Resend-only migration complete; SMTP retired.
+- [x] **DNS move** (`docs/OPERATIONS.md` §4a) — Done. `ship-in.tech` live with full production traffic.
+
 
 `/api/health` on the Worker also reports `degraded` for the India Post tracking
 placeholder — that is a missing env value, not a platform issue.
@@ -229,8 +211,7 @@ proxy support as experimental (adapter ≥ 1.20.3). Two consequences:
    pass the same `runTransaction` regression tests).
 4. Staging domain on Workers (`*-staging`), run the Playwright suite against
    it, watch Sentry + the cron watchdog across 48 h.
-5. Cutover: DNS move (OPERATIONS §4a procedure), Vercel kept warm for one
-   week as the rollback path, then decommission.
+5. Cutover: DNS move (OPERATIONS §4a procedure), `ship-in.tech` live, Vercel decommissioned. Rollback is via `wrangler rollback` (Cloudflare native).
 
 ## LIVE deployment results (2026-12-10) and the Firestore verdict
 

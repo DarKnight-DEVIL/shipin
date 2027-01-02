@@ -693,17 +693,19 @@ credentials are incomplete — `/api/health` names the missing one under
    - Click "Create Database" → Select region → "Global" or closest to your users
    - Copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
 
-2. **Add to Vercel**:
-   - Vercel Dashboard → Project → Settings → Environment Variables
-   - Add both variables for **Production**, **Preview**, and **Development** environments
+2. **Add to Cloudflare Worker secrets** (from `apps/web`):
+   ```bash
+   wrangler secret put UPSTASH_REDIS_REST_URL --name shipin-web
+   wrangler secret put UPSTASH_REDIS_REST_TOKEN --name shipin-web
+   ```
 
 3. **Verify it works**:
-   - Deploy to Vercel
-   - The deploy should stay up: a production build with either variable missing now exits at startup with `[ShipIN] FATAL: Missing required production environment variables: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN`, because a deployment that cannot enforce global limits must not serve traffic.
+   - Deploy: `npm run cf:deploy`
+   - The deploy should stay up: a production build with either variable missing exits at startup with `[ShipIN] FATAL: Missing required production environment variables: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN`, because a deployment that cannot enforce global limits must not serve traffic.
    - Rate limit headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`) should appear on responses
    - `/api/health` should report the store as configured, not `degraded`
 
-   `RATE_LIMIT_STORE_OPTIONAL=1` bypasses that startup check. It exists only for the local/CI E2E suite, which builds production and runs against a throwaway database. Never set it on Production or Preview.
+   `RATE_LIMIT_STORE_OPTIONAL=1` bypasses that startup check. It exists only for the local/CI E2E suite, which builds production and runs against a throwaway database. Never set it on Production.
 
 ### Rate-limit keys: the trust boundary (`TRUST_PROXY`)
 
@@ -735,7 +737,7 @@ for exactly this reason. Fix and redeploy:
 
 | Deployment | Set |
 | --- | --- |
-| Vercel | nothing (`VERCEL=1` is set by the platform) |
+| Cloudflare Workers | nothing (`cf-connecting-ip` is set by the platform) |
 | VM behind nginx, Caddy, ALB, or Cloudflare Tunnel | `TRUST_PROXY=1` |
 | Published directly, no proxy | leave both unset; keep the warning in mind and put a proxy in front before real traffic |
 
@@ -769,28 +771,22 @@ threshold, and one Discord message is POSTed per five-minute window
 (`lib/appCheckMetrics.ts`). Sign-in keeps working during the outage, so user
 reports alone would be misleading — trust the probe.
 
-**Alert channel.** Set `APP_CHECK_ALERT_WEBHOOK_URL` in Vercel to a Discord
-webhook URL (Server Settings → Integrations → Webhooks → Copy Webhook URL).
-Where the dedicated variable is unset, `BREACH_ALERT_WEBHOOK_URL` is used
-instead; with neither set the alert is a no-op and only the health probe
-reports the outage. The POST is bounded by a five-second timeout and its
-failures are logged, never propagated — a broken webhook cannot make
-`/api/health` fail. `.env.example` does not ship this variable; add it to
-Vercel directly.
+**Alert channel.** Set `APP_CHECK_ALERT_WEBHOOK_URL` in Cloudflare Worker secrets (from `apps/web`):
+```bash
+wrangler secret put APP_CHECK_ALERT_WEBHOOK_URL --name shipin-web
+```
+Where the dedicated variable is unset, `BREACH_ALERT_WEBHOOK_URL` is used instead; with neither set the alert is a no-op and only the health probe reports the outage. The POST is bounded by a five-second timeout and its failures are logged, never propagated — a broken webhook cannot make `/api/health` fail. `.env.example` does not ship this variable; add it as a Worker secret directly.
 
-**Emergency escape hatch.** To restore service immediately while the quota
-keeps failing:
+**Emergency escape hatch.** To restore service immediately while the quota keeps failing:
 
-1. Vercel Dashboard → Project → Settings → Environment Variables
-2. Set `APP_CHECK_ENFORCEMENT=false` for Production
-3. Redeploy (env changes need a new deployment to take effect)
+1. Set `APP_CHECK_ENFORCEMENT=false` in Cloudflare Worker secrets:
+   ```bash
+   wrangler secret put APP_CHECK_ENFORCEMENT --name shipin-web
+   # enter 'false' when prompted
+   ```
+2. Redeploy: `npm run cf:deploy` (env changes need a new deployment to take effect)
 
-This turns the server-side gate off: API routes stop requiring a token, so the
-app works again at the cost of bot protection until the quota resets or billing
-is attached. It is a deliberate, documented trade — never leave it off as a
-permanent state. Set it back to `true` (or remove the variable, since a
-production build with a site key configured enforces by default) once reCAPTCHA
-is healthy again.
+This turns the server-side gate off: API routes stop requiring a token, so the app works again at the cost of bot protection until the quota resets or billing is attached. It is a deliberate, documented trade — never leave it off as a permanent state. Set it back to `true` (or remove the variable, since a production build with a site key configured enforces by default) once reCAPTCHA is healthy again.
 
 Do not enable App Check Replay Protection on high-traffic routes: it forces a
 fresh assessment on every request and would multiply quota use by orders of
