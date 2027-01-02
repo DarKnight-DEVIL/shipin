@@ -11,7 +11,7 @@ Short version. Full detail: [OPERATIONS.md](../OPERATIONS.md).
    Cloudflare Workers.
 2. Watch the run, not the deploy: green CI is the gate.
 3. Verify production:
-   `curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq` —
+   `curl -s https://ship-in.tech/api/health | jq` —
    expect HTTP 200. `status: "degraded"` is expected while App Check runs in
    log mode and Sentry is off on Workers; the body names each gap.
 4. Manual deploy (only when CI is blocked): `npm run cf:deploy` from

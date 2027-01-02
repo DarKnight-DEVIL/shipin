@@ -27,10 +27,10 @@ A one-page-per-per-area answer to "do we handle X?" for the ShipIN stack: Next.j
 | Compression (Gzip/Brotli) | Yes | Cloudflare compresses responses at the edge; the deploy also ships a gzip response feeder for Firestore's streamed payloads |
 | HTTP Caching Headers | Yes | `src/lib/securityHeaders.ts`, `public/_headers`, and per-route `revalidate` |
 | TTLs | Yes | App Check tokens 1 h; Redis keys carry TTLs (`src/lib/rateLimiter*`); R2 incremental cache entries carry revalidation |
-| DNS | Partial | `workers.dev` subdomain today. No domain owned yet — cutover list in `DEPLOYMENT.md` |
-| HTTPS / TLS | Yes | Cloudflare terminates TLS; HSTS is set in `SECURITY_HEADERS`. No certificate to rotate while on `workers.dev` |
-| SSL Certificate Renewal | N/A | Certificates are Cloudflare-managed on `workers.dev`; the row becomes real at the domain cutover |
-| Domain Names | No | Owner action pending. Everything currently keys off `SITE_URL_FALLBACK` in `packages/config/src/site.ts` |
+| DNS | Yes | `ship-in.tech` on Cloudflare DNS, attached to the Worker as a custom domain (`apps/web/wrangler.jsonc`) |
+| HTTPS / TLS | Yes | Cloudflare terminates TLS for `ship-in.tech`; HSTS is set in `SECURITY_HEADERS` |
+| SSL Certificate Renewal | Yes | Certificates for the custom domain are Cloudflare-managed and renew automatically |
+| Domain Names | Yes | `ship-in.tech` owned; canonical origin in `SITE_URL_FALLBACK` (`packages/config/src/site.ts`) |
 | WAF (Web Application Firewall) | Partial | Cloudflare's managed WAF is available but no custom rules are declared in the repo. Application-level filtering is `src/proxy.ts` + App Check |
 | DDoS Protection | Yes | Platform-level, Cloudflare by default; nothing to configure in-repo |
 | Firewalls | N/A | No servers or private network to firewall |

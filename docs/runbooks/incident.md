@@ -6,7 +6,7 @@ and [§9](../OPERATIONS.md#9-personal-data-breach-response) for data breaches.
 ## First 10 minutes
 
 1. **Triage**:
-   `curl -s https://shipin-web.contact-shipin.workers.dev/api/health | jq` —
+   `curl -s https://ship-in.tech/api/health | jq` —
    status, Sentry boot, MFA denylist mode, rate limiter health.
 2. **Errors**: worker logs in the Cloudflare dashboard (Workers → shipin-web →
    Logs), plus the error counters in `/api/health`. Until `@sentry/cloudflare`

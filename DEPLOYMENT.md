@@ -71,7 +71,7 @@ on Workers, and setting them there is not required.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `NEXT_PUBLIC_APP_URL` | Yes | Production URL (e.g., `https://shipin-web.contact-shipin.workers.dev`) |
+| `NEXT_PUBLIC_APP_URL` | Yes | Production URL (`https://ship-in.tech`) |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Firebase client config |
@@ -251,7 +251,7 @@ rest before promoting a deploy.
 3. **Firebase authorized domains.** Google sign-in only works on hosts listed in
    Firebase Auth. Run `npm run check:authorized-domains` and confirm the canonical
    host (the `SITE_URL_FALLBACK` origin in `packages/config/src/site.ts`, the
-   Cloudflare Workers host) appears. The script gets its token from
+   `ship-in.tech` custom domain) appears. The script gets its token from
    `FIREBASE_ACCESS_TOKEN`, else `gcloud auth print-access-token`; the project
    from `FIREBASE_PROJECT_ID` / `GCLOUD_PROJECT`, else the gcloud default. On
    Windows it calls the `gcloud.cmd` shim. Unset credentials still exit 0 with a
@@ -388,7 +388,7 @@ in the mapping if you switch the condition to IDs.
 On the next run the step exchanges the OIDC token for a short-lived access token
 and checks the project's authorized domains against the canonical host read from
 `SITE_URL_FALLBACK`. CI sets no `NEXT_PUBLIC_APP_URL` override, so the host
-checked is always the code fallback, the post-Vercel Workers host. A missing
+checked is always the code fallback, the `ship-in.tech` custom domain. A missing
 host now fails CI instead of printing `Skipped:`.
 
 ### Staging environment
@@ -430,8 +430,8 @@ explicit rather than wildcarded:
 
 | Host | Role |
 |------|------|
-| `https://shipin-web.contact-shipin.workers.dev` | **Production** — the Worker origin. Use for `NEXT_PUBLIC_APP_URL`, `APP_URL`, `PRODUCTION_URL` and links. Also the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
-
+| `https://ship-in.tech` | **Production** — custom domain on the `shipin-web` Worker. Use for `NEXT_PUBLIC_APP_URL`, `APP_URL`, `PRODUCTION_URL`, links, and the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
+| `https://shipin-web.contact-shipin.workers.dev` | Worker host — still serves the app for old links and rollback; accepted by CORS through `DEPLOYMENT_URL` |
 | `https://shipin.co` | Intended long-term domain, but it answers **410 Gone** today. Do not make it canonical, and do not use it as a fallback, until hosting is live |
 | `https://shipin-9576a.web.app` | Firebase Hosting alias (secondary, API access only) |
 | `https://shipin-9576a.firebaseapp.com` | Firebase Hosting alias (secondary, API access only) |

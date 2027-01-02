@@ -51,7 +51,7 @@ top.
 **How to measure.**
 
 - **Mentioned (Y/N).** Did the engine's answer name "ShipIN" or link to
-  `shipin-web.contact-shipin.workers.dev` (or the custom domain once owned)?
+  `ship-in.tech`?
 - **Pages cited.** Which of our URLs appeared in the answer or source list.
 - **Share of citations.** Of the URLs the engine cited, the fraction that are
   ours. A mention with no citation counts as a weak mention.

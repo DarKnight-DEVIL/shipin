@@ -27,11 +27,10 @@ describe("resolveSiteUrl", () => {
     }
   });
 
-  it("falls back to a host that actually serves the app", () => {
-    // https://shipin.co answers 410 Gone; a fallback there would put the
-    // sitemap, canonicals and OG URLs on a dead domain again.
-    expect(SITE_URL_FALLBACK).toBe(
-      "https://shipin-web.contact-shipin.workers.dev"
-    );
+  it("falls back to the production custom domain", () => {
+    // The app is served from the ship-in.tech custom domain on the Worker; a
+    // fallback anywhere else would put canonicals, sitemaps and OG URLs on the
+    // wrong host.
+    expect(SITE_URL_FALLBACK).toBe("https://ship-in.tech");
   });
 });

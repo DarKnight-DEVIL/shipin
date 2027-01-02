@@ -585,16 +585,14 @@ export default function PrivacyPolicyPage() {
             12.3, or India - you have rights over your personal information.{" "}
             <strong>
               The easiest way to exercise them is self-service, at
-              https://shipin-web.contact-shipin.workers.dev/settings
+              https://ship-in.tech/settings
             </strong>
             , where you can view and download your data, edit your profile and
             addresses, change your consent toggles and notification channels,
             and delete your account and data. You can also email us at
             contact.shipin@gmail.com or use the{" "}
-            <a href="https://shipin-web.contact-shipin.workers.dev/support">
-              support feature
-            </a>{" "}
-            in your account.
+            <a href="https://ship-in.tech/support">support feature</a> in your
+            account.
           </p>
 
           <h3>12.1 Rights in the EEA, the United Kingdom and Switzerland</h3>
@@ -737,16 +735,15 @@ export default function PrivacyPolicyPage() {
           </p>
           <p>
             <strong>Exercising US state rights</strong>: visit
-            https://shipin-web.contact-shipin.workers.dev/settings, email
-            contact.shipin@gmail.com, or use the contact details in Section 18.
-            You may designate an authorised agent, who must provide proof of
-            valid authority; we may deny a request we cannot verify. We verify
-            requests against the information we already hold and may ask for
-            more only for verification and security. Under certain state laws
-            you may appeal a refusal by emailing contact.shipin@gmail.com - we
-            will inform you in writing of the action taken and the reasons, and
-            if your appeal is denied you may complain to your state attorney
-            general.
+            https://ship-in.tech/settings, email contact.shipin@gmail.com, or
+            use the contact details in Section 18. You may designate an
+            authorised agent, who must provide proof of valid authority; we may
+            deny a request we cannot verify. We verify requests against the
+            information we already hold and may ask for more only for
+            verification and security. Under certain state laws you may appeal a
+            refusal by emailing contact.shipin@gmail.com - we will inform you in
+            writing of the action taken and the reasons, and if your appeal is
+            denied you may complain to your state attorney general.
           </p>
           <p>
             <strong>California &ldquo;Shine the Light&rdquo;</strong>
@@ -883,8 +880,7 @@ export default function PrivacyPolicyPage() {
           <p>
             For privacy-related questions, data access requests, grievances, or
             to report a concern, use the support feature in your account
-            dashboard (https://shipin-web.contact-shipin.workers.dev/support) or
-            email us at{" "}
+            dashboard (https://ship-in.tech/support) or email us at{" "}
             <a href="mailto:contact.shipin@gmail.com">
               contact.shipin@gmail.com
             </a>

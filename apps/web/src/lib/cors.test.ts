@@ -6,7 +6,7 @@ const originalAppUrl = process.env.APP_URL;
 const originalPublicAppUrl = process.env.NEXT_PUBLIC_APP_URL;
 const originalFirebaseProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const originalDeploymentUrl = process.env.DEPLOYMENT_URL;
-const HOST = "https://shipin-web.contact-shipin.workers.dev";
+const HOST = "https://ship-in.tech";
 
 function restoreEnv(key: string, value: string | undefined) {
   if (value === undefined) {

@@ -37,10 +37,7 @@ const flag = (name, fallback) => {
 };
 
 const WORKER = flag("worker", "shipin-web");
-const URL = flag(
-  "url",
-  "https://shipin-web.contact-shipin.workers.dev"
-).replace(/\/$/, "");
+const URL = flag("url", "https://ship-in.tech").replace(/\/$/, "");
 const PATHS = flag("paths", "/,/pricing,/login,/status,/api/health").split(",");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

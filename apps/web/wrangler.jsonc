@@ -7,6 +7,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shipin-web",
+  // Production custom domain. Cloudflare attaches the apex to the Worker and
+  // manages the DNS record and certificate for the zone.
+  "routes": [{ "pattern": "ship-in.tech", "custom_domain": true }],
   // Our own entry, not `.open-next/worker.js`: it wraps the generated handler
   // with Sentry. On Workers the SDK needs the per-request env to build its
   // client, which only the entry can pass (`worker.ts`).

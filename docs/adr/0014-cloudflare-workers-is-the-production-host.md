@@ -27,9 +27,9 @@ Repo-side effects:
   requests with no data behind them.
 - `src/lib/cors.ts` accepts `DEPLOYMENT_URL`. Cloudflare injects no host
   variable, so the worker names its own origin.
-- `SITE_URL_FALLBACK` (`@shipin/config`) points at the Worker host, so a build
-  without `NEXT_PUBLIC_APP_URL` does not emit canonicals and a sitemap on a
-  host that is about to be deleted.
+- `SITE_URL_FALLBACK` (`@shipin/config`) points at the `ship-in.tech` custom
+  domain on the Worker, so a build without `NEXT_PUBLIC_APP_URL` does not emit
+  canonicals and a sitemap on a host that is about to be deleted.
 
 - `.github/workflows/cloudflare-deploy.yml` deploys `main` to Workers. Deploys
   were manual `wrangler deploy` runs before this; a host with no pipeline is

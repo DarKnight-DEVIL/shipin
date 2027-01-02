@@ -11,7 +11,7 @@ wrangler versions list --name shipin-web     # pick an older version
 wrangler rollback <version-id> --name shipin-web
 ```
 
-Verify: `curl -s https://shipin-web.contact-shipin.workers.dev/api/health`
+Verify: `curl -s https://ship-in.tech/api/health`
 returns HTTP 200, sign-in works, a sandbox payment completes.
 
 The old Vercel deployment was kept only for the cutover week; Worker version
