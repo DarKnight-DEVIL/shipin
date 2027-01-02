@@ -163,21 +163,21 @@ export default function CorridorPage({ corridor }: { corridor: Corridor }) {
           </div>
         </section>
 
-        <section className="mt-12 rounded-2xl border border-purple-200 bg-purple-50 p-6 dark:border-purple-900 dark:bg-purple-950/40">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-            Price your order to {corridor.city}
-          </h2>
-          <p className="mt-2 text-gray-700 dark:text-gray-300">
+        <section className="mkt-cta">
+          <h2>Price your order to {corridor.city}</h2>
+          <p>
             Send the product links and the delivery address. The quote itemises
             products, freight, duties, inspection and the service fee before you
             approve it.
           </p>
-          <Link
-            href="/login?next=/requests/new"
-            className="mt-4 inline-flex rounded-lg bg-purple-700 px-5 py-3 font-semibold text-white hover:bg-purple-800"
-          >
-            Start a request
-          </Link>
+          <div className="mkt-actions">
+            <Link
+              href="/login?next=/requests/new"
+              className="mkt-btn mkt-btn--primary"
+            >
+              Start a request
+            </Link>
+          </div>
         </section>
       </PublicChrome>
     </>

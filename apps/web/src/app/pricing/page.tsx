@@ -262,24 +262,19 @@ export default function PricingPage() {
           </p>
         </section>
 
-        <section className="mt-12 rounded-2xl border border-purple-200 bg-purple-50 p-6 dark:border-purple-900 dark:bg-purple-950/40">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-            Estimate your fees first
-          </h2>
-          <p className="mt-2 text-gray-700 dark:text-gray-300">
+        <section className="mkt-cta">
+          <h2>Estimate your fees first</h2>
+          <p>
             The calculator applies these bands to a product total, including
             inspection and the storage window.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              href="/calculator"
-              className="rounded-lg bg-purple-700 px-5 py-3 font-semibold text-white hover:bg-purple-800"
-            >
+          <div className="mkt-actions">
+            <Link href="/calculator" className="mkt-btn mkt-btn--primary">
               Open the calculator
             </Link>
             <Link
               href="/login?next=/requests/new"
-              className="rounded-lg border border-purple-300 px-5 py-3 font-semibold text-purple-800 hover:bg-purple-100 dark:border-purple-800 dark:text-purple-200 dark:hover:bg-purple-900/40"
+              className="mkt-btn mkt-btn--ghost"
             >
               Start a request
             </Link>
