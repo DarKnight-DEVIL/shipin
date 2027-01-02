@@ -389,10 +389,13 @@ describe("drainNotificationOutbox", () => {
 
     let elapsed = 0;
     const clock = () => elapsed;
-    // Each send takes 5s, so the 10s send budget covers two before the check
-    // stops the third from starting at all.
+    // Each send takes just over half the drain budget, so two of them fit
+    // inside it and the pre-send check stops the third from starting. Deriving
+    // the send time from the budget (rather than a hard-coded 10s) keeps the
+    // case honest when the budget changes — e.g. when a provider timeout is
+    // added or dropped, as the old SMTP fallback used to be.
     mocks.sendNotification.mockImplementation(async () => {
-      elapsed += 5_000;
+      elapsed += OUTBOX_DRAIN_BUDGET_MS / 2 + 1;
     });
 
     await expect(drainNotificationOutbox({ now: NOW, clock })).resolves.toEqual(

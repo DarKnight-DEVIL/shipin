@@ -13,15 +13,6 @@
 /** Default timeout for outbound HTTP requests (ms). */
 export const HTTP_TIMEOUT_MS = 15_000;
 
-/** Timeout for SMTP connection establishment (ms). */
-export const SMTP_CONNECTION_TIMEOUT_MS = 15_000;
-
-/** Timeout for SMTP greeting handshake (ms). */
-export const SMTP_GREETING_TIMEOUT_MS = 10_000;
-
-/** Timeout for SMTP socket idle (ms). */
-export const SMTP_SOCKET_TIMEOUT_MS = 15_000;
-
 /**
  * Timeout for a Resend API send (ms).
  *

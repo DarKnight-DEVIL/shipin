@@ -2,12 +2,7 @@ import "server-only";
 
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 
-import {
-  RESEND_TIMEOUT_MS,
-  SMTP_CONNECTION_TIMEOUT_MS,
-  SMTP_GREETING_TIMEOUT_MS,
-  SMTP_SOCKET_TIMEOUT_MS,
-} from "@/config/constants";
+import { RESEND_TIMEOUT_MS } from "@/config/constants";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { captureServerError } from "@/lib/errorTracking";
 import { childLogger } from "@/lib/logger";
@@ -53,15 +48,10 @@ export const OUTBOX_DRAIN_LIMIT = 50;
 export const OUTBOX_DRAIN_CEILING_MS = 60_000;
 
 /**
- * How long one delivery can occupy the run before every provider timeout has
- * fired: Resend's own deadline, then the SMTP fallback's connect, greeting and
- * idle stalls.
+ * How long one delivery can occupy the run before the provider timeout has
+ * fired: Resend's own deadline.
  */
-export const OUTBOX_SEND_ALLOWANCE_MS =
-  RESEND_TIMEOUT_MS +
-  SMTP_CONNECTION_TIMEOUT_MS +
-  SMTP_GREETING_TIMEOUT_MS +
-  SMTP_SOCKET_TIMEOUT_MS;
+export const OUTBOX_SEND_ALLOWANCE_MS = RESEND_TIMEOUT_MS;
 
 /**
  * Budget for *starting* sends in one drain run.
