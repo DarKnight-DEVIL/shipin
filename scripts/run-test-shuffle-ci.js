@@ -58,8 +58,7 @@ for (const s of seeds) {
         PAYPAL_API_URL:
           process.env.PAYPAL_API_URL || "https://api-m.sandbox.paypal.com",
         PAYPAL_ENV: process.env.PAYPAL_ENV || "sandbox",
-        SMTP_EMAIL: process.env.SMTP_EMAIL || "test@test.com",
-        SMTP_PASSWORD: process.env.SMTP_PASSWORD || "test",
+        MAIL_FROM: process.env.MAIL_FROM || "test@test.com",
         FIREBASE_ADMIN_PROJECT_ID:
           process.env.FIREBASE_ADMIN_PROJECT_ID || "test",
         FIREBASE_ADMIN_CLIENT_EMAIL:
