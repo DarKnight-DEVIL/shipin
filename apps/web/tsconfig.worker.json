@@ -26,6 +26,7 @@
     "src/lib/cronTriggers.ts",
     "src/lib/cronJobs.ts",
     "src/lib/cronAuth.ts",
+    "src/lib/wwwRedirect.ts",
     "src/types/opennext-worker.d.ts"
   ]
 }

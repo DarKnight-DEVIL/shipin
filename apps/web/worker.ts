@@ -23,6 +23,7 @@
 import * as Sentry from "@sentry/nextjs/cloudflare";
 
 import { dispatchFor } from "./src/lib/cronTriggers";
+import { canonicalWwwRedirect } from "./src/lib/wwwRedirect";
 import { signCronRequest } from "./src/lib/cronAuth";
 import {
   cloudflareSentryOptions,
@@ -214,6 +215,11 @@ async function tracedFetch(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
+  // Cheap host check before Sentry or Next.js runs: www is a redirect to the
+  // apex, never a second origin serving the app.
+  const wwwRedirect = canonicalWwwRedirect(request);
+  if (wwwRedirect) return wwwRedirect;
+
   isolateSeq += 1;
   const cold = isolateSeq === 1;
 

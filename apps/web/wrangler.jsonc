@@ -8,8 +8,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shipin-web",
   // Production custom domain. Cloudflare attaches the apex to the Worker and
-  // manages the DNS record and certificate for the zone.
-  "routes": [{ "pattern": "ship-in.tech", "custom_domain": true }],
+  // manages the DNS record and certificate for the zone. The www host is
+  // attached too so it resolves; `worker.ts` redirects it to the apex (308).
+  "routes": [
+    { "pattern": "ship-in.tech", "custom_domain": true },
+    { "pattern": "www.ship-in.tech", "custom_domain": true },
+  ],
   // Keep the workers.dev host answering too: links in mail already sent and an
   // unrepointed PayPal webhook still use it during the domain transition.
   "workers_dev": true,

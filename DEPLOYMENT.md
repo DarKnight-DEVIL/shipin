@@ -431,6 +431,7 @@ explicit rather than wildcarded:
 | Host | Role |
 |------|------|
 | `https://ship-in.tech` | **Production** — custom domain on the `shipin-web` Worker. Use for `NEXT_PUBLIC_APP_URL`, `APP_URL`, `PRODUCTION_URL`, links, and the code fallback (`SITE_URL_FALLBACK`) when the variable is unset |
+| `https://www.ship-in.tech` | **Redirect** — second custom domain on the same Worker; `worker.ts` answers every path with a 308 to `https://ship-in.tech` |
 | `https://shipin-web.contact-shipin.workers.dev` | Worker host — still serves the app for old links and rollback; accepted by CORS through `DEPLOYMENT_URL` |
 | `https://shipin.co` | Intended long-term domain, but it answers **410 Gone** today. Do not make it canonical, and do not use it as a fallback, until hosting is live |
 | `https://shipin-9576a.web.app` | Firebase Hosting alias (secondary, API access only) |
