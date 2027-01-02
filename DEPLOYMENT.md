@@ -86,7 +86,7 @@ on Workers, and setting them there is not required.
 | `PAYPAL_ENV` | Yes | `live` or `sandbox` |
 | `PAYPAL_WEBHOOK_ID` | Yes | PayPal webhook verification |
 | `RESEND_API_KEY` | Yes | Transactional emails |
-| `SMTP_EMAIL` / `SMTP_PASSWORD` | Fallback | SMTP fallback |
+| `MAIL_FROM` | **Yes** | Sender address for transactional emails, e.g. `ShipIN <support@ship-in.tech>`. Resend only sends from a verified sender or domain, so the domain of this address must be verified in Resend. Production boot fails without it. SMTP is no longer used (the Worker cannot open the raw TCP connection it needs) |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME` | Yes | Cloudflare R2 uploads |
 | `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | Optional | WhatsApp Business API |
 | `MFA_SESSION_SECRET` | **Yes** | Signs admin MFA session cookies (min 32 chars). Production boot fails without it |

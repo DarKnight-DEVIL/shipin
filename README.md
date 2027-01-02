@@ -18,7 +18,7 @@ Firebase-authenticated customer portal and an MFA-protected admin console.
 | Payments | PayPal REST (orders + capture + webhooks), internal wallet |
 | Rate limiting | Upstash Redis (`@upstash/ratelimit`) |
 | Storage | Amazon S3 / Cloudflare R2 (presigned uploads) |
-| Email | Resend with SMTP fallback |
+| Email | Resend |
 | Messaging | WhatsApp Cloud API |
 | Observability | `/api/health` probe, Discord webhook alerts, Sentry |
 | Tests | Vitest 5 + Testing Library, Playwright (E2E) |
@@ -70,8 +70,8 @@ Server-side:
 | `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` | PayPal REST credentials |
 | `PAYPAL_ENV` | `sandbox` or `live` |
 | `PAYPAL_WEBHOOK_ID` | Webhook signature verification id |
-| `SMTP_EMAIL` / `SMTP_PASSWORD` | SMTP fallback for transactional mail |
 | `RESEND_API_KEY` | Resend API key |
+| `MAIL_FROM` | Sender address for transactional mail, e.g. `ShipIN <support@ship-in.tech>` (must be a verified Resend sender) |
 | `APP_URL` | Public origin used in emails and callbacks |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Shared rate-limit store — required in production, the server will not start without both |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Object storage |
