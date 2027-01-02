@@ -31,15 +31,8 @@ interface ServerEnv {
   PAYPAL_ENV: "live" | "sandbox";
   PAYPAL_API_URL?: string;
   PAYPAL_WEBHOOK_ID?: string;
-  SMTP_EMAIL: string;
-  SMTP_PASSWORD: string;
-  /** Non-Gmail SMTP relay. Unset keeps the Gmail service shortcut. */
-  SMTP_HOST?: string;
-  SMTP_PORT?: string;
-  /** `'true'` for implicit TLS (usually port 465). */
-  SMTP_SECURE?: string;
-  /** Nodemailer service name when `SMTP_HOST` is unset, e.g. `gmail`. */
-  SMTP_SERVICE?: string;
+  /** Verified sender address for the From header (e.g. support@ship-in.tech). */
+  MAIL_FROM: string;
   RESEND_API_KEY: string;
   UPSTASH_REDIS_REST_URL?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
@@ -175,8 +168,7 @@ const REQUIRED_SERVER_ENV: ReadonlySet<string> = new Set([
   "FIREBASE_ADMIN_PRIVATE_KEY",
   "PAYPAL_CLIENT_ID",
   "PAYPAL_CLIENT_SECRET",
-  "SMTP_EMAIL",
-  "SMTP_PASSWORD",
+  "MAIL_FROM",
   "RESEND_API_KEY",
   "R2_ACCOUNT_ID",
   "R2_ACCESS_KEY_ID",

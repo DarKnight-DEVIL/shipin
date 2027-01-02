@@ -88,9 +88,9 @@ const documented = new Set(
 describe(".env.example", () => {
   it("is read by this test at all", () => {
     // Guards the guard: if the parsing above ever breaks, every assertion below
-    // would pass while checking nothing. 13 runtime + 2 production-only + the
-    // two rate-limit variables is the floor.
-    expect(required.length).toBeGreaterThanOrEqual(17);
+    // would pass while checking nothing. 13 required + 1 production-only +
+    // the two rate-limit variables is the floor.
+    expect(required.length).toBeGreaterThanOrEqual(16);
     expect(documented.size).toBeGreaterThan(30);
   });
 

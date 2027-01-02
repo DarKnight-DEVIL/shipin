@@ -31,8 +31,7 @@ const SERVER_ENV_KEYS = [
   "FIREBASE_ADMIN_PRIVATE_KEY",
   "PAYPAL_CLIENT_ID",
   "PAYPAL_CLIENT_SECRET",
-  "SMTP_EMAIL",
-  "SMTP_PASSWORD",
+  "MAIL_FROM",
   "RESEND_API_KEY",
   "R2_ACCOUNT_ID",
   "R2_ACCESS_KEY_ID",
@@ -75,8 +74,7 @@ function setEverythingButStore() {
   vi.stubEnv("FIREBASE_ADMIN_PRIVATE_KEY", "private-key-placeholder");
   vi.stubEnv("PAYPAL_CLIENT_ID", "test-client-id");
   vi.stubEnv("PAYPAL_CLIENT_SECRET", "test-client-secret");
-  vi.stubEnv("SMTP_EMAIL", "test@example.com");
-  vi.stubEnv("SMTP_PASSWORD", "test-pass");
+  vi.stubEnv("MAIL_FROM", "test@example.com");
   vi.stubEnv("RESEND_API_KEY", "re-test-key");
   vi.stubEnv("R2_ACCOUNT_ID", "test-account");
   vi.stubEnv("R2_ACCESS_KEY_ID", "test-key-id");

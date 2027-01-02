@@ -10,7 +10,7 @@
     "APP_URL",
     "FIREBASE_ADMIN_*",
     "PAYPAL_*",
-    "SMTP_*",
+    "MAIL_FROM",
     "RESEND_API_KEY",
     "R2_*",
     "UPSTASH_*",
